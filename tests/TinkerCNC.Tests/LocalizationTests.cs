@@ -66,7 +66,7 @@ public class TranslationTests
     {
         Project("Core", "TinkerCNC.Core", @"CoreTexts\.(?:Of|Count)\(\s*""([^""]+)"""),
         Project("Host", "TinkerCNC.Host", @"HostTexts\.(?:Of|Count)\(\s*""([^""]+)"""),
-        Project("Web", "TinkerCNC.Web", @"(?:\bT\[|\bT\.(?:Count|Html)\(|\bTexts\.Of\()\s*""([A-Za-z0-9_.]+)"""),
+        Project("Web", "TinkerCNC.Web", @"(?:\bT\[|\bT\.(?:Count|Html)\(|\bTexts\.(?:Of|OfCount)\()\s*""([A-Za-z0-9_.]+)"""),
     };
 
     [Theory]

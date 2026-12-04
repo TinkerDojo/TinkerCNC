@@ -93,10 +93,36 @@ public class JobStartPlanTests
             "M331.1", "M332.2", "M332.4", "M332.3",
             "G54",
             "G10 L2 P0 X-180.3 Y-189.114",
+            "buffer M370",
             "buffer M495 X10 Y20 O0 F0",
             "buffer M6 T3",
             "play /sd/gcodes/my\u0001part.nc",
         ], plan.Commands);
+    }
+
+    [Theory]
+    [InlineData(true, false, WorkOriginChoice.Keep)]      // a new Z zero: the map of the piece before would shift it
+    [InlineData(false, true, WorkOriginChoice.Keep)]      // a new grid, probed after the Z zero
+    [InlineData(false, false, WorkOriginChoice.XyzProbe)] // Z zero from the probe block
+    public void A_start_that_measures_the_stock_forgets_the_height_map_of_an_earlier_job_first(bool zProbe, bool leveling, WorkOriginChoice origin)
+    {
+        var options = new JobStartOptions { ZProbe = zProbe, Leveling = leveling, WorkOrigin = origin };
+        var buffered = JobStartPlan.Create(options, Context(), "/sd/gcodes/a.nc", waitForGo: true).Commands
+            .Where(c => c.StartsWith("buffer ", StringComparison.Ordinal)).ToList();
+
+        var clear = buffered.IndexOf("buffer M370");
+        Assert.True(clear > buffered.FindLastIndex(c => c.Contains("G0", StringComparison.Ordinal)), "after the gate");
+        Assert.True(clear < buffered.FindIndex(c => c.StartsWith("buffer M495", StringComparison.Ordinal)), "before the probing");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // tracing the outline measures nothing
+    public void A_start_that_probes_no_height_keeps_the_height_map(bool scanMargin)
+    {
+        var options = new JobStartOptions { WorkOrigin = WorkOriginChoice.BedCorner, ScanMargin = scanMargin };
+        var plan = JobStartPlan.Create(options, Context(), "/sd/gcodes/a.nc", waitForGo: true);
+        Assert.DoesNotContain(plan.Commands, c => c.Contains("M370", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -156,7 +182,8 @@ public class JobStartPlanTests
 
         Assert.Equal(["buffer G21", "buffer G91", "buffer G0 Z1", "buffer G0 Z-1", "buffer G90"], buffered.Take(5));
         Assert.DoesNotContain(buffered, c => c.Contains("G53", StringComparison.Ordinal));
-        Assert.StartsWith("buffer M495.3", buffered[5]);
+        Assert.Equal("buffer M370", buffered[5]);
+        Assert.StartsWith("buffer M495.3", buffered[6]);
     }
 
     [Fact]
@@ -173,7 +200,8 @@ public class JobStartPlanTests
     {
         var options = new JobStartOptions { WorkOrigin = WorkOriginChoice.XyzProbe, XyzProbeHeight = 9, XyzProbeToolDiameter = 3.175 };
         var plan = JobStartPlan.Create(options, Context(), "/sd/gcodes/a.nc");
-        Assert.Equal(["buffer M495.3 H9 D3.175", "buffer M495 X10 Y20 P1"], plan.Commands.Where(c => c.StartsWith("buffer", StringComparison.Ordinal)));
+        Assert.Equal(["buffer M370", "buffer M495.3 H9 D3.175", "buffer M495 X10 Y20 P1"],
+            plan.Commands.Where(c => c.StartsWith("buffer", StringComparison.Ordinal)));
     }
 
     [Fact]

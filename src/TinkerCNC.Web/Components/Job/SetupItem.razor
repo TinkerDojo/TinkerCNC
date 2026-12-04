@@ -11,7 +11,7 @@
                 <span>@s.Name</span>
                 @if (s.IsDeleted)
                 {
-                    <span class="tag">@T["Setups.Item.Deleted", Local(s.DeletedUtc!.Value)]</span>
+                    <span class="tag">@T["Setups.Item.Deleted", Local(T, s.DeletedUtc!.Value)]</span>
                 }
             </div>
             @if (s.Notes.Length > 0)
@@ -21,7 +21,7 @@
             <div class="setup-meta">
                 <span>@T.Count("Setups.Item.FileCount", Entry.Files.Count)</span>
                 <span>@Runs(T, s.RunCount, s.LastStartedUtc)</span>
-                <span>@T["Setups.Item.Saved", Local(s.UpdatedUtc)]</span>
+                <span>@T["Setups.Item.Saved", Local(T, s.UpdatedUtc)]</span>
                 @if (StartOptionsText.Summary(s.Options).ToList() is { Count: > 0 } summary)
                 {
                     <span title="@T["Setups.StartOptions"]">@string.Join(" · ", summary.Select(part => T[part]))</span>
@@ -35,7 +35,7 @@
         <div class="setup-actions">
             @if (s.IsDeleted)
             {
-                <button class="btn btn-sm btn-ghost" title="@T["Setups.Item.RestoreHint"]" @onclick="() => RestoreAsync(null)">@T["Common.Restore"]</button>
+                <button class="btn btn-sm btn-ghost" title="@T["Setups.Item.RestoreHint"]" @onclick="() => Restore(null)">@T["Common.Restore"]</button>
                 @if (_confirm.IsAsking(s.Id))
                 {
                     <button class="btn btn-sm btn-danger btn-danger-solid" @onclick="() => _runner.Run(() => { _confirm.Clear(); Library.DeleteForever(s.Id); })">@T["Common.Confirm"]</button>
@@ -62,7 +62,7 @@
         }
         @foreach (var file in Entry.Files)
         {
-            <SetupFileItem Entry="file" Active="ActiveFileId == file.File.Id" Busy="Busy" Manage="_manage" Locked="s.IsDeleted" OnPick="OnPick" @key="file.File.Id" />
+            <SetupFileItem Entry="file" Active="ActiveFileId == file.File.Id" Busy="Busy" Manage="_manage" Locked="s.IsDeleted" OnPick="OnPick" OnQueue="OnQueue" @key="file.File.Id" />
         }
     </div>
 
@@ -74,16 +74,16 @@
                 <label class="field">@T["Setups.Form.Name"]<input class="input" maxlength="@SetupLibrary.MaxNameLength" @bind="_name" /></label>
                 <label class="field">@T["Setups.Form.Notes"]<textarea class="input" rows="3" placeholder="@T["Setups.Form.NotesPlaceholder"]" @bind="_notes"></textarea></label>
                 <div class="form-actions">
-                    <button class="btn btn-sm btn-primary" @onclick="() => _runner.Run(() => Library.Edit(s.Id, _name, _notes))">@T["Setups.Item.SaveDetails"]</button>
+                    <button class="btn btn-sm btn-primary" @onclick="SaveDetails">@T["Setups.Item.SaveDetails"]</button>
                     <button class="btn btn-sm btn-ghost" @onclick="() => _manage = false">@T["Common.Close"]</button>
                 </div>
             </div>
             <div class="manage-section">
                 <h4>@T["Setups.Files"]</h4>
                 <div class="form-actions">
-                    <label class="btn btn-sm btn-ghost file-btn @(Busy ? "disabled" : "")" title="@T["Setups.Item.AddFilesHint"]">
-                        <Icon Name="upload" /> @T["Setups.Item.AddFiles"]
-                        <InputFile OnChange="AddFilesAsync" accept="@ProgramFiles.Accept" multiple disabled="@Busy" />
+                    <label class="btn btn-sm btn-ghost file-btn @(Busy || _runner.Busy ? "disabled" : "")" title="@T["Setups.Item.AddFilesHint"]">
+                        <BusyIcon Name="upload" Busy="_runner.Busy" /> @(_runner.Busy ? T["Setups.Local.Reading"] : T["Setups.Item.AddFiles"])
+                        <InputFile OnChange="AddFilesAsync" accept="@ProgramFiles.Accept" multiple disabled="@(Busy || _runner.Busy)" />
                     </label>
                 </div>
                 <p class="hint muted">@T["Setups.Item.FilesHint"]</p>
@@ -91,7 +91,7 @@
                 <div class="form-actions">
                     @if (_confirm.IsAsking(s.Id))
                     {
-                        <button class="btn btn-sm btn-danger btn-danger-solid" @onclick="() => _runner.Run(() => { _confirm.Clear(); Library.Delete(s.Id); })">@T["Setups.Item.ConfirmDelete"]</button>
+                        <button class="btn btn-sm btn-danger btn-danger-solid" @onclick="Delete">@T["Setups.Item.ConfirmDelete"]</button>
                     }
                     else
                     {
@@ -110,7 +110,7 @@
                 <p class="hint err">@T["Setups.Item.NameTaken", s.Name]</p>
                 <label class="field">@T["Setups.Form.Name"]<input class="input" maxlength="@SetupLibrary.MaxNameLength" @bind="_name" /></label>
                 <div class="form-actions">
-                    <button class="btn btn-sm btn-primary" @onclick="() => RestoreAsync(_name)">@T["Common.Restore"]</button>
+                    <button class="btn btn-sm btn-primary" @onclick="() => Restore(_name)">@T["Common.Restore"]</button>
                     <button class="btn btn-sm btn-ghost" @onclick="() => _restoreAs = false">@T["Common.Cancel"]</button>
                 </div>
             </div>
@@ -131,10 +131,13 @@
     private string _name = "";
     private string _notes = "";
 
+    [Inject] private Toasts Toasts { get; set; } = default!;
+
     [Parameter, EditorRequired] public SetupEntry Entry { get; set; } = default!;
     [Parameter] public long? ActiveFileId { get; set; }
     [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback<SetupFile> OnPick { get; set; }
+    [Parameter] public EventCallback<SetupFile> OnQueue { get; set; }
 
     private bool Active => ActiveFileId is { } id && Entry.Files.Any(f => f.File.Id == id);
 
@@ -147,31 +150,52 @@
         (_name, _notes) = (Entry.Setup.Name, Entry.Setup.Notes);
     }
 
+    private void SaveDetails()
+    {
+        if (_runner.Run(() => Library.Edit(Entry.Setup.Id, _name, _notes))) Toasts.Done(Texts.Of("Setups.Toast.DetailsSaved", _name.Trim()));
+    }
+
+    private void Delete()
+    {
+        _confirm.Clear();
+        var name = Entry.Setup.Name;
+        if (_runner.Run(() => Library.Delete(Entry.Setup.Id))) Toasts.Done(Texts.Of("Setups.Toast.Deleted", name));
+    }
+
     /// <summary>Restores it; when its name was taken meanwhile, asks for another one.</summary>
-    private Task RestoreAsync(string? newName) => _runner.RunAsync(() =>
+    private void Restore(string? newName) => _runner.Run(() =>
     {
         try
         {
-            Library.Restore(Entry.Setup.Id, newName);
+            var restored = Library.Restore(Entry.Setup.Id, newName);
             _restoreAs = false;
+            Toasts.Done(Texts.Of("Setups.Toast.Restored", restored.Name));
         }
         catch (SetupNameTakenException) when (newName is null)
         {
             (_restoreAs, _name) = (true, Entry.Setup.Name);
         }
-        return Task.CompletedTask;
     });
 
-    private Task AddFilesAsync(InputFileChangeEventArgs e) => _runner.RunAsync(async () =>
+    private async Task AddFilesAsync(InputFileChangeEventArgs e)
     {
-        foreach (var file in await ProgramFiles.ReadAllAsync(e)) Library.AddFile(Entry.Setup.Id, file.Name, file.Content);
-    });
+        var added = 0;
+        var done = await _runner.RunAsync(async () =>
+        {
+            foreach (var file in await ProgramFiles.ReadAllAsync(e))
+            {
+                Library.AddFile(Entry.Setup.Id, file.Name, file.Content);
+                added++;
+            }
+        });
+        if (done && added > 0) Toasts.Done(Texts.OfCount("Setups.Toast.FilesAdded", added, Entry.Setup.Name));
+    }
 
     /// <summary>How often a setup or file was started, and when last (<paramref name="T"/>: the texts to use).</summary>
     public static string Runs(Texts T, int count, DateTime? last) =>
         count == 0 ? T["Setups.Runs.Never"]
-        : last is { } l ? T.Count("Setups.Runs.StartedLast", count, Local(l))
+        : last is { } l ? T.Count("Setups.Runs.StartedLast", count, Local(T, l))
         : T.Count("Setups.Runs.Started", count);
 
-    public static string Local(DateTime utc) => utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+    public static string Local(Texts T, DateTime utc) => DateText.OfUtc(T, utc);
 }

@@ -1,4 +1,4 @@
-@* The setups with their files (shared by all machines): pick a file to run (with OnPick), and manage them. *@
+@* The setups with their files (shared by all machines): pick a file to run (OnPick) or to queue (OnQueue), and manage them. *@
 @using TinkerCNC.Programs
 @inherits LiveComponent
 @inject SetupLibrary Library
@@ -18,7 +18,7 @@
     }
     @foreach (var entry in shown)
     {
-        <SetupItem Entry="entry" ActiveFileId="ActiveFileId" Busy="Busy" OnPick="OnPick" @key="entry.Setup.Id" />
+        <SetupItem Entry="entry" ActiveFileId="ActiveFileId" Busy="Busy" OnPick="OnPick" OnQueue="OnQueue" @key="entry.Setup.Id" />
     }
 </div>
 
@@ -29,6 +29,9 @@
 
     /// <summary>Choosing a file to run; without it, the list only manages setups.</summary>
     [Parameter] public EventCallback<SetupFile> OnPick { get; set; }
+
+    /// <summary>Adding a file to a machine's queue; without it the files have no such button.</summary>
+    [Parameter] public EventCallback<SetupFile> OnQueue { get; set; }
 
     /// <summary>Picking and changing files is off while a job is being started.</summary>
     [Parameter] public bool Busy { get; set; }

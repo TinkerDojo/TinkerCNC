@@ -20,11 +20,12 @@ public class GCodeEstimatorTests
     }
 
     [Fact]
-    public void Rapids_use_mkr_max_feedrate_and_dwell_uses_milliseconds()
+    public void Rapids_use_mkr_max_feedrate_and_a_dwell_is_in_seconds()
     {
-        var analysis = GCodeEstimator.Analyze(";@MKR|MAXFEEDRATE|value=6000\nG0 X100\nG4 P1500");
+        var analysis = GCodeEstimator.Analyze(";@MKR|MAXFEEDRATE|value=6000\nG0 X100\nG4 P1.5\nG4 P2 S3");
         Assert.Equal(1, analysis.Times.Seconds[1], 3);
-        Assert.Equal(1.5, analysis.Times.Seconds[2], 3);
+        Assert.Equal(1.5, analysis.Times.Seconds[2], 3); // P: seconds with decimals, as the machine reads it
+        Assert.Equal(5, analysis.Times.Seconds[3], 3);   // S: whole seconds on top
     }
 
     [Fact]

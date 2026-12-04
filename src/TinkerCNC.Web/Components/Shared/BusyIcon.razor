@@ -1,0 +1,16 @@
+@* The icon of a button, or a spinner while the button's action runs. *@
+
+@if (Busy)
+{
+    <span class="spinner" aria-hidden="true"></span>
+}
+else
+{
+    <Icon Name="@Name" Size="Size" />
+}
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public int Size { get; set; } = 16;
+}

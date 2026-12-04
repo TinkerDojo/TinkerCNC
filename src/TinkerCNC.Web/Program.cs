@@ -26,6 +26,7 @@ public static class Program
         builder.Services.AddScoped<UiPreferences>();
         builder.Services.AddScoped<Texts>();
         builder.Services.AddScoped<SystemNotifications>();
+        builder.Services.AddScoped<Toasts>();
         builder.Services.AddSingleton<AppUpdates>();
         builder.Services.AddSingleton<AppInfo>();
         builder.Services.AddSingleton<DesktopWindow>();

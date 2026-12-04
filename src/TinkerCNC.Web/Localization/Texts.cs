@@ -45,4 +45,7 @@ public sealed class Texts
 
     /// <summary>A text of the dashboard for code that hands texts on (to a dialog, a list of options).</summary>
     public static Text Of(string key, params object?[] args) => Catalog.Of(key, args);
+
+    /// <summary>As <see cref="Of"/>, for a text with a count (<see cref="Count"/>).</summary>
+    public static Text OfCount(string key, long count, params object?[] args) => Catalog.Count(key, count, args);
 }

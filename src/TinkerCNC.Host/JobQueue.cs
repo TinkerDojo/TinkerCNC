@@ -44,6 +44,7 @@ public sealed class JobQueue : IDisposable
     private readonly QueueRepository _repository;
     private readonly SetupLibrary _library;
     private readonly MachineNotifications _notifications;
+    private readonly GCodeCache _cache;
     private readonly string _directory;
     private readonly Lock _lock = new();
     private readonly ConcurrentDictionary<long, Text> _failures = new(); // why entries failed while the app runs
@@ -54,8 +55,9 @@ public sealed class JobQueue : IDisposable
     private DateTime _startedUtc;
 
     public JobQueue(MachineSession session, JobControl control, JobTracker tracker, QueueRepository repository, SetupLibrary library,
-        MachineNotifications notifications, string directory)
+        MachineNotifications notifications, GCodeCache cache, string directory)
     {
+        _cache = cache;
         _session = session;
         _control = control;
         _tracker = tracker;
@@ -273,17 +275,22 @@ public sealed class JobQueue : IDisposable
     /// <summary>The go for a job that waits for it.</summary>
     public Task ResumeAsync() => _control.ContinueAsync();
 
-    /// <summary>The tool operations of an entry's file, for a retry that begins at one of them.</summary>
-    public IReadOnlyList<GCode.ToolSegment> OperationsOf(long id)
+    /// <summary>
+    /// The tool operations of an entry's file, for a retry that begins at one of them; none when the entry or its file
+    /// is gone. Reading and analysing a large file takes seconds, so it runs off the caller's thread, once per file.
+    /// </summary>
+    public Task<IReadOnlyList<GCode.ToolSegment>> OperationsOfAsync(long id) => Task.Run(() => OperationsOf(id));
+
+    private IReadOnlyList<GCode.ToolSegment> OperationsOf(long id)
     {
-        var entry = Get(id);
         try
         {
+            var entry = Get(id);
             var content = entry.FileId is { } fileId ? _library.ReadFile(_library.GetFile(fileId))
                 : CopyPath(entry) is { } path ? File.ReadAllBytes(path) : null;
-            return content is null ? [] : GCodeCache.Analyze(System.Text.Encoding.UTF8.GetString(content)).Segments;
+            return content is null ? [] : _cache.AnalysisOf(content).Segments;
         }
-        catch (SetupException)
+        catch (Exception ex) when (ex is SetupException or QueueException or IOException)
         {
             return [];
         }
@@ -614,10 +621,10 @@ public sealed class JobQueue : IDisposable
 
 /// <summary>One <see cref="JobQueue"/> per machine session, kept while the app runs.</summary>
 public sealed class JobQueues(JobControls controls, JobTrackers trackers, QueueRepository repository, SetupLibrary library,
-    NotificationCenter notifications, AppPaths paths)
+    NotificationCenter notifications, GCodeCache cache, AppPaths paths)
 {
     private readonly ConcurrentDictionary<string, JobQueue> _queues = new(StringComparer.OrdinalIgnoreCase);
 
     public JobQueue Get(MachineSession session) => _queues.GetOrAdd(session.Address, _ =>
-        new JobQueue(session, controls.Get(session), trackers.Get(session), repository, library, notifications.Get(session), paths.QueuedFiles));
+        new JobQueue(session, controls.Get(session), trackers.Get(session), repository, library, notifications.Get(session), cache, paths.QueuedFiles));
 }

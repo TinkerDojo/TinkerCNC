@@ -131,6 +131,9 @@ public sealed partial class JobControl
     public UploadProgress? Upload { get; private set; }
     public DownloadProgress? Download { get; private set; }
 
+    /// <summary>The file being read and analysed while <see cref="Phase"/> is <see cref="JobControlPhase.Loading"/>.</summary>
+    public string? LoadingFileName { get; private set; }
+
     /// <summary>Why the last request failed, or null.</summary>
     public Text? LastError { get; private set; }
 
@@ -164,22 +167,27 @@ public sealed partial class JobControl
     }
 
     /// <summary>Chooses a file from this computer.</summary>
-    public void LoadLocal(string fileName, byte[] content)
+    public Task LoadLocalAsync(string fileName, byte[] content)
     {
         var name = Path.GetFileName(fileName);
-        Use(new LocalProgram(name, content), content, _cache.Add(name, content), setup: null, file: null);
+        return ChooseAsync(name, () => Use(new LocalProgram(name, content), content, _cache.Add(name, content), setup: null, file: null));
     }
 
     /// <summary>Chooses a file on the machine; it is downloaded (or taken from the cache) to analyse it.</summary>
     public async Task LoadFromMachineAsync(string machinePath)
     {
+        var name = RemotePath.FileName(machinePath);
         await RunExclusiveAsync(JobControlPhase.Loading, async () =>
         {
+            LoadingFileName = name;
             var progress = new Progress<DownloadProgress>(p => { Download = p; _session.NotifyChanged(); });
             var result = await _session.DownloadAsync(machinePath, progress, _cache);
-            Use(new MachineProgram(machinePath), result.Content, _cache.Add(RemotePath.FileName(machinePath), result.Content), setup: null, file: null);
+            Download = null;
+            _session.NotifyChanged();
+            await Task.Run(() => Use(new MachineProgram(machinePath), result.Content, _cache.Add(name, result.Content), setup: null, file: null));
         });
         Download = null;
+        LoadingFileName = null;
     }
 
     /// <summary>Lists the machine's programs folder, newest first.</summary>
@@ -350,6 +358,31 @@ public sealed partial class JobControl
         catch (TimeoutException)
         {
             throw new LocalizedException(HostTexts.Of("Start.NoFeedHold"));
+        }
+    }
+
+    /// <summary>
+    /// Chooses a program off the caller's thread: reading and analysing a large file takes seconds, and whoever asked
+    /// (a dashboard) has to stay free to show that. <see cref="Phase"/> is <see cref="JobControlPhase.Loading"/> and
+    /// <see cref="LoadingFileName"/> names the file meanwhile, on every dashboard, and nothing else is chosen or
+    /// started. A failure is the caller's: it is thrown, not kept in <see cref="LastError"/>.
+    /// </summary>
+    /// <exception cref="LocalizedException">Another program is being chosen or started.</exception>
+    private async Task ChooseAsync(string fileName, Action choose)
+    {
+        if (Interlocked.Exchange(ref _busy, 1) == 1) throw new LocalizedException(HostTexts.Of("Job.Busy"));
+        LastError = null;
+        LoadingFileName = fileName;
+        SetPhase(JobControlPhase.Loading);
+        try
+        {
+            await Task.Run(choose);
+        }
+        finally
+        {
+            LoadingFileName = null;
+            Interlocked.Exchange(ref _busy, 0);
+            SetPhase(JobControlPhase.None);
         }
     }
 

@@ -40,13 +40,15 @@
     {
         <p class="hint warn">@T["Common.WorkZPending"]</p>
     }
-    else if (Job.Timeline is not null && Session.Limits.Travel is { } travel && MachineFrame.StockHeight(Session.Status, travel) is { } stock)
-    {
-        <p class="hint muted">@T["Common.StockHeight", stock.ToString("0.#", CultureInfo.InvariantCulture)]</p>
-    }
-    <p class="hint muted" title="@T["Setups.Toolpath.GestureHint"]">
-        @T["Setups.Toolpath.Hint"]
-    </p>
+    <details class="hint-more">
+        <summary>@T["Setups.Toolpath.About"]</summary>
+        @if (!WorkZPending && Job.Timeline is not null && Session.Limits.Travel is { } travel && MachineFrame.StockHeight(Session.Status, travel) is { } stock)
+        {
+            <p class="hint muted">@T["Common.StockHeight", stock.ToString("0.#", CultureInfo.InvariantCulture)]</p>
+        }
+        <p class="hint muted">@T["Setups.Toolpath.Hint"]</p>
+        <p class="hint muted">@T["Setups.Toolpath.GestureHint"]</p>
+    </details>
 </section>
 
 @code {

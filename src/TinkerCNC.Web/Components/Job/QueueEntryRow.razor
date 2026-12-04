@@ -42,6 +42,10 @@
         @if (e.State == QueueEntryState.Failed)
         {
             <label class="inline-field">@T["Job.QueueEntry.RetryFrom"]
+                @if (_operations is null)
+                {
+                    <span class="spinner" role="status"></span>
+                }
                 <select class="input" @bind="_from">
                     <option value="0">@T["Job.QueueEntry.RetryFrom.Beginning"]</option>
                     @foreach (var segment in Operations.Skip(1))
@@ -69,7 +73,7 @@
         }
         @if (e.IsQueuedCopy && e.SetupId is not null && e.State != QueueEntryState.Running)
         {
-            <button class="btn btn-sm btn-ghost" title="@T["Job.QueueEntry.Keep.Title"]" @onclick="() => _runner.Run(() => Queue.KeepInSetup(e.Id))">
+            <button class="btn btn-sm btn-ghost" title="@T["Job.QueueEntry.Keep.Title"]" @onclick="Keep">
                 <Icon Name="save" /> @T["Job.QueueEntry.Keep"]
             </button>
         }
@@ -89,21 +93,52 @@
     private IReadOnlyList<ToolSegment>? _operations;
     private int _from;
 
+    [Inject] private Toasts Toasts { get; set; } = default!;
+
+    private void Keep()
+    {
+        if (_runner.Run(() => Queue.KeepInSetup(Item.Entry.Id))) Toasts.Done(Texts.Of("Job.Toast.KeptInSetup", Item.FileName, Item.SetupName ?? ""));
+    }
+
     [Parameter, EditorRequired] public QueueItem Item { get; set; } = default!;
     [Parameter] public int Index { get; set; }
     [Parameter] public int Count { get; set; }
 
-    /// <summary>The file's tool operations, analysed once they are needed.</summary>
-    private IReadOnlyList<ToolSegment> Operations => _operations ??= Queue.OperationsOf(Item.Entry.Id);
+    private bool _loading;
+    private (QueueEntryState State, int? Segment)? _seen;
+
+    /// <summary>The file's tool operations; none until they have been read (in the background, once they are needed).</summary>
+    private IReadOnlyList<ToolSegment> Operations => _operations ?? [];
+
+    /// <summary>Only a failed entry and one that begins at an operation name the file's operations.</summary>
+    private bool NeedsOperations => Item.Entry.State == QueueEntryState.Failed || Item.Entry.RestartSegment is not null;
 
     private ToolSegment? Operation(int index) => Operations.ElementAtOrDefault(index);
 
     /// <summary>Runs done, plus the one on the machine: fewer can't be asked for.</summary>
     private static int LeastRepeat(QueueEntry entry) => Math.Max(1, entry.Done + (entry.State == QueueEntryState.Running ? 1 : 0));
 
+    /// <summary>
+    /// The entry is handed in again with every status report: the operation chosen for the retry stays as chosen
+    /// until the entry itself changes.
+    /// </summary>
     protected override void OnParametersSet()
     {
-        _from = Item.Entry.RestartSegment ?? 0;
         base.OnParametersSet();
+        var now = (Item.Entry.State, Item.Entry.RestartSegment);
+        if (_seen != now)
+        {
+            _seen = now;
+            _from = Item.Entry.RestartSegment ?? 0;
+        }
+        if (NeedsOperations && _operations is null && !_loading) _ = LoadOperationsAsync();
+    }
+
+    private async Task LoadOperationsAsync()
+    {
+        _loading = true;
+        try { _operations = await Queue.OperationsOfAsync(Item.Entry.Id); }
+        finally { _loading = false; }
+        RequestRender();
     }
 }

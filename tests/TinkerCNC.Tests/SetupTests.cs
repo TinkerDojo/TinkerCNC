@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using TinkerCNC.Host;
 using TinkerCNC.Jobs;
 using TinkerCNC.Programs;
@@ -471,5 +472,53 @@ public sealed class JobSnapshotRepositoryTests : IDisposable
         snapshots.Delete("10.0.0.5:2222");
         Assert.Null(snapshots.Get("10.0.0.5:2222"));
         Assert.NotNull(snapshots.Get("other"));
+    }
+}
+
+/// <summary>A program loaded for a queued job (<see cref="JobControl.LoadQueued"/>).</summary>
+public sealed class QueuedProgramTests : IAsyncDisposable
+{
+    // Cuts from X10 Y20 to X110 Y80.
+    private const string Piece = "G21 G90\nG0 X10 Y20 Z5\nG1 Z-1 F300\nG1 X110 Y20\nG1 X110 Y80\nG1 X10 Y80\nG1 X10 Y20\nG0 Z5\n";
+
+    private readonly TempDataFolder _data = new();
+    private readonly MachineSessionManager _sessions = new();
+    private readonly CameraService _camera;
+    private readonly JobTracker _tracker;
+    private readonly JobControl _control;
+
+    public QueuedProgramTests()
+    {
+        var database = new AppDatabase(_data.Paths.HistoryDatabase);
+        var session = _sessions.GetOrCreate("127.0.0.1:2222", "Test");
+        var cache = new GCodeCache(_data.Paths);
+        _camera = new CameraService(new FrameHub(), new RecordingStore(_data.Paths, new SkiaFrameDecoder(), NullLogger<RecordingStore>.Instance),
+            NullLogger<CameraService>.Instance);
+        _tracker = new JobTracker(session, cache, new History.OperationHistory(database), NullLogger.Instance);
+        _control = new JobControl(session, _tracker, cache, new JobOptionsStore(_data.Paths, NullLogger<JobOptionsStore>.Instance),
+            new SetupLibrary(new SetupRepository(database), _data.Paths), _camera);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _tracker.Dispose();
+        await _camera.DisposeAsync();
+        await _sessions.DisposeAsync();
+        _data.Dispose();
+    }
+
+    [Theory]
+    [InlineData(true, 0, 0, "M495 X10 Y20 O-10 F-20")]   // the work origin itself, beside the cutting area
+    [InlineData(false, -5, 70, "M495 X10 Y20 O-5 F70")] // beside and beyond the cutting area, counted from its corner
+    public void A_queued_job_probes_z_where_its_options_say_also_outside_the_cutting_area(bool fromWorkOrigin, double x, double y, string automation)
+    {
+        var options = new JobStartOptions { ZProbe = true, ZProbeFromWorkOrigin = fromWorkOrigin, ZProbeOffsetX = x, ZProbeOffsetY = y };
+
+        _control.LoadQueued(null, null, "piece.nc", Encoding.UTF8.GetBytes(Piece), options, null);
+
+        var bounds = _control.Program!.Bounds!;
+        Assert.False(_control.Options.ZProbeWithin(bounds));
+        Assert.Equal((fromWorkOrigin, x, y), (_control.Options.ZProbeFromWorkOrigin, _control.Options.ZProbeOffsetX, _control.Options.ZProbeOffsetY));
+        Assert.Equal(automation, JobStartPlan.Automation(_control.Options, bounds));
     }
 }

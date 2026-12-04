@@ -1,6 +1,12 @@
 @page "/setups"
+@using TinkerCNC.Programs
 @inherits LiveComponent
 @inject SetupLibrary Library
+@inject MachineSessionManager Sessions
+@inject JobControls Controls
+@inject JobQueues Queues
+@inject Toasts Toasts
+@inject NavigationManager Nav
 
 <PageTitle>@T["Setups.Page.PageTitle"]</PageTitle>
 
@@ -21,12 +27,72 @@
     </section>
 }
 
+@{
+    var machines = Sessions.Connected;
+    var target = Target(machines);
+}
 <section class="card">
-    <SetupsList />
+    @* Where Load and Queue on the files below go: a connected machine. *@
+    <div class="send-to">
+        @if (target is null)
+        {
+            <Icon Name="plug" />
+            <span class="muted small">@T.Html("Setups.Page.NoMachine")</span>
+        }
+        else
+        {
+            <Icon Name="cnc" />
+            <span class="small">@T["Setups.Page.SendTo"]</span>
+            @if (machines.Count == 1)
+            {
+                <a class="chip chip-ok" href="@NavSidebar.MachineLink(target.Address)">@target.Name</a>
+            }
+            else
+            {
+                <select class="input" value="@target.Address" @onchange="e => _target = (string?)e.Value">
+                    @foreach (var machine in machines)
+                    {
+                        <option value="@machine.Address">@machine.Name</option>
+                    }
+                </select>
+            }
+            <span class="muted small">@T["Setups.Page.SendTo.Hint"]</span>
+        }
+    </div>
+    <SetupsList OnPick="LoadAsync" OnQueue="Queue" Busy="@(target is null || Controls.Get(target).IsBusy)" />
 </section>
 
 <p class="hint muted">@T.Html("Setups.Page.Storage", Library.Directory)</p>
 
 @code {
     private bool _adding;
+    private string? _target;
+
+    protected override void OnInitialized() => Sessions.Changed += RequestRender;
+
+    protected override void OnDispose() => Sessions.Changed -= RequestRender;
+
+    /// <summary>The machine chosen for Load and Queue while it is connected, otherwise the first connected one.</summary>
+    private MachineSession? Target(IReadOnlyList<MachineSession> machines) =>
+        machines.FirstOrDefault(m => string.Equals(m.Address, _target, StringComparison.OrdinalIgnoreCase)) ?? machines.FirstOrDefault();
+
+    private MachineSession RequireTarget() =>
+        Target(Sessions.Connected) ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
+
+    /// <summary>The file becomes that machine's program, with the setup's options; its page is where the job is started.</summary>
+    private async Task LoadAsync(SetupFile file)
+    {
+        var machine = RequireTarget();
+        await Controls.Get(machine).LoadSetupFileAsync(file.Id);
+        Toasts.Done(Texts.Of("Setups.Toast.LoadedOn", file.OriginalFileName, machine.Name));
+        Nav.NavigateTo(NavSidebar.MachineLink(machine.Address));
+    }
+
+    /// <summary>One run of the file at the end of that machine's queue; more files can follow from here.</summary>
+    private void Queue(SetupFile file)
+    {
+        var machine = RequireTarget();
+        Queues.Get(machine).AddSetupFile(file.Id, 1);
+        Toasts.Done(Texts.Of("Setups.Toast.QueuedOn", file.OriginalFileName, machine.Name));
+    }
 }

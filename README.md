@@ -5,9 +5,9 @@
 <h1 align="center">TinkerCNC</h1>
 
 <p align="center">
-  <b>Open-source desktop app, web dashboard and G-code sender for the Makera Z1 and Z1 Pro.</b>*<br>
-  Find your machine on the network, jog and probe, start jobs with the right options, watch the camera,
-  and know when the next tool change is due.
+  <b>Open-source desktop app and web dashboard for the Makera Z1 and Z1 Pro.</b>*<br>
+  Set a job up once, start it with probing and leveling, queue the next pieces, and pick a stopped job up again,
+  with the camera, the toolpath in 3D and the time of the next tool change on screen.
 </p>
 
 <p align="center">
@@ -22,57 +22,108 @@
 > Makera. "Makera" and "Z1" are trademarks of their owner and appear in this README only to say which machine
 > TinkerCNC is made for. See [Compatibility](#compatibility) and [License and trademarks](#license-and-trademarks).
 
-![TinkerCNC in action: the simulated machine is discovered and connected, then the live camera, the tool timeline, the controls rail and the 3D machine view](docs/images/demo.gif)
+![TinkerCNC in 40 seconds, against the simulated machine: open the machine, start the camera, load a file from a setup, choose the work origin, start the job and watch it in the 3D toolpath and on the tool timeline, queue two more files, open the controls, collapse the navigation and end on the Setups page](docs/images/demo.gif)
 
-## Why TinkerCNC
+<p align="center"><sub>Recorded against the bundled machine simulator, sped up. Every screen is the current dashboard.</sub></p>
 
-- **Runs where you are.** Windows and macOS installers with automatic updates, or `dotnet run` on any computer
-  (a Linux box next to the machine, for instance) and open the dashboard from any browser or tablet on your network.
-- **Knows your job.** Estimated *and measured* operation times, a tool timeline, the predicted clock time of the next
-  tool change, the toolpath drawn in the machine where it really cuts (live, or the whole job as a preview), and
-  notifications for manual tool changes and alarms even when no browser tab is open, also as system notifications.
-- **Starts jobs properly.** Pick a program (one of a setup's files, on the machine, or dropped in from this
-  computer), choose the work origin, XYZ corner probing, auto Z probe, auto leveling, scan margin and the machine's
-  own job modes, and read what starting will do, step by step, with the exact commands, before pressing Start. A job
-  that ended early starts again from the tool operation it was in.
-- **Runs batches.** A setup keeps the options once and any number of files, one per piece. Queue them and the
-  machine runs them one after the other, each waiting for the go at the machine's own button, so the laptop can
-  stay where it is. Every job you start is the queue's first, so "five more of these" is one number away.
-- **Picks up where it stopped.** After an emergency stop, an alarm or a power cut, also after closing the app, a job
-  resumes at the line it had reached: work origin restored, tool measured again, the head brought back to that point.
+## What it does
+
+### Start a job and know what will happen
+
+![The Job card with a setup's file loaded: tool timeline, work origin, Z probe, leveling, and the start panel listing what starting does](docs/images/job-setup.png)
+
+Pick a program from a **setup**, from the machine's SD card or from this computer. Choose the work origin (keep it,
+the bed corner, where the head is, or the XYZ probe block), the auto Z probe and its point, auto leveling, scan
+margin, a time-lapse and the machine's own job modes. The panel on the right says, step by step, what pressing
+**Start job** will do, with the exact commands one click away. Loading a large file shows what is being read
+instead of freezing, and every save, load and queue is confirmed on screen.
+
+### Watch it run
+
+![A running job: live camera, the toolpath in 3D inside the machine, remaining time, progress, the current tool and the time of the next tool change](docs/images/dashboard.png)
+
+The toolpath is drawn in the machine where it really cuts: live, with what has been cut so far, or as a preview of
+the whole job. The timeline has one bar per tool operation with estimated times, replaced by **measured** ones after
+the first run, and the clock time of the next tool change. Manual tool changes and alarms arrive as notifications,
+also as system notifications when no tab is open. A job started on the machine itself is picked up the same way.
+
+### Run batches without walking back to the computer
+
+![The Setups page: a setup with its files, each with Load and Queue for the connected machine](docs/images/setups.png)
+
+A setup keeps the start options once and any number of G-code files, one per piece. Load or queue them from the
+Setups page or the machine's page. The **queue** runs them one after the other; every job you start is its first
+entry, and each further one waits for the go at the machine's own button (or **Resume** here) before anything
+moves, so the piece can be swapped. A job that fails stops the queue and can be retried from the tool operation it
+was in.
+
+### Pick up where it stopped
+
+After an emergency stop, an alarm or a power cut, also after closing the app, a job can be resumed at the line it
+had reached (work origin restored, the tool measured again, the head brought back above that point), or started
+again from any tool operation.
+
+### Control the machine
+
+![The controls panel over a running job: positions, the machine view with the bed, go-to, and the queue behind it](docs/images/dashboard-controls.png)
+
+Positions in work and machine coordinates, jog, go-to with travel checks (typed or clicked in the top view), hold,
+resume, home, unlock and reset, a console with history, the spindle blower, and bed cleaning that pauses a running
+job, sweeps and resumes it. The panels slide in from the tool rail on the right; the navigation on the left
+collapses to icons when you want the room.
+
+### And the rest
+
+- **Runs where you are.** Windows and macOS installers with automatic updates, a container image for a Linux box
+  or Raspberry Pi next to the machine, or `dotnet run`; open the dashboard from any browser, tablet or phone on your
+  network.
 - **Speaks your language.** English, German, French and Italian, following the browser or the system.
-- **Keeps the shop running.** Live camera shared by every viewer, snapshots and recordings, a time-lapse of every job
-  you ask for, time-lapse playback,
-  and bed cleaning that pauses a running job, sweeps, and resumes it.
+- **Camera.** Live picture shared by every viewer, snapshots, MP4 recordings, and a time-lapse of every job you ask
+  for.
 - **Familiar if you have used a G-code sender** such as UGS, Candle or bCNC: TinkerCNC plays that role for the Z1,
   with the machine-specific parts (framed protocol, probing automation, job modes, spindle blower, camera) built in.
-- **Made to be hacked on.** A clean C# protocol library (also on NuGet), host services without any UI, a CLI, a
-  full machine simulator and a test suite: everything can be developed and tested without hardware.
+- **Made to be hacked on.** A C# protocol library (also on NuGet), host services without any UI, a CLI, a full
+  machine simulator and a test suite: everything can be developed and tested without hardware.
+
+## Where it stands
+
+TinkerCNC is young and moves quickly; version numbers are 0.x for a reason.
+
+- **Used on a real Z1** for everyday jobs: connecting, jogging, starting jobs with the Z probe and auto leveling,
+  the queue with the go at the machine's button, restarts from a tool operation and resumes after a stop.
+- **Fixed from that use, in the current source:** a queued job probes Z exactly where its setup says; the height
+  map of an earlier leveled job is cleared before a start that measures the stock anew; a resumed job waits four
+  seconds for the spindle instead of over an hour. These fixes have so far run against the simulator only; the
+  [changelog](CHANGELOG.md) lists what is in which release.
+- **Not yet tried:** a Z1 Pro. A [machine test report](../../issues/new?template=machine_report.yml) would be very
+  welcome.
+
+It controls a machine tool, so read the [safety note](#compatibility) before the first job.
 
 ## Features
 
 | Area | What you get |
 |---|---|
-| Machines | UDP discovery with online/busy state, machines added by address, one shared connection per machine for every browser tab |
+| Machines | Discovery on the network with online/busy state, machines added by address, one shared connection per machine for every browser tab |
 | Control | Positions (X/Y/Z/A, work and machine), hold / resume / home / unlock / reset, jog, go-to with travel checks, console with history, alarm banner |
 | Machine views | Top view (tool, work origin, bed corner, program area, target), side view, 3D view with the Z1's bed as a model; heights of the tool's tip with the tool length offset taken out |
 | Toolpath | 3D toolpath coloured by tool, drawn in the machine at the work origin with the stock under it; Live (cut so far) and Preview (the whole job) |
 | Air | The Z1's spindle blower on/off, and bed cleaning in 1–3 passes that pauses and resumes a running job |
-| Start a job | Programs from this computer (drag and drop), the machine's SD card or a setup's files; work origin, XYZ probe block, auto Z probe, auto leveling, scan margin, job modes, time-lapse recording; a step-by-step summary and the commands before starting; start from any tool operation, e.g. to take up a job that ended early |
-| Setups | Named start options with notes and any number of G-code files, a Setups page to manage them, replacing files, soft delete and restore, run counts |
+| Start a job | Programs from this computer (drag and drop), the machine's SD card or a setup's files; work origin, XYZ probe block, auto Z probe, auto leveling, scan margin, job modes, time-lapse recording; a step-by-step summary and the commands before starting; an earlier job's height map cleared when the stock is measured anew |
+| Setups | Named start options with notes and any number of G-code files; a Setups page to manage them and to load or queue a file on a connected machine; replacing files, soft delete and restore, run counts |
 | Job queue | Files queued per machine with a setup's options and repeat counts; a job started on the Job card is the queue's first entry, its repeats can be raised while it runs; every further job waits for the go (the machine's button or Resume) before it moves; failures stop the queue with a retry from the interrupted tool operation; unchanged files are not uploaded again (MD5) |
-| Resume | Where a running job is gets stored per machine (every 30 s, and at once when it ends early); after an E-stop, alarm or power cut it resumes at that line, also after reopening the app |
+| Restart and resume | Start from any tool operation; where a running job is gets stored per machine (every 30 s, and at once when it ends early), so after an E-stop, alarm or power cut it resumes at that line, also after reopening the app |
 | Running job | Running file detection (also for jobs started on the machine), download cache by MD5, per-line time estimate, progress and remaining time scaled by the feed override |
 | Tool timeline | One bar per tool operation, probing segment, cursor, predicted tool-change times, measured times replacing estimates after the first run |
 | Notifications | Manual tool changes to confirm (`M490.2`), alarms and the queue's go, collected server-side; optionally as the system's own notifications |
+| Feedback | Loading states instead of a frozen page, a short confirmation after every save, load and queue, a second click before anything is emptied or stopped, dialogs that work from the keyboard |
+| Layout | Collapsible navigation, panels that slide in from a tool rail, a start bar that stays in reach on tablets and phones |
 | Languages | English, German, French and Italian, from the browser's or system's language or chosen under Settings |
 | Camera | Live MJPEG from the machine's camera, snapshots, MP4 recordings (H.264 encoded in-process, no ffmpeg), one-frame-a-second time-lapses of jobs that play 30× faster, time-lapse playback with seek |
 | Desktop app | Own window (WebView2 / WebKit), per-user install without admin rights, in-app updates via Velopack |
-| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 236 tests |
+| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 243 tests |
 
 The complete feature reference is in [`docs/features.md`](docs/features.md).
-
-![The controls rail: positions, the machine view with the bed model, go-to with travel limits, and jog](docs/images/dashboard-controls.png)
 
 ## Quick start
 
@@ -130,7 +181,7 @@ open-source firmware the Z1 shares its command set with and what the machine its
 
 | Machine | Status |
 |---|---|
-| Makera Z1 | Developed against it. Connecting, status, console commands and the air output have been checked on the machine; starting jobs with probing has so far only run against the bundled simulator. |
+| Makera Z1 | Developed against and used on it: connecting, status, console, jog, the air output, jobs started with the Z probe and auto leveling, the queue, restarts and resumes. See [Where it stands](#where-it-stands) for what is fixed in source but not yet confirmed on the machine. |
 | Makera Z1 Pro | Expected to work like the Z1 (same firmware line and protocol); not yet tried on one. A [machine test report](../../issues/new?template=machine_report.yml) from a Z1 Pro would be very welcome. |
 
 Not implemented yet: the native USB transport and compressed (`.lz`) uploads. Open points are listed in
@@ -178,6 +229,7 @@ are typed records dispatched through visitors, so adding a packet type never tou
 Ideas rather than promises; pick one up if you like:
 
 - confirmation from Z1 Pro owners that everything behaves the same
+- the height map on screen: whether auto leveling is active, and a button to clear it
 - native USB transport and compressed (`.lz`) uploads
 - a login for the dashboard, so it can safely be opened to a whole network
 - Linux desktop packaging (AppImage / Flatpak) next to the container image

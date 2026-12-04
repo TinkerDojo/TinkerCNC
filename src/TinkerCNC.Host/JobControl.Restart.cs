@@ -43,9 +43,11 @@ public sealed partial class JobControl
     /// switches scan margin, Z probe and leveling off and keeps the work origin; the options can be changed again
     /// afterwards.
     /// </summary>
-    public void StartFrom(int? segmentIndex)
+    public Task StartFromAsync(int? segmentIndex) =>
+        ChooseAsync(WholeFileName ?? throw new LocalizedException(HostTexts.Of("Program.ChooseFirst")), () => BeginAt(segmentIndex));
+
+    private void BeginAt(int? segmentIndex)
     {
-        RequireIdle();
         var whole = _wholeProgram ?? Program ?? throw new LocalizedException(HostTexts.Of("Program.ChooseFirst"));
         if (segmentIndex is not { } index || index <= 0)
         {
@@ -76,15 +78,19 @@ public sealed partial class JobControl
     /// Chooses the program of the job that ended last again, with the options as they are: as the file on the
     /// machine when the machine named it, otherwise as a copy to upload.
     /// </summary>
-    public void LoadLastRun()
+    /// <param name="fromSegment">Index of the tool operation to begin at (<see cref="StartFromAsync"/>); null: the whole file.</param>
+    public Task LoadLastRunAsync(int? fromSegment = null)
     {
-        RequireIdle();
         var run = _tracker.LastRun ?? throw new LocalizedException(HostTexts.Of("Restart.NoLastJob"));
         var analysis = run.Analysis ?? throw new LocalizedException(HostTexts.Of("Restart.LastProgramUnknown"));
-        var content = Encoding.UTF8.GetBytes(string.Join('\n', analysis.Lines) + "\n");
         var name = run.FileName ?? "program.nc";
-        IProgramSource source = run.Path is { } path && path.StartsWith('/') ? new MachineProgram(path) : new LocalProgram(name, content, HostTexts.Of("Program.LastJob"));
-        Use(source, content, analysis, setup: null, file: null);
+        return ChooseAsync(name, () =>
+        {
+            var content = Encoding.UTF8.GetBytes(string.Join('\n', analysis.Lines) + "\n");
+            IProgramSource source = run.Path is { } path && path.StartsWith('/') ? new MachineProgram(path) : new LocalProgram(name, content, HostTexts.Of("Program.LastJob"));
+            Use(source, content, analysis, setup: null, file: null);
+            if (fromSegment is { } index) BeginAt(index);
+        });
     }
 
     /// <summary>
@@ -96,10 +102,14 @@ public sealed partial class JobControl
     /// The program is no longer in the cache, the machine's travel is unknown, or where the tool was before that line is
     /// not known (the program moved in machine coordinates, <c>G53</c>); nothing is chosen then.
     /// </exception>
-    public void LoadResume(JobSnapshot snapshot, GCodeAnalysis program)
+    public Task LoadResumeAsync(JobSnapshot snapshot, GCodeAnalysis program)
     {
-        RequireIdle();
         var travel = _session.Limits.Travel ?? throw new LocalizedException(_session.Limits.Error ?? HostTexts.Of("Limits.Unknown"));
+        return ChooseAsync(snapshot.FileName, () => Resume(snapshot, program, travel));
+    }
+
+    private void Resume(JobSnapshot snapshot, GCodeAnalysis program, Motion.MachineTravel travel)
+    {
         var content = Encoding.UTF8.GetBytes(string.Join('\n', program.Lines)); // the lines end with an empty one when the file ended with a line break
         var resume = ProgramResume.From(program, snapshot.FileName, snapshot.Line, new ResumeContext(travel.ClearanceZ, snapshot.WorkZero));
         Use(new LocalProgram(snapshot.FileName, content, HostTexts.Of("Program.Stopped")), content, program, setup: null, file: null);

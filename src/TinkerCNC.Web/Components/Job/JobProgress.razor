@@ -4,7 +4,7 @@
 @if (Job.Phase == JobPhase.Downloading && Job.Download is { } dl)
 {
     <div class="download">
-        <span class="muted small">@T["Job.Progress.Downloading", Job.File?.FileName, dl.Packet, dl.TotalPackets, dl.Bytes.ToString("N0")]</span>
+        <span class="muted small">@T["Job.Progress.Downloading", Job.File?.FileName, Math.Floor(dl.Fraction * 100).ToString("0", CultureInfo.InvariantCulture)]</span>
         <div class="bar"><div style="width:@Css(dl.Fraction * 100)%"></div></div>
     </div>
 }

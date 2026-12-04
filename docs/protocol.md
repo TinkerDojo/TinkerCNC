@@ -127,6 +127,9 @@ encoded as above, names starting with a dot are hidden), then `0x84`; a director
   machine's own button, held). Buffered first, it makes the machine wait right after `play`, before probing and the
   first line: TinkerCNC's queue uses it so a piece can be put in place before every job.
 - `G10 L2 P0 X Y` makes that machine position the active work origin (X/Y; Z stays).
+- `G4 P…` waits that many **seconds** (decimals allowed), after the moves queued before it; `S…` adds whole
+  seconds. The machine runs in grbl mode, where P is seconds as in LinuxCNC, not the milliseconds of other
+  Smoothieware builds *(firmware, Robot G4)*. The spindle keeps turning while it waits.
 - `M495 X Y …` (normally buffered) runs the automation before a program, with X/Y the front left corner of the
   program's cutting moves (rapids such as the move to a safe height are left out) in work coordinates: `C D` (its
   far corner) traces the outline at the clearance height; `O F` probes the stock's top at that offset from the
@@ -135,6 +138,12 @@ encoded as above, names starting with a dot are hidden), then `0x84`; a director
   in the spindle, the machine asks for the probe first (on a machine without a tool changer: a manual tool change,
   state `Tool`). `buffer M6 Tn` afterwards changes back to the cutting tool, unless the program changes to a tool of
   its own anyway.
+- The height map of auto leveling stays switched on after the program: the machine goes on correcting the height
+  of every move over the area that was probed (kept in machine coordinates), in later programs too, until another
+  grid is probed, the machine is reset, or `M370`, which forgets the map (it answers `grid cleared and disabled`).
+  While a map is on, the status report carries the field `O` (the largest deviation measured). The Z probe of
+  `M495` runs before its grid, so with an old map still on, the new Z zero is off by that map's value at the
+  probing point *(firmware, CartGridStrategy)*.
 - `M495.3 H D`: with the probe block on the stock's front left corner and the tool above it, the machine touches the
   block from above, the right and the front and makes the stock's corner and top the work origin (H block height,
   default 9 mm; D tool diameter, default 3.175 mm) *(firmware, ATCHandler M495)*.
@@ -144,8 +153,9 @@ encoded as above, names starting with a dot are hidden), then `0x84`; a director
   anti-static, `M951`/`M952` time-lapse and the external output (no vacuum: it clears chips with its blower). The
   Z1-only modes take effect only while a program runs, so their exact behaviour is up to its firmware.
 
-TinkerCNC sends, in this order: the job modes, the work origin (`G10`), the buffered `M600` (queued jobs only),
-`M495.3`, `M495` and `M6 Tn`, then `play`, and waits up to 20 s for the status to report the program playing. To
+TinkerCNC sends, in this order: the job modes, the work origin (`G10`), then buffered: the lift a queued job waits
+at, `M370` when the start measures the stock anew (a Z probe, the probe block or a new grid), `M495.3`, `M495` and
+`M6 Tn`; then `play`, and waits up to 20 s for the status to report the program playing. To
 restart a program at a tool operation it uploads a trimmed copy (the modal state at that point, then the lines from
 that `M6`), because `play` cannot start later in a file.
 

@@ -36,7 +36,7 @@
                 <summary>@T["Job.Resume.Commands"]</summary>
                 <pre>@string.Join('\n', Control.ResumePreamble)</pre>
             </details>
-            <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" @onclick="() => _runner.Run(() => Control.StartFrom(0))">
+            <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" @onclick="() => _runner.RunAsync(() => Control.StartFromAsync(0))">
                 <Icon Name="reset" /> @T["Job.Resume.FromBeginning"]
             </button>
         </div>
@@ -51,7 +51,7 @@
             }
             <label class="inline-field">@T["Job.Start.From"]
                 <select class="input" value="@(Control.StartSegment?.Index ?? 0)" disabled="@Control.IsBusy"
-                        @onchange="e => _runner.Run(() => Control.StartFrom(int.Parse((string)e.Value!, CultureInfo.InvariantCulture)))">
+                        @onchange="e => _runner.RunAsync(() => Control.StartFromAsync(int.Parse((string)e.Value!, CultureInfo.InvariantCulture)))">
                     <option value="0">@T["Job.Start.From.Beginning"]</option>
                     @foreach (var op in Control.Operations.Skip(1))
                     {
@@ -90,7 +90,7 @@
     @if (Control.Phase == JobControlPhase.Uploading && Control.Upload is { } up)
     {
         <div class="download">
-            <span class="muted small">@T["Job.Start.Uploading", up.Packet, up.TotalPackets, up.Bytes.ToString("N0")]</span>
+            <span class="muted small">@T["Job.Start.Uploading", Percent(up.Fraction)]</span>
             <div class="bar"><div style="width:@Css(up.Fraction * 100)%"></div></div>
         </div>
     }
@@ -100,7 +100,7 @@
     }
     else
     {
-        <button class="btn btn-primary btn-lg btn-block" disabled="@blocked" @onclick="() => _runner.RunAsync(Queue.StartJobAsync)">
+        <button class="btn btn-primary btn-lg btn-block start-main" disabled="@blocked" @onclick="StartAsync">
             <Icon Name="play" Size="18" /> @T["Job.Start.Start"]
         </button>
     }
@@ -127,8 +127,32 @@
     </details>
 </aside>
 
+@* Where the panel sits below the options (narrow windows), the start stays in reach at the bottom of the window. *@
+<div class="start-bar">
+    <div class="start-status @(blocked ? "warn" : "ok")">
+        <Icon Name="@(blocked ? "alert" : "check")" />
+        <span>@(why is not null ? T[why] : planError is not null ? T[planError] : T["Job.Start.Ready"])</span>
+    </div>
+    @if (Control.Phase == JobControlPhase.Uploading)
+    {
+        <div class="start-busy"><span class="spinner"></span> @T["Job.State.Uploading"]</div>
+    }
+    else if (Control.Phase == JobControlPhase.Starting)
+    {
+        <div class="start-busy"><span class="spinner"></span> @T["Job.Start.Starting"]</div>
+    }
+    else
+    {
+        <button class="btn btn-primary" disabled="@blocked" @onclick="StartAsync"><Icon Name="play" /> @T["Job.Start.Start"]</button>
+    }
+</div>
+
 @code {
     private readonly ActionRunner _runner = new();
+
+    private Task StartAsync() => _runner.RunAsync(Queue.StartJobAsync);
+
+    private static string Percent(double fraction) => Math.Floor(fraction * 100).ToString("0", CultureInfo.InvariantCulture);
 
     /// <summary>The operation the last run of this file ended in, when it ended early.</summary>
     private ToolSegment? InterruptedLastTime =>

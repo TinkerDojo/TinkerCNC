@@ -7,6 +7,10 @@
     <base href="/" />
     <title>TinkerCNC</title>
     <ResourcePreloader />
+    <script>
+        // The navigation is collapsed, or not, before the first paint; tinkercnc.toggleNav (below) keeps the choice.
+        try { if (localStorage.getItem('tinkercnc.nav') === 'collapsed') document.documentElement.classList.add('nav-collapsed'); } catch { }
+    </script>
     <link rel="icon" type="image/png" href="@Assets["favicon.png"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["TinkerCNC.styles.css"]" />
@@ -21,7 +25,13 @@
     <script>
         window.tinkercnc = {
             scrollToBottom: el => { if (el) el.scrollTop = el.scrollHeight; },
-            fullscreen: el => { if (el && el.requestFullscreen) el.requestFullscreen(); }
+            fullscreen: el => { if (el && el.requestFullscreen) el.requestFullscreen(); },
+            // Collapses the navigation to a strip of icons or opens it again, remembered in this browser.
+            toggleNav: () => {
+                const collapsed = document.documentElement.classList.toggle('nav-collapsed');
+                try { localStorage.setItem('tinkercnc.nav', collapsed ? 'collapsed' : 'expanded'); } catch { }
+                window.dispatchEvent(new Event('resize')); // the 3D views fit their new width
+            }
         };
     </script>
 </body>

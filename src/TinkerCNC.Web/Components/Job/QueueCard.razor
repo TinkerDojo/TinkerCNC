@@ -50,7 +50,15 @@
             }
             @if (!Queue.Running && (listed.Count > 0 || Queue.JobsDone > 0))
             {
-                <button class="btn btn-sm btn-icon" title="@T["Job.Queue.Clear.Title"]" @onclick="() => _runner.Run(Queue.Clear)"><Icon Name="x" /></button>
+                @* Emptying the queue can't be undone: it takes a second click, like stopping. *@
+                @if (_confirm.IsAsking(ClearKey))
+                {
+                    <button class="btn btn-sm btn-danger btn-danger-solid" title="@T["Job.Queue.Clear.Title"]" @onclick="Clear"><Icon Name="trash" /> @T["Common.Confirm"]</button>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-icon" title="@T["Job.Queue.Clear.Title"]" @onclick="() => _confirm.AskAsync(ClearKey)"><Icon Name="x" /></button>
+                }
             }
         </div>
     </div>
@@ -113,8 +121,16 @@
     ];
 
     private readonly ActionRunner _runner = new();
+    private const string ClearKey = "clear";
+
     private readonly ConfirmClick _confirm = new();
     private bool _adding;
+
+    private void Clear()
+    {
+        _confirm.Clear();
+        _runner.Run(Queue.Clear);
+    }
 
     private async Task StopAsync()
     {

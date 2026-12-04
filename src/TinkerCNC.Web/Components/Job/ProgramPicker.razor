@@ -15,6 +15,10 @@
     </Tools>
     <ChildContent>
         @current.Page(this)
+        @if (Control.Phase == JobControlPhase.Loading && Control.LoadingFileName is { } loading && Control.Download is null)
+        {
+            <div class="busy-line" role="status"><span class="spinner"></span> @T["Job.Loading", loading] <span class="muted">@T["Job.Loading.Hint"]</span></div>
+        }
         @if (_runner.Error is { } error)
         {
             <p class="hint err">@T[error]</p>
@@ -35,6 +39,8 @@
     private readonly ActionRunner _runner = new();
     private PickerTab _tab;
 
+    [Inject] private Toasts Toasts { get; set; } = default!;
+
     /// <summary>The tab to open on.</summary>
     [Parameter] public PickerTab Tab { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
@@ -42,26 +48,25 @@
     protected override void OnInitialized() => _tab = Tab;
 
     private RenderFragment SetupsPage => @<SetupsList OnPick="PickFileAsync" Busy="Control.IsBusy" ActiveFileId="Control.SetupFile?.Id" />;
-    private RenderFragment MachinePage => @<MachineFilesList Session="Session" OnPicked="OnClose" />;
+    private RenderFragment MachinePage => @<MachineFilesList Session="Session" OnPicked="PickedOnMachineAsync" />;
     private RenderFragment ComputerPage => @<LocalFileDrop Busy="Control.IsBusy" OnFile="PickLocalAsync" />;
 
     private async Task PickFileAsync(SetupFile file)
     {
-        await _runner.RunAsync(() =>
-        {
-            Control.LoadSetupFile(file.Id);
-            return Task.CompletedTask;
-        });
-        if (_runner.Error is null) await OnClose.InvokeAsync();
+        if (await _runner.RunAsync(() => Control.LoadSetupFileAsync(file.Id))) await LoadedAsync(file.OriginalFileName);
     }
 
     private async Task PickLocalAsync(ChosenFile file)
     {
-        await _runner.RunAsync(() =>
-        {
-            Control.LoadLocal(file.Name, file.Content);
-            return Task.CompletedTask;
-        });
-        if (_runner.Error is null) await OnClose.InvokeAsync();
+        if (await _runner.RunAsync(() => Control.LoadLocalAsync(file.Name, file.Content))) await LoadedAsync(file.Name);
+    }
+
+    private Task PickedOnMachineAsync(string fileName) => LoadedAsync(fileName);
+
+    /// <summary>The program is on the Job card: says so and gets out of its way.</summary>
+    private Task LoadedAsync(string fileName)
+    {
+        Toasts.Done(Texts.Of("Job.Loaded", fileName));
+        return OnClose.InvokeAsync();
     }
 }

@@ -1,4 +1,7 @@
-@* A modal dialog over the page. It closes on the backdrop, the × and Escape. *@
+@* A modal dialog over the page. It closes on the backdrop, the × and Escape; the focus stays inside it, and Enter in
+   a field presses the button marked data-default (wwwroot/js/dialog.js). *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
 
 <div class="dialog-backdrop" @onclick="Close">
     <div class="dialog @Class" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="_dialog"
@@ -34,12 +37,32 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     private ElementReference _dialog;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _keys;
 
-    /// <summary>Focus goes to the dialog so Escape closes it right away.</summary>
+    /// <summary>Focus goes into the dialog, so Escape closes it right away and typing lands in its first field.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        try { await _dialog.FocusAsync(); }
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dialog.js");
+            _keys = await _module.InvokeAsync<IJSObjectReference>("attachDialog", _dialog);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_keys is not null)
+            {
+                await _keys.InvokeVoidAsync("dispose");
+                await _keys.DisposeAsync();
+            }
+            if (_module is not null) await _module.DisposeAsync();
+        }
         catch (JSDisconnectedException) { }
     }
 

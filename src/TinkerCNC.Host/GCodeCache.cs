@@ -55,6 +55,12 @@ public sealed class GCodeCache : IFileCache
         return _analyses.GetOrAdd(md5, _ => Analyze(content));
     }
 
+    /// <summary>
+    /// The analysis of a file's content, made once per content and kept while the app runs; the file itself is not
+    /// stored (a queued copy or a setup's file has its own place).
+    /// </summary>
+    public GCodeAnalysis AnalysisOf(byte[] content) => _analyses.GetOrAdd(Md5Of(content), _ => Analyze(content));
+
     /// <summary>Analyses a file that did not come from the machine (e.g. uploaded in the browser).</summary>
     public static GCodeAnalysis Analyze(string content) => GCodeEstimator.Analyze(content);
 

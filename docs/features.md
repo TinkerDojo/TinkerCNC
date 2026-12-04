@@ -102,7 +102,10 @@ A **setup** is a named set of start options (work origin, Z probe, leveling, sca
 with notes and the G-code files that run with it, shared by all machines (job modes a machine doesn't have are left
 out when it runs there). One setup, many files: the same job cut with a different file per piece. Setups are picked
 under **Setups** when choosing a program on a machine's page (click a file), and managed there or on the
-**Setups** page (which also creates a setup with the default options and its first files):
+**Setups** page (which also creates a setup with the default options and its first files). With a machine
+connected, the **Setups** page also sends files there: **Load** makes a file that machine's program with the
+setup's options and opens its page, **Queue** adds one run to the end of its queue; with several machines
+connected a list chooses which one:
 
 - each file keeps its own copy in `programs/` in the data folder, named after the original file with a GUID before
   the extension (`my part_<guid>.nc`), so files of the same name can belong to different setups or the same one. The
@@ -149,7 +152,13 @@ notification; probing then asks for the probe as usual (a short press confirms).
 machine is idle again. Beware that a short press of the button while the machine is Idle or Run halts it.
 
 A setup whose work origin is "where the head is now" can't be queued: in a queue the head is wherever the previous
-job ended. A Z probe point outside a file's cutting area is moved to the middle of that area, noted in the log.
+job ended. The Z probe point is the one the setup has, as on the Job card, also when it lies outside a file's
+cutting area (the log then says so): make sure there is material at that point for every file of the setup.
+
+The machine keeps the height map of auto leveling after a job. A start that measures the stock anew (Z probe, XYZ
+probe block or auto leveling) forgets that map first, so a job that only probes Z is not cut along the surface of
+the piece before, and its Z zero is not shifted by it. A start that probes nothing keeps the map: the same piece
+run again, or a job restarted at a tool operation.
 
 The queue stops when a job fails: an alarm, Stop (also **Stop queue**, which stops the running job too, confirmed
 with a second click), a start the machine refused, the connection lost, or a job that ended before its last

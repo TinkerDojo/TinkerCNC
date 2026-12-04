@@ -2,8 +2,11 @@
    to start next with its setup, or how to choose one. A job started on the machine itself shows up here too. *@
 @inherits JobControlComponent
 
-@{ var look = Looks.First(l => l.Applies(this)).Look; }
-<section class="card job-card">
+@{
+    var look = Looks.First(l => l.Applies(this)).Look;
+    var loading = Control.Phase == JobControlPhase.Loading ? Control.LoadingFileName : null;
+}
+<section class="card job-card" aria-busy="@(loading is not null ? "true" : "false")">
     <div class="card-head">
         <h2><Icon Name="film" /> @T["Job.Card.Title"]</h2>
         <div class="head-tools">
@@ -66,7 +69,7 @@
                 @if (program is not null)
                 {
                     <button class="btn btn-sm btn-primary" disabled="@(Control.IsBusy || Session.Limits.Travel is null)" title="@T["Job.Resume.Load.Title"]"
-                            @onclick="() => _runner.Run(() => Control.LoadResume(stopped, program))">
+                            @onclick="() => _runner.RunAsync(() => Control.LoadResumeAsync(stopped, program))">
                         <Icon Name="play" /> @T["Job.Resume.Load", stopped.Line]
                     </button>
                 }
@@ -95,6 +98,26 @@
     {
         <JobEmptyState Session="Session" OnPick="OpenPicker" />
     }
+
+    @if (loading is not null)
+    {
+        @* Over the card, and only once the load takes long enough to be noticed (the style delays it). *@
+        <div class="card-busy" role="status">
+            <span class="spinner lg"></span>
+            <div class="card-busy-text">
+                <b>@T["Job.Loading", loading]</b>
+                @if (Control.Download is { } download)
+                {
+                    <span class="muted small">@T["Setups.Machine.Reading", Math.Floor(download.Fraction * 100).ToString("0", CultureInfo.InvariantCulture)]</span>
+                    <div class="bar"><div style="width:@((download.Fraction * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></div></div>
+                }
+                else
+                {
+                    <span class="muted small">@T["Job.Loading.Hint"]</span>
+                }
+            </div>
+        </div>
+    }
 </section>
 
 @if (_picker is { } tab)
@@ -114,6 +137,7 @@
         (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Hold"), new("chip-warn", Texts.Of("Job.State.Hold"))),
         (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Tool"), new("chip-warn", Texts.Of("Job.State.ToolChange"))),
         (c => c.Playing, new("chip-info", Texts.Of("Job.State.Running"))),
+        (c => c.Control.Phase == JobControlPhase.Loading, new("chip-warn", Texts.Of("Job.State.Loading"))),
         (c => c.Control.Phase == JobControlPhase.Uploading, new("chip-warn", Texts.Of("Job.State.Uploading"))),
         (c => c.Control.Phase == JobControlPhase.Starting, new("chip-warn", Texts.Of("Job.State.Starting"))),
         (c => c.Control.Program is not null && c.Control.WhyNotStart is null, new("chip-ok", Texts.Of("Job.State.ReadyToStart"))),

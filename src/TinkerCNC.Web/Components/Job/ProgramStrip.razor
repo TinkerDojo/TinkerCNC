@@ -40,7 +40,7 @@
         @if (Control.Setup is not null)
         {
             <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Program.SaveHint"]"
-                    @onclick="() => _runner.Run(Control.SaveChanges)">
+                    @onclick="SaveChanges">
                 <Icon Name="save" /> @T["Common.Save"]
             </button>
         }
@@ -62,6 +62,13 @@
 @code {
     private readonly ActionRunner _runner = new();
     private bool _dialog;
+
+    [Inject] private Toasts Toasts { get; set; } = default!;
+
+    private void SaveChanges()
+    {
+        if (_runner.Run(Control.SaveChanges) && Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.OptionsSaved", setup.Name));
+    }
 
     private static string Mm(double value) => StartOptionsText.Mm(value);
 }

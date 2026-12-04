@@ -1,0 +1,23 @@
+@* The confirmations of this tab (Toasts), stacked at the bottom of the window; a click sends one away early. *@
+@inherits LiveComponent
+@inject Toasts Toasts
+
+<div class="toasts" role="status" aria-live="polite">
+    @foreach (var toast in Toasts.Items)
+    {
+        <button class="toast" title="@T["Common.Dismiss"]" @onclick="() => Toasts.Dismiss(toast)" @key="toast.Id">
+            <Icon Name="check" Size="16" />
+            <span>@T[toast.Text]</span>
+        </button>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        MinRenderInterval = TimeSpan.Zero;
+        Toasts.Changed += RequestRender;
+    }
+
+    protected override void OnDispose() => Toasts.Changed -= RequestRender;
+}

@@ -17,14 +17,17 @@ public sealed partial class JobControl
     public bool SetupChanged => Setup is { } setup && !OptionColumns.Same(setup.Options, Options);
 
     /// <summary>Chooses one of a setup's files, with the setup's options exactly as saved.</summary>
-    public void LoadSetupFile(long fileId)
+    public Task LoadSetupFileAsync(long fileId)
     {
-        RequireIdle();
         var file = _library.GetFile(fileId);
-        var setup = _library.Get(file.SetupId);
-        var content = _library.ReadFile(file);
-        Options = setup.Options.Clone();
-        Use(SourceOf(setup, file.OriginalFileName, content), content, _cache.Add(file.OriginalFileName, content), setup, file);
+        return ChooseAsync(file.OriginalFileName, () =>
+        {
+            var setup = _library.Get(file.SetupId);
+            var content = _library.ReadFile(file);
+            var analysis = _cache.Add(file.OriginalFileName, content);
+            Options = setup.Options.Clone();
+            Use(SourceOf(setup, file.OriginalFileName, content), content, analysis, setup, file);
+        });
     }
 
     /// <summary>
@@ -69,7 +72,11 @@ public sealed partial class JobControl
         _session.NotifyChanged();
     }
 
-    /// <summary>Chooses a file for the queue: its options, the probe point kept inside the file's area, a restart if asked.</summary>
+    /// <summary>
+    /// Chooses a file for the queue, with its options exactly as given (as <see cref="LoadSetupFile"/> does on the Job
+    /// card), and a restart if asked. The Z probe point stays where it was set, also outside the file's cutting area:
+    /// whoever set it knows where the stock is, and a point moved here would be probed unseen.
+    /// </summary>
     /// <param name="setup">The setup it belongs to, if any (its starts are counted).</param>
     /// <param name="file">The setup's file it is, or null for a copy queued for its runs only.</param>
     /// <param name="options">The options it runs with: the setup's, or the entry's own.</param>
@@ -83,11 +90,8 @@ public sealed partial class JobControl
         Use(source, content, _cache.Add(fileName, content), setup, file);
         Options = options.Clone(); // exactly these: no Z probe point moved for a file without a setup
         if (Options.ZProbe && Program!.Bounds is { } bounds && !Options.ZProbeWithin(bounds))
-        {
-            Options.ZProbeAtCenterOf(bounds);
-            _session.Note($"Queue: the Z probe point lies outside the area of {fileName}; it is probed in the middle of that area instead.");
-        }
-        if (restartSegment is { } index) StartFrom(index);
+            _session.Note($"Queue: the Z probe point of {fileName} lies outside its cutting area; it is probed there, as set.");
+        if (restartSegment is { } index) BeginAt(index);
     }
 
     private static LocalProgram SourceOf(Setup setup, string fileName, byte[] content) =>

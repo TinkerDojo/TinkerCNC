@@ -44,6 +44,7 @@ public sealed class JobStartException(Text text) : LocalizedException(text);
 /// work offset becomes that machine position);</item>
 /// <item>queued with <c>buffer</c>, so they run after the program has started: for a queued job the lift of the
 /// gate first (<see cref="JobGate"/>: it waits in the feed hold sent before the start, see <see cref="HoldFirst"/>),
+/// then, when the stock is measured anew, the height map of an earlier job forgotten (<see cref="HeightMap"/>),
 /// then probing
 /// the stock's corner with the XYZ probe block (<c>M495.3 H D</c>), then the automation before the program
 /// (<see cref="Automation"/>), then, when the program does not change to a tool of its own, the tool that was in the
@@ -66,6 +67,7 @@ public sealed record JobStartPlan(IReadOnlyList<string> Commands, JobPreparation
         var origin = WorkOrigins.For(options.WorkOrigin);
         List<string> preparation =
         [
+            .. HeightMap.OutdatedBy(options) ? [HeightMap.Clear] : Array.Empty<string>(),
             .. origin.BeforeProgram(options),
             .. context.Program is { } program ? [Automation(options, program)] : Array.Empty<string>(),
             .. ToolBackAfterProbing(options, context),

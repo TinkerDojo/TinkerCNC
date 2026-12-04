@@ -6,14 +6,10 @@
     <div class="card-head">
         <h2><Icon Name="camera" /> @T["Machine.Camera.Title"]</h2>
         <div class="head-tools">
-            @if (_feed.Running)
+            @if (_feed.Running && !_feed.Connected)
             {
-                <span class="chip @(_feed.Connected ? "chip-ok" : "chip-warn")">
-                    <span class="dot @(_feed.Connected ? "dot-on" : "dot-wait")"></span>
-                    @(_feed.Connected ? $"{_feed.Fps:0.#} fps" : T["Machine.Camera.Connecting"])
-                </span>
+                <span class="chip chip-warn"><span class="dot dot-wait"></span> @T["Machine.Camera.Connecting"]</span>
             }
-            <span class="mono small muted">ws://@Host:82/ws_video</span>
         </div>
     </div>
 

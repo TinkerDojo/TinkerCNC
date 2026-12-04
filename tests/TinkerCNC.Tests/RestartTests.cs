@@ -97,7 +97,8 @@ public class WaitForGoPlanTests
         Assert.True(plan.HoldFirst);
         Assert.Equal("G54", plan.Commands[0]); // the program's work offset, sent at once
         Assert.Equal(["buffer G21", "buffer G53 G0 Z-4", "buffer G53 G0 Z-3"], plan.Commands.Skip(1).Take(3));
-        Assert.StartsWith("buffer M495", plan.Commands[4]);
+        Assert.Equal("buffer M370", plan.Commands[4]);
+        Assert.StartsWith("buffer M495", plan.Commands[5]);
         Assert.Equal("play /sd/gcodes/a.nc", plan.Commands[^1]);
     }
 
@@ -159,7 +160,7 @@ public class ProgramResumeTests
             "M6 T2",
             "G53 G0 Z-3",
             "G0 X10 Y0",          // where line 7 ended
-            "M3 S12000", "G4 P4000",
+            "M3 S12000", "G4 P4", // four seconds for the spindle to come up: the machine reads P as seconds
             "M7",
             "G1 Z-1 F600",        // down at the feed in force
             "G21", "G90", "G1 F600",

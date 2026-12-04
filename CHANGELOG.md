@@ -6,6 +6,51 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Loading a program answers at once.** Reading and analysing a file (a setup's file, one from this computer or
+  the machine, a run again, a start from a tool operation, a resume) now runs in the background: the row that was
+  clicked shows a spinner, the Job card says which file is being read, and the dashboard stays live meanwhile. A
+  large program used to freeze the page for seconds with nothing on the screen.
+- **Actions confirm what they did.** A short note at the bottom of the window follows a load, a save to a setup,
+  a new setup, saved details, added or replaced files, a deleted or restored setup and jobs added to the queue.
+- Buttons show that they are working: connecting on the machine's page, reading files chosen in the browser.
+- Files on the machine have a visible **Load** on each row, like the files of a setup.
+- **Emptying the queue** takes a second click, like stopping it.
+- The **Setups** page loads and queues: with a machine connected, every file has **Load** (the file and the
+  setup's options become that machine's program, and its page opens) and **Queue** (one run at the end of its
+  queue). With several machines connected, a list chooses which one.
+- On narrow windows and phones, where the start panel sits below the options, a **start bar** stays at the bottom
+  of the window with the state and the Start button.
+- **Dialogs** keep the keyboard: the focus goes to the first field, stays inside the dialog while tabbing and
+  returns to where it was on closing; Enter in a field presses Save, Create or Add.
+- **Plain words** instead of protocol terms: the camera hint, the search for machines on the network, and
+  transfers, which now show a percentage instead of packets and bytes. The toolpath card folds its explanations
+  into "About this view".
+- The **navigation** on the left collapses to a strip of icons and opens again with the button beside the logo; the
+  browser remembers the choice. A connected machine shows as an icon with its state dot.
+- The **camera** card no longer shows a frame rate; a chip appears only while the camera is connecting.
+- **Dates** read as people say them: "today 21:27", "yesterday 08:15", otherwise day and month in the
+  dashboard's language.
+
+### Fixed
+- The view buttons of the toolpath card and the tools of the Job card wrap instead of running out of their card;
+  on a phone the navigation keeps clear of the tool rail.
+- The 3D view no longer writes two messages over each other when the browser cannot show it.
+- A failed queue entry keeps the operation chosen under **Retry from**: the choice jumped back with every status
+  report. Its list of operations is read in the background, once per file, instead of holding up the page.
+- **Resuming a stopped job** no longer leaves the machine standing over the piece with the spindle running. The
+  copy waited for the spindle to come up with `G4 P4000`, meant as four seconds in milliseconds, but the machine
+  reads `P` as seconds: over an hour. It now waits four seconds (`G4 P4`). Time estimates read a program's own
+  dwells the same way.
+- A **queued job** probes Z where its setup says. A probe point outside the file's cutting area (the work origin
+  itself, a spot on the stock beside the path) was moved to the middle of that area for every job the queue
+  started, so the second job of a queue probed somewhere else than the same setup did from the Job card, and took
+  its Z zero from there.
+- A job that probes Z, uses the XYZ probe block or levels no longer runs with the **height map of the job before**:
+  the machine keeps the map of auto leveling until it is cleared, so a job without leveling after a leveled one was
+  cut along the earlier piece's surface, and a Z zero probed inside the old map's area was off by the map's value
+  there. Such a start now clears the map first (`M370`). A start that probes nothing keeps it.
+
 ## [0.3.2] - 2026-11-12
 
 ### Fixed

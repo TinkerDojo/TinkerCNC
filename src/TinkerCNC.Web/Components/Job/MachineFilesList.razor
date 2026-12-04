@@ -41,7 +41,8 @@ else
             <button class="pick-row @(IsChosen(path) ? "active" : "")" disabled="@Control.IsBusy" title="@T["Setups.Machine.Choose", file.Name]" @onclick="() => ChooseAsync(path)">
                 <span class="pick-name mono">@file.Name</span>
                 <span class="muted small">@ProgramFiles.Size(file.Size)</span>
-                <span class="muted small pick-date">@(file.Modified?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "")</span>
+                <span class="muted small pick-date">@(file.Modified is { } modified ? DateText.Of(T, modified) : "")</span>
+                <span class="pick-go"><BusyIcon Name="check" Busy="_runner.IsBusy(path)" /> @(_runner.IsBusy(path) ? T["Setups.File.Loading"] : T["Setups.File.Load"])</span>
             </button>
         }
     </div>
@@ -49,8 +50,8 @@ else
 
 @if (Control.Phase == JobControlPhase.Loading && Control.Download is { } dl)
 {
-    <div class="download">
-        <span class="muted small">@T["Setups.Machine.Reading", dl.Packet, dl.TotalPackets]</span>
+    <div class="download" role="status">
+        <span class="muted small">@T["Setups.Machine.Reading", Math.Floor(dl.Fraction * 100).ToString("0", CultureInfo.InvariantCulture)]</span>
         <div class="bar"><div style="width:@((dl.Fraction * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></div></div>
     </div>
 }
@@ -63,8 +64,8 @@ else
     private readonly ActionRunner _runner = new();
     private string _filter = "";
 
-    /// <summary>A file was chosen and read.</summary>
-    [Parameter] public EventCallback OnPicked { get; set; }
+    /// <summary>A file was chosen and read; its name.</summary>
+    [Parameter] public EventCallback<string> OnPicked { get; set; }
 
     protected override void OnInitialized()
     {
@@ -79,7 +80,7 @@ else
 
     private async Task ChooseAsync(string path)
     {
-        await _runner.RunAsync(() => Control.LoadFromMachineAsync(path));
-        if (_runner.Error is null && Control.LastError is null) await OnPicked.InvokeAsync();
+        var done = await _runner.RunAsync(() => Control.LoadFromMachineAsync(path), path);
+        if (done && Control.LastError is null) await OnPicked.InvokeAsync(RemotePath.FileName(path));
     }
 }

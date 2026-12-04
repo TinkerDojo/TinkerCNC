@@ -84,7 +84,7 @@ public static class GCodeEstimator
             [1] = (s, _) => s.Move(MotionModes.Linear, 1),
             [2] = (s, _) => s.Move(MotionModes.ArcClockwise, 2),
             [3] = (s, _) => s.Move(MotionModes.ArcCounterClockwise, 3),
-            [4] = (s, l) => { s.LineSeconds += DwellSeconds(l); s.SuppressMotion = true; },
+            [4] = (s, l) => { s.LineSeconds += Dwell.Seconds(l); s.SuppressMotion = true; },
             [10] = (s, _) => s.SuppressMotion = true,
             [17] = (s, _) => s.Plane = 17,
             [18] = (s, _) => s.Plane = 18,
@@ -197,9 +197,6 @@ public static class GCodeEstimator
 
         return new LineStep(state.LineSeconds, state.Tool, state.ToolChanged, state.FeedMove, state.Position, path, modalBefore, positionLost);
     }
-
-    /// <summary>Smoothieware semantics: G4 P is milliseconds, G4 S is seconds.</summary>
-    private static double DwellSeconds(GCodeLine line) => (line['S'] ?? 0) + (line['P'] ?? 0) / 1000.0;
 }
 
 /// <summary>A program's state between two lines: modal state, tool position (work coordinates, mm), tool in the spindle.</summary>

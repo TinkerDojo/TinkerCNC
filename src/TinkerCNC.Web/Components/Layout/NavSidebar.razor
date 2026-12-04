@@ -1,21 +1,28 @@
 @inherits LiveComponent
 @inject MachineDirectory Directory
 @inject MachineSessionManager Sessions
+@inject IJSRuntime JS
 
+@* Collapsed (the class nav-collapsed on the page, see App.razor) it is a strip of icons; the names are then tooltips. *@
 <aside class="sidebar">
-    <a class="brand" href="/">
-        <span class="brand-mark">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h16v3.4h-6.3V20h-3.4V7.4H4z"/></svg>
-        </span>
-        <span class="brand-text">Tinker<b>CNC</b></span>
-    </a>
+    <div class="brand-row">
+        <a class="brand" href="/" title="TinkerCNC">
+            <span class="brand-mark">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 4h16v3.4h-6.3V20h-3.4V7.4H4z"/></svg>
+            </span>
+            <span class="brand-text">Tinker<b>CNC</b></span>
+        </a>
+        <button class="btn btn-icon btn-sm nav-toggle" title="@T["Layout.Nav.Toggle"]" aria-label="@T["Layout.Nav.Toggle"]" @onclick="ToggleAsync">
+            <Icon Name="sidebar" Size="18" />
+        </button>
+    </div>
 
     <nav class="nav">
-        <NavLink class="nav-item" href="/" Match="NavLinkMatch.All">
+        <NavLink class="nav-item" href="/" Match="NavLinkMatch.All" title="@T["Layout.Nav.Machines"]">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4zM4 11h16v4H4zM4 17h16v2H4z"/></svg>
-            @T["Layout.Nav.Machines"]
+            <span class="nav-text">@T["Layout.Nav.Machines"]</span>
         </NavLink>
-        <NavLink class="nav-item" href="setups">
+        <NavLink class="nav-item" href="setups" title="@T["Layout.Nav.Setups"]">
             <Icon Name="library" Size="18" />
             <span class="nav-text">@T["Layout.Nav.Setups"]</span>
         </NavLink>
@@ -29,8 +36,11 @@
         }
         @foreach (var s in Sessions.Connected)
         {
-            <NavLink class="nav-item" href="@MachineLink(s.Address)">
-                <span class="dot @(s.State == SessionState.Connected ? "dot-on" : "dot-wait")"></span>
+            <NavLink class="nav-item" href="@MachineLink(s.Address)" title="@(s.Status is { } now ? $"{s.Name} · {now.State}" : s.Name)">
+                <span class="nav-machine">
+                    <Icon Name="cnc" Size="18" />
+                    <span class="dot @(s.State == SessionState.Connected ? "dot-on" : "dot-wait")"></span>
+                </span>
                 <span class="nav-text">@s.Name</span>
                 @if (s.Status is { } st)
                 {
@@ -44,7 +54,7 @@
     <nav class="nav">
         @foreach (var settings in SettingsPages.All)
         {
-            <NavLink class="nav-item" href="@settings.Href">
+            <NavLink class="nav-item" href="@settings.Href" title="@T[settings.Title]">
                 <Icon Name="@settings.Icon" Size="18" />
                 <span class="nav-text">@T[settings.Title]</span>
             </NavLink>
@@ -55,13 +65,20 @@
         <div class="discovery-pill @(Directory.Discovery.Listening ? "on" : "off")"
              title="@(Directory.Discovery.Error is { } error ? T[error] : T["Layout.Discovery.Listening"])">
             <span class="dot @(Directory.Discovery.Listening ? "dot-on pulse" : "dot-off")"></span>
-            @(Directory.Discovery.Listening ? T["Layout.Discovery.Active"] : T["Layout.Discovery.Offline"])
+            <span class="nav-text">@(Directory.Discovery.Listening ? T["Layout.Discovery.Active"] : T["Layout.Discovery.Offline"])</span>
         </div>
     </div>
 </aside>
 
 @code {
     public static string MachineLink(string address) => "machine/" + Uri.EscapeDataString(address);
+
+    /// <summary>Collapsed or open is this browser's choice, kept and applied by the page (App.razor).</summary>
+    private async Task ToggleAsync()
+    {
+        try { await JS.InvokeVoidAsync("tinkercnc.toggleNav"); }
+        catch (JSDisconnectedException) { }
+    }
 
     protected override void OnInitialized()
     {

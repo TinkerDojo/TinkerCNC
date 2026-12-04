@@ -37,7 +37,7 @@
                         <span class="hint err">@T[_error]</span>
                     }
                     <span class="spacer"></span>
-                    <button class="btn btn-sm btn-primary" disabled="@Control.IsBusy" @onclick="SaveAsync">@T["Common.Save"]</button>
+                    <button class="btn btn-sm btn-primary" data-default disabled="@Control.IsBusy" @onclick="SaveAsync">@T["Common.Save"]</button>
                     <button class="btn btn-sm btn-ghost" @onclick="OnClose">@T["Common.Cancel"]</button>
                 </div>
             </div>
@@ -46,7 +46,7 @@
         {
             <p class="muted small">@T.Html("Setups.SaveTo.NewHint", program.Source.FileName)</p>
             <SetupNameForm Name="@Path.GetFileNameWithoutExtension(program.Source.FileName)" SaveLabel="@(Texts.Of("Setups.Create"))" Busy="Control.IsBusy"
-                           Save="(name, notes, replace) => Control.SaveAsNewSetup(name, notes, replace)" OnSaved="OnClose" OnCancel="OnClose" />
+                           Save="(name, notes, replace) => Control.SaveAsNewSetup(name, notes, replace)" OnSaved="CreatedAsync" OnCancel="OnClose" />
         }
     </ChildContent>
 </Dialog>
@@ -58,6 +58,14 @@
     private Text? _error;
 
     [Parameter] public EventCallback OnClose { get; set; }
+
+    [Inject] private Toasts Toasts { get; set; } = default!;
+
+    private Task CreatedAsync(string name)
+    {
+        Toasts.Done(Texts.Of("Setups.Toast.Created", name));
+        return OnClose.InvokeAsync();
+    }
 
     protected override void OnInitialized()
     {
@@ -86,6 +94,7 @@
             _error = Text.Of(ex);
             return;
         }
+        if (Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.SavedTo", setup.Name));
         await OnClose.InvokeAsync();
     }
 }

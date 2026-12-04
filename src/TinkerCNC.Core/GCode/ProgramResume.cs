@@ -78,7 +78,7 @@ public static class ProgramResume
         if (modal.Spindle is { } spindle)
         {
             yield return $"M{spindle} S{N(modal.SpindleSpeed)}";
-            yield return $"G4 P{N(context.SpinUpSeconds * 1000)}"; // Smoothieware: P in milliseconds
+            yield return Dwell.Command(context.SpinUpSeconds);
         }
         if (modal.Mist) yield return "M7";
         if (modal.Flood) yield return "M8";

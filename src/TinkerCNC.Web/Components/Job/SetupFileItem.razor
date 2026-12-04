@@ -1,9 +1,9 @@
-@* One file of a setup: choosing it to run, and (while managing) replacing, deleting or restoring it. *@
+@* One file of a setup: choosing it to run or to queue, and (while managing) replacing, deleting or restoring it. *@
 @using TinkerCNC.Programs
 @inject SetupLibrary Library
 
 @{ var f = Entry.File; }
-<div class="file-row @(CanPick ? "pickable" : "") @(Active ? "active" : "") @(f.IsDeleted ? "deleted" : "")" @onclick="PickAsync">
+<div class="file-row @(RowPicks ? "pickable" : "") @(Active ? "active" : "") @(f.IsDeleted ? "deleted" : "")" @onclick="RowClickedAsync">
     <Icon Name="file" Size="14" />
     <span class="file-name mono">@f.OriginalFileName</span>
     @if (Active)
@@ -16,7 +16,7 @@
     }
     @if (f.IsDeleted)
     {
-        <span class="tag">@T["Setups.File.Deleted", SetupItem.Local(f.DeletedUtc!.Value)]</span>
+        <span class="tag">@T["Setups.File.Deleted", SetupItem.Local(T, f.DeletedUtc!.Value)]</span>
     }
     <span class="muted small file-meta">@SetupItem.Runs(T, f.RunCount, f.LastStartedUtc)</span>
     <span class="spacer"></span>
@@ -37,15 +37,21 @@
         {
             @if (OnPick.HasDelegate)
             {
-                <button class="btn btn-sm btn-primary" disabled="@(!CanPick)" title="@T["Setups.File.LoadHint"]" @onclick="PickAsync">
-                    <Icon Name="check" /> @T["Setups.File.Load"]
+                <button class="btn btn-sm btn-primary" disabled="@(!CanPick || _send.Busy)" title="@T["Setups.File.LoadHint"]" @onclick="PickAsync">
+                    <BusyIcon Name="check" Busy="_send.IsBusy(PickKey)" /> @(_send.IsBusy(PickKey) ? T["Setups.File.Loading"] : T["Setups.File.Load"])
+                </button>
+            }
+            @if (OnQueue.HasDelegate)
+            {
+                <button class="btn btn-sm btn-ghost" disabled="@(!CanPick || _send.Busy)" title="@T["Setups.File.QueueHint"]" @onclick="QueueAsync">
+                    <BusyIcon Name="queue" Busy="_send.IsBusy(QueueKey)" /> @T["Setups.File.Queue"]
                 </button>
             }
             @if (Manage)
             {
-                <label class="btn btn-sm btn-ghost file-btn @(Busy ? "disabled" : "")" title="@T["Setups.File.ReplaceHint"]">
-                    <Icon Name="upload" /> @T["Setups.File.Replace"]
-                    <InputFile OnChange="ReplaceAsync" accept="@ProgramFiles.Accept" disabled="@Busy" />
+                <label class="btn btn-sm btn-ghost file-btn @(Busy || _runner.Busy ? "disabled" : "")" title="@T["Setups.File.ReplaceHint"]">
+                    <BusyIcon Name="upload" Busy="_runner.Busy" /> @T["Setups.File.Replace"]
+                    <InputFile OnChange="ReplaceAsync" accept="@ProgramFiles.Accept" disabled="@(Busy || _runner.Busy)" />
                 </label>
                 @if (_confirm.IsAsking(f.Id))
                 {
@@ -59,14 +65,20 @@
         }
     </span>
 </div>
-@if (_runner.Error is { } error)
+@if ((_send.Error ?? _runner.Error) is { } error)
 {
     <p class="hint err pad-x">@T[error]</p>
 }
 
 @code {
     private readonly ActionRunner _runner = new();
+    private const string PickKey = "pick";
+    private const string QueueKey = "queue";
+
     private readonly ConfirmClick _confirm = new();
+    private readonly ActionRunner _send = new(); // loading or queueing this file
+
+    [Inject] private Toasts Toasts { get; set; } = default!;
 
     [Parameter, EditorRequired] public SetupFileEntry Entry { get; set; } = default!;
     [Parameter] public bool Active { get; set; }
@@ -80,13 +92,28 @@
 
     [Parameter] public EventCallback<SetupFile> OnPick { get; set; }
 
+    /// <summary>Adding one run of the file to a machine's queue; without it there is no such button.</summary>
+    [Parameter] public EventCallback<SetupFile> OnQueue { get; set; }
+
     private bool CanPick => OnPick.HasDelegate && !Busy && !Entry.FileMissing && !Entry.File.IsDeleted && !Locked;
 
-    private Task PickAsync() => CanPick ? OnPick.InvokeAsync(Entry.File) : Task.CompletedTask;
+    /// <summary>A click anywhere on the row chooses the file where choosing is all there is to do (the program picker).</summary>
+    private bool RowPicks => CanPick && !OnQueue.HasDelegate;
 
-    private Task ReplaceAsync(InputFileChangeEventArgs e) => _runner.RunAsync(async () =>
+    private Task RowClickedAsync() => RowPicks ? PickAsync() : Task.CompletedTask;
+
+    /// <summary>Loading takes a moment for a large file: this row shows it until the pick has been dealt with.</summary>
+    private Task PickAsync() => CanPick && !_send.Busy ? _send.RunAsync(() => OnPick.InvokeAsync(Entry.File), PickKey) : Task.CompletedTask;
+
+    private Task QueueAsync() => CanPick && !_send.Busy ? _send.RunAsync(() => OnQueue.InvokeAsync(Entry.File), QueueKey) : Task.CompletedTask;
+
+    private async Task ReplaceAsync(InputFileChangeEventArgs e)
     {
-        var file = await ProgramFiles.ReadAsync(e.File);
-        Library.ReplaceFile(Entry.File.Id, file.Name, file.Content);
-    });
+        var replaced = await _runner.RunAsync(async () =>
+        {
+            var file = await ProgramFiles.ReadAsync(e.File);
+            Library.ReplaceFile(Entry.File.Id, file.Name, file.Content);
+        });
+        if (replaced) Toasts.Done(Texts.Of("Setups.Toast.FileReplaced", Entry.File.OriginalFileName));
+    }
 }

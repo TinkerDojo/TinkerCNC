@@ -17,8 +17,15 @@
             <b>@T["Job.Empty.Machine"]</b>
             <span>@T["Job.Empty.Machine.Hint"]</span>
         </button>
-        <label class="source-tile file-btn @(Control.IsBusy ? "disabled" : "")">
-            <Icon Name="upload" Size="22" />
+        <label class="source-tile file-btn @(Control.IsBusy || _runner.Busy ? "disabled" : "")">
+            @if (_runner.Busy)
+            {
+                <span class="spinner lg"></span>
+            }
+            else
+            {
+                <Icon Name="upload" Size="22" />
+            }
             <b>@T["Job.Empty.Computer"]</b>
             <span>@T["Job.Empty.Computer.Hint", ProgramFiles.AcceptText]</span>
             <InputFile OnChange="LoadLocalAsync" accept="@ProgramFiles.Accept" disabled="@Control.IsBusy" />
@@ -33,13 +40,13 @@
                 <div class="muted small">@T[Outcome(run)] · @T[TimeFormat.Ago(run.EndedUtc)]</div>
             </div>
             <div class="form-actions">
-                <button class="btn btn-sm btn-primary" disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgain.Title"]" @onclick="() => _runner.Run(Control.LoadLastRun)">
+                <button class="btn btn-sm btn-primary" disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgain.Title"]" @onclick="() => _runner.RunAsync(() => Control.LoadLastRunAsync())">
                     <Icon Name="play" /> @T["Job.Empty.RunAgain"]
                 </button>
                 @if (run.Interrupted is { } at)
                 {
                     <button class="btn btn-sm" disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgainFrom.Title"]"
-                            @onclick="() => _runner.Run(() => { Control.LoadLastRun(); Control.StartFrom(at.Index); })">
+                            @onclick="() => _runner.RunAsync(() => Control.LoadLastRunAsync(at.Index))">
                         <Icon Name="play" /> @T["Job.Empty.RunAgainFrom", at.DisplayLabel]
                     </button>
                 }
@@ -74,6 +81,6 @@
     private Task LoadLocalAsync(InputFileChangeEventArgs e) => _runner.RunAsync(async () =>
     {
         var file = await ProgramFiles.ReadAsync(e.File);
-        Control.LoadLocal(file.Name, file.Content);
+        await Control.LoadLocalAsync(file.Name, file.Content);
     });
 }
