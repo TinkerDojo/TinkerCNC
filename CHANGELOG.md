@@ -6,6 +6,8 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-04
+
 ### Changed
 - **Loading a program answers at once.** Reading and analysing a file (a setup's file, one from this computer or
   the machine, a run again, a start from a tool operation, a resume) now runs in the background: the row that was

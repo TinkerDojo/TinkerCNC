@@ -91,10 +91,10 @@ TinkerCNC is young and moves quickly; version numbers are 0.x for a reason.
 
 - **Used on a real Z1** for everyday jobs: connecting, jogging, starting jobs with the Z probe and auto leveling,
   the queue with the go at the machine's button, restarts from a tool operation and resumes after a stop.
-- **Fixed from that use, in the current source:** a queued job probes Z exactly where its setup says; the height
-  map of an earlier leveled job is cleared before a start that measures the stock anew; a resumed job waits four
-  seconds for the spindle instead of over an hour. These fixes have so far run against the simulator only; the
-  [changelog](CHANGELOG.md) lists what is in which release.
+- **Fixed from that use in 0.3.3:** a queued job probes Z exactly where its setup says; the height map of an
+  earlier leveled job is cleared before a start that measures the stock anew; a resumed job waits four seconds
+  for the spindle instead of over an hour. These fixes have so far run against the simulator only; the
+  [changelog](CHANGELOG.md) has the details.
 - **Not yet tried:** a Z1 Pro. A [machine test report](../../issues/new?template=machine_report.yml) would be very
   welcome.
 
