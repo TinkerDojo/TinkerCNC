@@ -54,7 +54,10 @@
   },
   "Resume": {
     "Description": "{0}, repris à la ligne {1} sur {2}",
-    "PositionUnknown": "La tâche ne peut pas reprendre à la ligne {0} : juste avant, le programme s'est déplacé en coordonnées machine (G53), on ne sait donc pas où était l'outil. Lancez plutôt le fichier entier ou l'une de ses opérations."
+    "PositionUnknown": "La tâche ne peut pas reprendre à la ligne {0} : juste avant, la machine s'est déplacée vers un endroit que le programme ne nomme pas (en coordonnées machine, G53, ou vers la position de stationnement, G28), on ne sait donc pas où était l'outil. Lancez plutôt le fichier entier ou l'une de ses opérations.",
+    "HeightMapUnsupported": "La carte des hauteurs de la tâche ne peut pas être intégrée au programme : la ligne {0} change la position du programme sur la machine (G92, G10, une autre origine), usine un arc hors du plan XY, se déplace avec une commande autre que G0 à G3 (un palpage, un cycle de perçage) ou usine là où la position de l'outil n'est pas connue (après G53, G28 ou un changement d'outil), ou bien le programme donne les centres d'arc en absolu (G90.1). Lancez plutôt le fichier entier.",
+    "HeightChanged": "La tâche ne peut pas reprendre : le zéro Z de la machine (Z {0}) n'est plus celui avec lequel la tâche s'est arrêtée (Z {1}), et le rétablir ferait perdre la longueur d'outil mesurée. Si une autre origine que celle du programme (G{2}) est active sur la machine, activez celle-ci et réessayez ; sinon, refaites le zéro Z sur la pièce et lancez le fichier entier ou l'une de ses opérations.",
+    "ToolLengthChanged": "La tâche ne peut pas reprendre : l'outil T{0}, toujours dans la broche, a maintenant une correction de longueur de {1} mm, mais de {2} mm à l'arrêt de la tâche, donc chaque hauteur serait décalée de {3} mm. Activez la remesure de l'outil, ou refaites le zéro Z sur la pièce et lancez le fichier entier ou l'une de ses opérations."
   },
   "Segment": {
     "NoTool": "Aucun outil"

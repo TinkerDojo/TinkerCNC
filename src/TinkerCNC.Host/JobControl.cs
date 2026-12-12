@@ -234,6 +234,7 @@ public sealed partial class JobControl
         {
             var plan = Plan();
             _store.Save(_session.Address, Options);
+            await SwitchMachineMapOffAsync();
             var progress = new Progress<UploadProgress>(p => { Upload = p; _session.NotifyChanged(); });
             await program.Source.PutOnMachineAsync(_session, progress);
             SetPhase(JobControlPhase.Starting);

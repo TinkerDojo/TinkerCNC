@@ -21,6 +21,30 @@ public class ToolChangeTests
     }
 
     [Theory]
+    [InlineData(2, 12.345, 12.357, 0.012, false)]
+    [InlineData(2, 12.345, 12.445, 0.1, true)]   // more than homing or warming up: the tool slipped, or the old length was wrong
+    [InlineData(2, 12.345, 12.245, -0.1, true)]
+    [InlineData(1, 12.345, 10.9, null, false)]   // another tool when the job stopped: nothing to compare
+    public void A_tool_measured_again_is_compared_with_the_length_it_had(int toolBefore, double before, double after, double? change, bool large)
+    {
+        var measured = new Recovery.ToolRemeasurement(new ToolLength(toolBefore, before), new ToolLength(2, after));
+
+        Assert.Equal(change, measured.Change is { } c ? Math.Round(c, 6) : null);
+        Assert.Equal(large, measured.IsLarge);
+    }
+
+    [Fact]
+    public void A_tool_measured_again_without_its_old_length_is_not_compared() =>
+        Assert.Null(new Recovery.ToolRemeasurement(null, new ToolLength(2, 12.3)).Change);
+
+    [Fact]
+    public void Tool_length_is_the_tool_with_its_offset_when_the_machine_reports_one()
+    {
+        Assert.Equal(new ToolLength(1, 12.345), StatusReport.Parse("<Run|T:1,12.345>").ToolLength);
+        Assert.Null(StatusReport.Parse("<Idle|T:2>").ToolLength);
+    }
+
+    [Theory]
     [InlineData(0, "the probe")]
     [InlineData(8888, "the laser module")]
     [InlineData(9999, "the 3D probe")]

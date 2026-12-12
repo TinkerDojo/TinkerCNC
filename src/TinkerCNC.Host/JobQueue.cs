@@ -313,7 +313,7 @@ public sealed class JobQueue : IDisposable
             {
                 Running = false;
                 _session.Note("Queue finished.");
-                _notifications.Raise(new QueueNotification(HostTexts.Of("Queue.Finished.Title"), HostTexts.Of("Queue.Finished.Message", JobsDone),
+                _notifications.Raise(new MessageNotification(HostTexts.Of("Queue.Finished.Title"), HostTexts.Of("Queue.Finished.Message", JobsDone),
                     "info", "check"));
                 Changed?.Invoke();
                 return;
@@ -430,7 +430,7 @@ public sealed class JobQueue : IDisposable
             return;
         }
         _session.Note($"Queue stopped: the job before it did not finish: {reason}");
-        _notifications.Raise(new QueueNotification(HostTexts.Of("Queue.Stopped.Title"), HostTexts.Of("Queue.BeforeFailed.Message", reason),
+        _notifications.Raise(new MessageNotification(HostTexts.Of("Queue.Stopped.Title"), HostTexts.Of("Queue.BeforeFailed.Message", reason),
             "alarm", "alert"));
     }
 
@@ -473,7 +473,7 @@ public sealed class JobQueue : IDisposable
             Error = HostTexts.Of("Queue.EntryFailed", label, reason);
         }
         _session.Note($"Queue stopped: {label}: {reason}");
-        _notifications.Raise(new QueueNotification(HostTexts.Of("Queue.Stopped.Title"), HostTexts.Of("Queue.EntryFailed.Message", label, reason),
+        _notifications.Raise(new MessageNotification(HostTexts.Of("Queue.Stopped.Title"), HostTexts.Of("Queue.EntryFailed.Message", label, reason),
             "alarm", "alert"));
         Reload();
     }

@@ -27,15 +27,3 @@ public sealed class QueueGateNotification(Text job) : MachineNotification
     protected override Text? ResolvedBy(StatusReport? status) =>
         JobGate.IsHeld(status) ? null : status?.IsPlaying == true ? HostTexts.Of("Notice.Continued") : HostTexts.Of("Notice.Over");
 }
-
-/// <summary>Something about the queue to read (it stopped, it finished); goes away when dismissed.</summary>
-public sealed class QueueNotification(Text title, Text message, string kind, string icon) : MachineNotification
-{
-    public override string Icon => icon;
-    public override string Kind => kind;
-    public override Text Title => title;
-    public override Text Message => message;
-    public override IReadOnlyList<NotificationAction> Actions => [];
-
-    protected override Text? ResolvedBy(StatusReport? status) => null;
-}

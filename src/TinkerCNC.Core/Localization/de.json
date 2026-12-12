@@ -54,7 +54,10 @@
   },
   "Resume": {
     "Description": "{0}, fortgesetzt ab Zeile {1} von {2}",
-    "PositionUnknown": "Der Job kann nicht ab Zeile {0} fortgesetzt werden: Davor hat sich das Programm in Maschinenkoordinaten bewegt (G53), daher ist nicht bekannt, wo das Werkzeug war. Starten Sie stattdessen die ganze Datei oder einen ihrer Arbeitsgänge."
+    "PositionUnknown": "Der Job kann nicht ab Zeile {0} fortgesetzt werden: Davor ist die Maschine an eine Stelle gefahren, die das Programm nicht nennt (in Maschinenkoordinaten, G53, oder zur Parkposition, G28), daher ist nicht bekannt, wo das Werkzeug war. Starten Sie stattdessen die ganze Datei oder einen ihrer Arbeitsgänge.",
+    "HeightMapUnsupported": "Die Höhenkarte des Jobs lässt sich nicht in das Programm einrechnen: Zeile {0} verschiebt die Lage des Programms auf der Maschine (G92, G10, ein anderer Nullpunkt), fräst einen Bogen außerhalb der XY-Ebene, bewegt mit einem anderen Befehl als G0 bis G3 (eine Antastbewegung, ein Bohrzyklus) oder fräst dort, wo die Position des Werkzeugs nicht bekannt ist (nach G53, G28 oder einem Werkzeugwechsel), oder das Programm gibt Bogenmittelpunkte absolut an (G90.1). Starten Sie stattdessen die ganze Datei.",
+    "HeightChanged": "Der Job kann nicht fortgesetzt werden: Der Z-Nullpunkt der Maschine (Z {0}) ist nicht mehr der, mit dem der Job angehalten hat (Z {1}), und ihn zurückzusetzen würde die gemessene Werkzeuglänge verwerfen. Ist an der Maschine ein anderer Nullpunkt als der des Programms (G{2}) aktiv, aktivieren Sie diesen und versuchen Sie es erneut; andernfalls setzen Sie den Z-Nullpunkt am Werkstück neu und starten Sie die ganze Datei oder einen ihrer Arbeitsgänge.",
+    "ToolLengthChanged": "Der Job kann nicht fortgesetzt werden: Werkzeug T{0}, das noch in der Spindel steckt, hat jetzt eine Längenkorrektur von {1} mm, beim Anhalten des Jobs aber {2} mm, daher wäre jede Höhe um {3} mm verschoben. Schalten Sie das Neuvermessen des Werkzeugs ein, oder setzen Sie den Z-Nullpunkt am Werkstück neu und starten Sie die ganze Datei oder einen ihrer Arbeitsgänge."
   },
   "Segment": {
     "NoTool": "Kein Werkzeug"

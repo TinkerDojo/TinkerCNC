@@ -126,7 +126,15 @@ encoded as above, names starting with a dot are hidden), then `0x84`; a director
   spindle stops, the pause routine runs if one is configured, and the state turns `Pause` until `resume` (or the
   machine's own button, held). Buffered first, it makes the machine wait right after `play`, before probing and the
   first line: TinkerCNC's queue uses it so a piece can be put in place before every job.
-- `G10 L2 P0 X Y` makes that machine position the active work origin (X/Y; Z stays).
+- `G10 L2 P0 X Y` makes that machine position the active work origin (X/Y; Z stays). With a `Z` word it does more
+  than set the height: the tool in the spindle becomes the reference tool and its measured length is forgotten (the
+  tool offset in the status field `T` turns 0), so the same `Z` then means another height for every tool that is not
+  as long as the one the Z zero was measured with *(firmware, Robot G10, clearToolOffset)*. TinkerCNC never sends
+  the `Z` word.
+- The machine keeps the work origin of `G54`, the number of the tool in the spindle and its measured length when it
+  is switched off *(firmware, Kernel: EEPROM data)*. `M6 T…` with the tool it already has does nothing: no change,
+  no measuring *(firmware, ATCHandler M6)*. A tool change ends at the clearance height above where it began; `G28`
+  lifts to the clearance height and goes to the parking position.
 - `G4 P…` waits that many **seconds** (decimals allowed), after the moves queued before it; `S…` adds whole
   seconds. The machine runs in grbl mode, where P is seconds as in LinuxCNC, not the milliseconds of other
   Smoothieware builds *(firmware, Robot G4)*. The spindle keeps turning while it waits.
@@ -141,6 +149,23 @@ encoded as above, names starting with a dot are hidden), then `0x84`; a director
 - The height map of auto leveling stays switched on after the program: the machine goes on correcting the height
   of every move over the area that was probed (kept in machine coordinates), in later programs too, until another
   grid is probed, the machine is reset, or `M370`, which forgets the map (it answers `grid cleared and disabled`).
+  A machine switched off has lost it.
+- `M375.1` prints the map, also while a program runs, then `ok`. With the firmware's `human_readable` setting (so
+  on the Z1) one line per row, the farthest row first, each starting with its distance in Y from the grid's corner
+  and `|`, then the heights in mm relative to the first point; then a ruler and a line with every column's distance
+  in X. Without that setting, only the heights, one row per line from the corner's row. A point not measured prints
+  as `nan`. The reply does not say where the grid lies: `M495` probes it from the program's corner (it goes to
+  `X Y` in work coordinates, then runs `G32 R1 X0 Y0 A B I J H`, which starts at the head's position)
+  *(firmware, CartGridStrategy::print_bed_level, ATCHandler)*.
+- With the map on, every move's end is raised by the heights of the four surrounding points, interpolated
+  bilinearly (the cell index is held a thousandth of a cell inside the edges); more than 0.001 mm outside the
+  probed area nothing is added *(firmware, CartGridStrategy::doCompensation)*. The area TinkerCNC names with `M495`
+  therefore holds every cutting move: arcs where they really reach, not only their ends, and its numbers
+  (thousandths) are never rounded inwards.
+- `M374` saves the map to `/sd/cartesian.grid` and `M375` loads it again, but the stock firmware refuses both for a
+  grid probed from a corner (`G32 R1`, as `M495` does): `error:Unable to save grid in only_by_two_corners mode`, and
+  its file does not hold where the grid lies. A map can therefore not be given back to the machine; TinkerCNC keeps
+  it itself and works it into a resumed program (*Resume after a stop* in [features](features.md)).
   While a map is on, the status report carries the field `O` (the largest deviation measured). The Z probe of
   `M495` runs before its grid, so with an old map still on, the new Z zero is off by that map's value at the
   probing point *(firmware, CartGridStrategy)*.

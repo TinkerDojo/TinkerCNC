@@ -33,6 +33,8 @@ public static class TextCommandHandlers
         new JogHandler(),
         new MachineMoveHandler(),
         new SetOriginHandler(),
+        new HeightMapReportHandler(),
+        new HeightMapClearHandler(),
         new AcknowledgeHandler(),
     ];
 }
@@ -176,6 +178,32 @@ public sealed class SetOriginHandler : ITextCommandHandler
     {
         context.Machine.SetWorkOrigin();
         return reply.SendAsync(PacketType.NormalInfo, "ok");
+    }
+}
+
+/// <summary>"M375.1" prints the height map, line by line (also while a program runs).</summary>
+public sealed class HeightMapReportHandler : ITextCommandHandler
+{
+    public bool Matches(string command, SimContext context) => command.Trim().Equals(TinkerCNC.Jobs.HeightMap.Show, StringComparison.OrdinalIgnoreCase);
+
+    public async Task HandleAsync(string command, SimContext context, IReplyChannel reply)
+    {
+        foreach (var line in context.Machine.HeightMap.Report()) await reply.SendAsync(PacketType.NormalInfo, line);
+        await reply.SendAsync(PacketType.NormalInfo, "ok");
+    }
+}
+
+/// <summary>"M370" forgets the height map.</summary>
+public sealed class HeightMapClearHandler : ITextCommandHandler
+{
+    public bool Matches(string command, SimContext context) => command.Trim().Equals(TinkerCNC.Jobs.HeightMap.Clear, StringComparison.OrdinalIgnoreCase);
+
+    public async Task HandleAsync(string command, SimContext context, IReplyChannel reply)
+    {
+        context.Machine.HeightMap.Clear();
+        Console.WriteLine("[auto] height map cleared");
+        await reply.SendAsync(PacketType.NormalInfo, "grid cleared and disabled");
+        await reply.SendAsync(PacketType.NormalInfo, "ok");
     }
 }
 

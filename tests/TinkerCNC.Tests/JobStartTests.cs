@@ -155,6 +155,27 @@ public class JobStartPlanTests
     }
 
     [Fact]
+    public void The_probing_area_holds_an_arc_also_where_it_reaches_beyond_its_chords()
+    {
+        // A 44° arc of radius 30 around (40, 100): its top (Y130) lies between two of the chords it is drawn with.
+        var cut = GCodeEstimator.Analyze("G21 G90\nG0 X0 Y0 Z5\nG1 Z-1 F300\nG1 X51.238 Y127.816\nG3 X28.762 Y127.816 I-11.238 J-27.816")
+            .Toolpath.CutBounds()!;
+
+        Assert.Equal(100 + Math.Sqrt(11.238 * 11.238 + 27.816 * 27.816), cut.MaxY, 9);
+        Assert.Equal(51.238, cut.MaxX, 9);                  // no farther out in X than its ends
+    }
+
+    [Theory]
+    [InlineData(10, 20, 110, 80, "M495 X10 Y20 A100 B60 I5 J4 H3")]
+    [InlineData(10.0004, 20.032, 110.0001, 80.1289, "M495 X10 Y20.032 A100.001 B60.097 I5 J4 H3")]   // never rounded inwards
+    public void The_leveled_area_is_named_in_thousandths_that_hold_the_whole_cut(double minX, double minY, double maxX, double maxY, string expected)
+    {
+        var options = new JobStartOptions { Leveling = true, LevelingPointsX = 5, LevelingPointsY = 4, LevelingHeight = 3 };
+
+        Assert.Equal(expected, JobStartPlan.Automation(options, new ToolpathBounds(minX, minY, -1, maxX, maxY, 5)));
+    }
+
+    [Fact]
     public void Without_probing_no_tool_is_changed()
     {
         var plan = JobStartPlan.Create(new JobStartOptions(), Context(tool: 2), "/sd/gcodes/a.nc");

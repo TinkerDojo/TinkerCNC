@@ -30,6 +30,9 @@ public sealed record StatusReport(string Raw, string State, IReadOnlyDictionary<
         ? new ToolStatus((int)t[0], t.Length > 1 ? t[1] : null, t.Length > 2 && t[2] >= 0 ? (int)t[2] : null)
         : null;
 
+    /// <summary>The tool in the spindle with its length offset; null when the machine reports no offset.</summary>
+    public ToolLength? ToolLength => Tool is { Offset: { } offset } tool ? new ToolLength(tool.Active, offset) : null;
+
     /// <summary>The tool length offset (mm, second value of <c>T</c>); 0 when the machine reports none.</summary>
     public double ToolLengthOffset => Tool?.Offset ?? 0;
 
@@ -63,6 +66,12 @@ public sealed record StatusReport(string Raw, string State, IReadOnlyDictionary<
     }
 
     public bool IsPlaying => Job is not null;
+
+    /// <summary>
+    /// Whether the machine follows a height map (auto leveling): the field <c>O</c> (the largest deviation measured) is
+    /// there only then (firmware, Kernel::get_query_string).
+    /// </summary>
+    public bool FollowsHeightMap => Fields.ContainsKey("O");
 
     public static StatusReport Parse(string text)
     {
@@ -99,3 +108,11 @@ public sealed record JobProgress(int Line, double Percent, double ElapsedSeconds
 /// on <c>M6</c> before entering the wait with <c>M490.1</c>.
 /// </param>
 public sealed record ToolStatus(int Active, double? Offset, int? Target);
+
+/// <summary>
+/// A tool and its length offset: how much longer it measured than the reference tool (mm). The machine keeps both when
+/// switched off and measures the length again only when it changes to another tool (firmware, ATCHandler).
+/// </summary>
+/// <param name="Tool">Tool number (−1 = none).</param>
+/// <param name="OffsetMm">Its length offset, as the status reports it (to 0.001 mm).</param>
+public sealed record ToolLength(int Tool, double OffsetMm);

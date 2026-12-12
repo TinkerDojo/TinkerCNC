@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using TinkerCNC.GCode;
+using TinkerCNC.Host.Notifications;
+using TinkerCNC.Jobs;
 using TinkerCNC.Recovery;
 
 namespace TinkerCNC.Host;
@@ -11,6 +13,13 @@ namespace TinkerCNC.Host;
 /// stop, an alarm or the machine switched off, also after the app was closed (<see cref="JobControl.LoadResume"/>):
 /// every <see cref="Interval"/> while the job runs, and at once with the last line seen when it ends early. A job
 /// that runs to its end leaves none. The program itself is kept in the program cache (by MD5).
+/// <para>
+/// A job that runs with a height map keeps that too, since the machine forgets it when switched off: once the program
+/// itself runs (the grid is probed before it), the map is read from the machine (<see cref="HeightMapReader"/>) and
+/// stored at once. A job started here without probing anew runs on the map of the job before, while the machine still
+/// follows one.
+/// </para>
+/// <para>A resume that measures its tool again says what it found (<see cref="ResumeToolReport"/>).</para>
 /// </summary>
 public sealed class JobRecovery : IDisposable
 {
@@ -22,6 +31,7 @@ public sealed class JobRecovery : IDisposable
     private readonly JobControl _control;
     private readonly GCodeCache _cache;
     private readonly JobSnapshotRepository _repository;
+    private readonly ResumeToolReport _toolReport;
     private GCodeAnalysis? _program;
     private string? _md5;
     private DateTime _savedUtc;
@@ -29,14 +39,27 @@ public sealed class JobRecovery : IDisposable
     private bool _wasPlaying;
     private bool _leveled;
     private int? _lastLine; // the last line seen running, for an end the tracker does not see (the connection lost)
+    private readonly object _saving = new(); // the height map is stored from the reader's thread
+    private int _job; // counts the jobs, so a map read for one is not kept for the next
+    private LevelingGrid? _grid; // the grid the running job's start probes, until its map is read
+    private MeasuredHeightMap? _heightMap;
+    private int _mapReads;
 
-    public JobRecovery(MachineSession session, JobTracker tracker, JobControl control, GCodeCache cache, JobSnapshotRepository repository)
+    /// <summary>How often the map of a job is asked for at most (a reply that is not the map, the connection busy).</summary>
+    private const int MaxMapReads = 3;
+
+    /// <summary>The program's cutting area and the points the start probes it with.</summary>
+    private sealed record LevelingGrid(ToolpathBounds Program, int Columns, int Rows);
+
+    public JobRecovery(MachineSession session, JobTracker tracker, JobControl control, GCodeCache cache, JobSnapshotRepository repository,
+        MachineNotifications notifications)
     {
         _session = session;
         _tracker = tracker; // subscribed to the session before this, so its view of a job that ended is up to date here
         _control = control;
         _cache = cache;
         _repository = repository;
+        _toolReport = new ResumeToolReport(session, tracker, control, notifications);
         Snapshot = Load();
         _session.Changed += OnSessionChanged;
     }
@@ -57,7 +80,11 @@ public sealed class JobRecovery : IDisposable
         Changed?.Invoke();
     }
 
-    public void Dispose() => _session.Changed -= OnSessionChanged;
+    public void Dispose()
+    {
+        _session.Changed -= OnSessionChanged;
+        _toolReport.Dispose();
+    }
 
     // A lost connection ends the job here too: the last status (still "playing") stays with the session.
     private void OnSessionChanged()
@@ -67,16 +94,65 @@ public sealed class JobRecovery : IDisposable
         if (playing && !_tracker.Preparing && _tracker.CurrentLine is > 0 and var line) _lastLine = line;
         if (!playing && _wasPlaying) OnJobEnded();
         _wasPlaying = playing;
+        if (playing && _lastLine is not null) ReadHeightMap();
         if (playing && _lastLine is not null && DateTime.UtcNow - _savedUtc >= Interval) Save(_lastLine);
     }
 
-    /// <summary>A job started here runs with the options of the start (the start is still waiting for it to play).</summary>
+    /// <summary>
+    /// A job started here runs with the options of the start (the start is still waiting for it to play). It levels,
+    /// or runs on the map of the job before when it measures nothing anew and the machine still follows that map;
+    /// a resume has the map worked into its program and switches the machine's off.
+    /// </summary>
     private void OnJobStarted()
     {
-        _leveled = _control.Phase == JobControlPhase.Starting && _control.Options.Leveling;
+        var starting = _control.Phase == JobControlPhase.Starting;
+        var options = _control.Options;
+        var levels = starting && options.Leveling;
+        var keepsMap = starting && !levels && _heightMap is not null && _control.Resuming is null
+            && !HeightMap.OutdatedBy(options) && _session.Status?.FollowsHeightMap == true;
+        _leveled = levels || keepsMap;
+        if (!keepsMap) _heightMap = null;
+        _grid = levels && _control.Program?.Bounds is { } program ? new LevelingGrid(program, options.LevelingPointsX, options.LevelingPointsY) : null;
+        _mapReads = 0;
+        _job++;
         _savedUtc = DateTime.MinValue;
         _startedUtc = DateTime.UtcNow;
         _lastLine = null; // probing first: no line of the program has run yet
+    }
+
+    /// <summary>Asks the machine for the map the job was leveled with, once the program runs (the grid is probed).</summary>
+    private void ReadHeightMap()
+    {
+        if (_grid is not { } grid || _heightMap is not null || _mapReads >= MaxMapReads || _session.Status?.WorkZero is not { } zero) return;
+        _mapReads++;
+        var job = _job;
+        var area = HeightMapArea.Of(grid.Program, zero, grid.Columns, grid.Rows);
+        _grid = null; // one read at a time; a failed one gives it back
+        _ = ReadHeightMapAsync(job, grid, area);
+    }
+
+    private async Task ReadHeightMapAsync(int job, LevelingGrid grid, HeightMapArea area)
+    {
+        MeasuredHeightMap? map = null;
+        try
+        {
+            map = await HeightMapReader.ReadAsync(_session, area);
+            if (map is null) _session.Note("Recovery: the machine's reply was not the height map of this job");
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or InvalidOperationException or LocalizedException)
+        {
+            _session.Note($"Recovery: could not read the height map: {ex.Message}");
+        }
+        if (job != _job) return;
+        if (map is null)
+        {
+            _grid = grid;
+            return;
+        }
+        _heightMap = map;
+        _session.Note(FormattableString.Invariant(
+            $"Recovery: height map kept ({area.Columns} × {area.Rows} points, up to {map.LargestDeviation:0.###} mm)"));
+        if (_lastLine is { } line) Save(line);
     }
 
     /// <summary>
@@ -97,11 +173,14 @@ public sealed class JobRecovery : IDisposable
     /// <summary>Stores the line of the running program; nothing while the program or a line of it is not known yet.</summary>
     private void Save(int? line)
     {
-        if (line is not > 0 || _tracker.Timeline?.Analysis is not { } program || Md5Of(program) is not { } md5) return;
-        Snapshot = new JobSnapshot(_session.Address, _tracker.File?.FileName ?? "program.nc", md5, line.Value, program.LineCount,
-            _session.Status?.WorkZero, _leveled, DateTime.UtcNow);
-        _savedUtc = Snapshot.RecordedUtc;
-        Store(repository => repository.Save(Snapshot));
+        lock (_saving)
+        {
+            if (line is not > 0 || _tracker.Timeline?.Analysis is not { } program || Md5Of(program) is not { } md5) return;
+            Snapshot = new JobSnapshot(_session.Address, _tracker.File?.FileName ?? "program.nc", md5, line.Value, program.LineCount,
+                _session.Status?.WorkZero, _leveled, DateTime.UtcNow, _heightMap, _session.Status?.ToolLength);
+            _savedUtc = Snapshot.RecordedUtc;
+            Store(repository => repository.Save(Snapshot));
+        }
         Changed?.Invoke();
     }
 
@@ -149,16 +228,18 @@ public sealed class JobRecoveries : IDisposable
     private readonly JobControls _controls;
     private readonly GCodeCache _cache;
     private readonly JobSnapshotRepository _repository;
+    private readonly NotificationCenter _notifications;
 
-    public JobRecoveries(MachineSessionManager sessions, JobTrackers trackers, JobControls controls, GCodeCache cache, JobSnapshotRepository repository)
+    public JobRecoveries(MachineSessionManager sessions, JobTrackers trackers, JobControls controls, GCodeCache cache, JobSnapshotRepository repository,
+        NotificationCenter notifications)
     {
-        (_trackers, _controls, _cache, _repository) = (trackers, controls, cache, repository);
+        (_trackers, _controls, _cache, _repository, _notifications) = (trackers, controls, cache, repository, notifications);
         sessions.SessionCreated += s => Get(s);
     }
 
     // Lazy: a second instance would also watch the session.
     public JobRecovery Get(MachineSession session) => _recoveries.GetOrAdd(session.Address, _ => new Lazy<JobRecovery>(() =>
-        new JobRecovery(session, _trackers.Get(session), _controls.Get(session), _cache, _repository))).Value;
+        new JobRecovery(session, _trackers.Get(session), _controls.Get(session), _cache, _repository, _notifications.Get(session)))).Value;
 
     public void Dispose()
     {

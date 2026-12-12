@@ -69,7 +69,10 @@
   },
   "Resume": {
     "Description": "{0}, resumed at line {1} of {2}",
-    "PositionUnknown": "The job can't be resumed at line {0}: before it the program moved in machine coordinates (G53), so where the tool was is not known. Start the whole file or one of its operations instead."
+    "PositionUnknown": "The job can't be resumed at line {0}: before it the machine moved somewhere the program doesn't name (in machine coordinates, G53, or to the parking position, G28), so where the tool was is not known. Start the whole file or one of its operations instead.",
+    "HeightMapUnsupported": "The height map of the job can't be worked into the program: line {0} changes where the program lies on the machine (G92, G10, another work offset), cuts an arc outside the XY plane, moves by a command other than G0 to G3 (a probe move, a drilling cycle) or cuts where the tool's position is not known (after G53, G28 or a tool change), or the program gives arc centres absolute (G90.1). Start the whole file instead.",
+    "HeightChanged": "The job can't be resumed: the machine's Z zero (Z {0}) is not the one the job stopped with (Z {1}), and setting it back would lose the tool's measured length. If another work offset than the program's (G{2}) is active on the machine, make that one active and try again; otherwise set the Z zero on the piece again and start the whole file or one of its operations.",
+    "ToolLengthChanged": "The job can't be resumed: tool T{0}, still in the spindle, has a length offset of {1} mm now, but {2} mm when the job stopped, so every height would be off by {3} mm. Switch on measuring the tool again, or set the Z zero on the piece again and start the whole file or one of its operations."
   },
   "Segment": {
     "NoTool": "No tool"

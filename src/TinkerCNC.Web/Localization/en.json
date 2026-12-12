@@ -312,8 +312,9 @@
     "Resume.Commands": "What the resume does before the program goes on",
     "Resume.Discard.Title": "Forget the stopped job; it can't be resumed afterwards",
     "Resume.FromBeginning": "Start the whole file instead",
-    "Resume.Hint": "Resumes at line {0} of {1}: restores the work origin the job had, asks for the tool and measures it again, lifts to the clearance height, goes to where the tool was, switches spindle and air back on and goes down at feed, then carries on. If the machine was switched off, home it first.",
-    "Resume.Leveled": "The job was started with auto leveling. Its height map is not brought back, so the rest runs without it; start the whole file instead if the surface is uneven.",
+    "Resume.Hint": "Resumes at line {0} of {1}: restores the work origin the job had, asks for the tool (measured when another one is in the spindle), lifts to the clearance height, goes to where the tool was, switches spindle and air back on and goes down at feed, then carries on. If the machine was switched off, home it first.",
+    "Resume.HeightMap": "The job ran with auto leveling: the height map measured then ({0} × {1} points, up to {2} mm) is worked into the rest of the program. The machine's own map is switched off first (M370), so it isn't applied twice.",
+    "Resume.Leveled": "The job was started with auto leveling, but its height map could not be read from the machine, so the rest runs without it; start the whole file instead if the surface is uneven.",
     "Resume.Load": "Resume at line {0}",
     "Resume.Load.Title": "Load a copy of the program that brings the machine back to that line and carries on from there; press Start when ready",
     "Resume.Offer": "{0} did not finish: it stopped at line {1} of {2} ({3} %), {4}.",
@@ -386,7 +387,9 @@
     "Loaded": "{0} loaded",
     "Toast.Queued.One": "{0} job added to the queue",
     "Toast.Queued.Other": "{0} jobs added to the queue",
-    "Toast.KeptInSetup": "{0} is now a file of the setup “{1}”"
+    "Toast.KeptInSetup": "{0} is now a file of the setup “{1}”",
+    "Resume.MeasureTool": "Measure the tool again before going down",
+    "Resume.MeasureTool.Hint": "Makes up for the machine homing a little differently after it was switched off, and for a tool that moved in the collet; a notification then says how much its length changed. Off: the length the machine kept is used, and the resume is refused when it is not the stopped job's."
   },
   "Layout": {
     "Discovery.Active": "Discovery active",

@@ -211,6 +211,27 @@ public sealed class AppDatabase
             recorded_utc              TEXT    NOT NULL
         );
         """,
+        // The height map a leveled job ran with (machine coordinates, mm): a power cut clears it on the machine.
+        """
+        ALTER TABLE job_snapshots ADD COLUMN height_map_x       REAL;
+        ALTER TABLE job_snapshots ADD COLUMN height_map_y       REAL;
+        ALTER TABLE job_snapshots ADD COLUMN height_map_width   REAL;
+        ALTER TABLE job_snapshots ADD COLUMN height_map_depth   REAL;
+        ALTER TABLE job_snapshots ADD COLUMN height_map_columns INTEGER;
+        ALTER TABLE job_snapshots ADD COLUMN height_map_rows    INTEGER;
+        CREATE TABLE job_snapshot_heights (
+            machine      TEXT    NOT NULL,
+            column_index INTEGER NOT NULL,
+            row_index    INTEGER NOT NULL,
+            height       REAL    NOT NULL,
+            PRIMARY KEY (machine, column_index, row_index)
+        );
+        """,
+        // The tool in the spindle and its length offset (mm) when the job was last seen: every height depends on it.
+        """
+        ALTER TABLE job_snapshots ADD COLUMN tool               INTEGER;
+        ALTER TABLE job_snapshots ADD COLUMN tool_length_offset REAL;
+        """,
     ];
 
     public AppDatabase(string path)

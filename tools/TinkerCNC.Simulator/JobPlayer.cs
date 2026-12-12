@@ -38,9 +38,12 @@ public sealed class SimFileSystem
 /// over-long lines are not counted) and 0 during the automatic tool change; with <paramref name="legacyLineCounter"/>
 /// it reports the current line instead, like firmware before 2026-08-04.
 /// </summary>
-/// With <paramref name="manualToolChange"/> every M6 waits in state <c>Tool</c> until <c>M490.2</c>.
+/// With <paramref name="manualToolChange"/> every M6 waits in state <c>Tool</c> until <c>M490.2</c> (without it, M6 Tn
+/// puts that tool in at once); <c>M491</c> in a
+/// program measures the tool <paramref name="measureDriftMm"/> longer than it was.
 public sealed class JobPlayer(
-    SimMachine machine, SimFileSystem files, double speed, bool legacyLineCounter = false, bool manualToolChange = false)
+    SimMachine machine, SimFileSystem files, double speed, bool legacyLineCounter = false, bool manualToolChange = false,
+    double measureDriftMm = 0)
 {
     private int _lastFeedLine;
     private int _toolChangeDone; // line of the last M6 that was confirmed
@@ -136,8 +139,9 @@ public sealed class JobPlayer(
 
     /// <summary>
     /// Runs the buffered commands like the firmware's automation would: <c>M600</c> pauses until <c>resume</c>;
-    /// a move in machine coordinates (<c>G53 G0</c>) waits while the feed hold is on; probing (<c>M495</c>) first asks
-    /// for the probe on a machine without a tool changer, then takes a moment; <c>M6 Tn</c> asks for that tool.
+    /// a move in machine coordinates (<c>G53 G0</c>) waits while the feed hold is on; <c>M370</c> forgets the height map;
+    /// probing (<c>M495</c>) first asks for the probe on a machine without a tool changer, then takes a moment (and
+    /// makes up a height map when it levels); <c>M6 Tn</c> asks for that tool.
     /// </summary>
     private async Task RunBufferedAsync(CancellationToken ct)
     {
@@ -153,10 +157,15 @@ public sealed class JobPlayer(
             {
                 await machine.MoveToAsync(MachineMoveHandler.Target(command, machine.MachinePosition), "Run");
             }
+            else if (command.Equals(TinkerCNC.Jobs.HeightMap.Clear, StringComparison.OrdinalIgnoreCase))
+            {
+                machine.HeightMap.Clear();
+            }
             else if (command.StartsWith("M495", StringComparison.OrdinalIgnoreCase))
             {
                 if (machine.ActiveTool is not (0 or 9999)) await ChangeToolAsync(0, ct);
                 await Task.Delay(TimeSpan.FromSeconds(2), ct);
+                ProbeGrid(command);
                 Console.WriteLine("[auto] probing done");
             }
             else if (ToolOf(command) is { } tool)
@@ -164,6 +173,25 @@ public sealed class JobPlayer(
                 await ChangeToolAsync(tool, ct);
             }
         }
+    }
+
+    /// <summary><c>A B I J H</c> of <c>M495</c>: a grid of I × J points over A × B mm (auto leveling).</summary>
+    private void ProbeGrid(string command)
+    {
+        var words = TinkerCNC.GCode.GCodeLine.Parse(command);
+        if (words['A'] is not { } width || words['B'] is not { } depth || words['I'] is not { } columns || words['J'] is not { } rows || !words.Has('H'))
+            return;
+        machine.HeightMap.Probe(width, depth, (int)columns, (int)rows);
+        Console.WriteLine($"[auto] height map probed: {columns} × {rows} points over {width} × {depth} mm");
+    }
+
+    private static bool IsToolMeasurement(GCodeAnalysis analysis, int line) =>
+        analysis.Lines[line - 1].Trim().Equals(TinkerCNC.ToolCalibration.Command, StringComparison.OrdinalIgnoreCase);
+
+    private void MeasureTool()
+    {
+        machine.MeasureTool(measureDriftMm);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"[job] tool measured: length offset {machine.ToolLengthOffset:0.000} mm"));
     }
 
     private static int? ToolOf(string command)
@@ -209,6 +237,8 @@ public sealed class JobPlayer(
                 {
                     Line++;
                     if (analysis.IsFeedMove(Line)) _lastFeedLine = Line;
+                    if (IsToolMeasurement(analysis, Line)) MeasureTool();
+                    if (!manualToolChange && ToolOf(analysis.Lines[Line - 1].Trim()) is { } tool) machine.SetActiveTool(tool);
                 }
                 var p = analysis.EndPositions[Line - 1];
                 machine.SetWorkPosition(new Position(p.X, p.Y, p.Z, p.A));

@@ -47,7 +47,12 @@
     "ToolChange.Message": "La machine attend {0}. Insérez-le, puis confirmez pour poursuivre la tâche.",
     "ToolChange.Title": "Changement d'outil en attente",
     "Unlock": "Déverrouiller ($X)",
-    "Unlocked": "Déverrouillée"
+    "Unlocked": "Déverrouillée",
+    "ToolMeasured.Title": "Outil remesuré",
+    "ToolMeasured.Message": "La reprise a remesuré T{0} : sa correction de longueur est de {1} mm, contre {2} mm à l'arrêt de la tâche ({3} mm). La suite de la tâche est usinée avec la nouvelle longueur.",
+    "ToolMeasured.LargeTitle": "Longueur d'outil changée",
+    "ToolMeasured.LargeMessage": "La reprise a remesuré T{0} : sa correction de longueur est de {1} mm, contre {2} mm à l'arrêt de la tâche ({3} mm), plus que la prise d'origine ou l'échauffement ne l'expliquent. La suite de la tâche est usinée avec la nouvelle longueur ; si l'outil a glissé dans la pince, ce qui a été usiné avant l'arrêt est décalé d'autant.",
+    "ToolMeasured.NotComparedMessage": "La reprise a remesuré T{0} : sa correction de longueur est de {1} mm. La longueur à l'arrêt de la tâche n'est pas connue, la comparaison est donc impossible."
   },
   "Pause": {
     "CurrentPosition": "la position actuelle",
@@ -119,6 +124,9 @@
     "NoneLoaded": "Aucune configuration n'est chargée.",
     "OnlyDeletedFiles": "Seuls les fichiers supprimés peuvent être supprimés définitivement.",
     "OnlyDeletedSetups": "Seules les configurations supprimées peuvent être supprimées définitivement."
+  },
+  "Resume": {
+    "MachineMapStillOn": "La machine suit toujours une carte des hauteurs après {0} : la reprise, qui intègre déjà la carte de la tâche, corrigerait chaque hauteur deux fois ; elle n'a pas été lancée. Réinitialisez la machine ou éteignez-la et rallumez-la, puis réessayez."
   },
   "Start": {
     "Alarm": "La machine a déclenché une alarme au lieu de démarrer : {0}",

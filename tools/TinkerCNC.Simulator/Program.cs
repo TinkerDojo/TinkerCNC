@@ -14,7 +14,7 @@ using TinkerCNC.Simulator;
 var options = SimulatorOptions.Parse(args);
 var machine = new SimMachine { FeedOverridePercent = options.Speed * 100 };
 var files = new SimFileSystem();
-var context = new SimContext(machine, new JobPlayer(machine, files, options.Speed, options.LegacyLineCounter, options.ManualToolChange), files, options);
+var context = new SimContext(machine, new JobPlayer(machine, files, options.Speed, options.LegacyLineCounter, options.ManualToolChange, options.MeasureDriftMm), files, options);
 var renderer = new FrameRenderer();
 
 var builder = WebApplication.CreateBuilder(args);

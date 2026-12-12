@@ -11,9 +11,11 @@ namespace TinkerCNC.Simulator;
 /// an automatic tool changer (<c>--manual-tool-change</c>).</param>
 /// <param name="PauseLiftsZ">After <c>suspend</c>, lift the head 5 mm like a machine configured with an
 /// <c>after_suspend_gcode</c> (<c>--pause-lifts-z</c>).</param>
+/// <param name="MeasureDriftMm">How much longer <c>M491</c> in a program measures the tool than the length it had, like a
+/// machine that homed a little differently after a power cut (<c>--measure-drift 0.1</c>).</param>
 public sealed record SimulatorOptions(
     string Name, string Ip, int VideoPort, double Speed, bool StartJob, bool QueryReportsMd5, bool LegacyLineCounter,
-    bool ManualToolChange, bool PauseLiftsZ)
+    bool ManualToolChange, bool PauseLiftsZ, double MeasureDriftMm = 0)
 {
     public static SimulatorOptions Parse(string[] args)
     {
@@ -27,7 +29,8 @@ public sealed record SimulatorOptions(
             !args.Contains("--query-path-only"),
             args.Contains("--legacy-line-counter"),
             args.Contains("--manual-tool-change"),
-            args.Contains("--pause-lifts-z"));
+            args.Contains("--pause-lifts-z"),
+            double.Parse(Arg("--measure-drift") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
     }
 }
 
@@ -93,7 +96,13 @@ public sealed class SimMachine
         ["coordinate.clearance_z"] = "-3.0",
     };
     public string? Alarm { get; private set; }
+
+    /// <summary>The height map of auto leveling (<c>M495 … A B I J H</c>).</summary>
+    public SimHeightMap HeightMap { get; } = new();
     public int ActiveTool { get; private set; } = 1;
+
+    /// <summary>The tool's length offset (mm), reported in <c>T</c>; set by measuring it (<see cref="MeasureTool"/>).</summary>
+    public double ToolLengthOffset { get; private set; }
 
     /// <summary>Compressed air (M7 / M9).</summary>
     public bool AirOn { get; set; }
@@ -123,7 +132,7 @@ public sealed class SimMachine
             {
                 FeedHold && !AboveFeedHold.Contains(State) ? "Hold" : State, $"MPos:{MachinePosition.Format()}", $"WPos:{(MachinePosition - WorkOffset).Format()}",
                 string.Create(CultureInfo.InvariantCulture, $"F:0,0,{FeedOverridePercent:0}"), "S:0,100",
-                $"T:{ActiveTool},0.000,{TargetTool}", "L:0", "V:0",
+                string.Create(CultureInfo.InvariantCulture, $"T:{ActiveTool},{ToolLengthOffset:0.000},{TargetTool}"), "L:0", "V:0", HeightMap.StatusField,
             };
             fields.AddRange(extraFields);
             return "<" + string.Join('|', fields.OfType<string>()) + ">";
@@ -208,6 +217,12 @@ public sealed class SimMachine
     public void SetActiveTool(int tool)
     {
         lock (_gate) ActiveTool = tool;
+    }
+
+    /// <summary><c>M491</c>: the tool in the spindle measured again, <paramref name="driftMm"/> longer than it was.</summary>
+    public void MeasureTool(double driftMm)
+    {
+        lock (_gate) ToolLengthOffset += driftMm;
     }
 
     /// <summary>

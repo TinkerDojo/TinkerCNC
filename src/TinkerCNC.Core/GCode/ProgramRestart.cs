@@ -12,15 +12,19 @@ namespace TinkerCNC.GCode;
 /// <param name="Absolute"><c>G90</c> (true) or <c>G91</c>.</param>
 /// <param name="Plane"><c>G17</c>, <c>G18</c> or <c>G19</c>.</param>
 /// <param name="WorkOffset"><c>G54</c> to <c>G59</c>.</param>
-/// <param name="FeedMmPerMin">The feed rate last set (0 when none yet).</param>
+/// <param name="FeedMmPerMin">The feed rate of the cutting moves last set (0 when none yet).</param>
 /// <param name="MotionCode">The motion mode in force: 0 to 3 for <c>G0</c> to <c>G3</c>.</param>
 /// <param name="Spindle">3 or 4 while the spindle turns (<c>M3</c>/<c>M4</c>), null when it is off.</param>
 /// <param name="SpindleSpeed">The <c>S</c> word last set.</param>
 /// <param name="Mist"><c>M7</c> on (the machine's air or mist output).</param>
 /// <param name="Flood"><c>M8</c> on.</param>
+/// <param name="RapidMmPerMin">
+/// The rate of the rapid moves last set by an <c>F</c> on a <c>G0</c> line (0 when none yet): the firmware keeps it
+/// apart from <paramref name="FeedMmPerMin"/>.
+/// </param>
 public sealed record ModalState(
     double UnitScale, bool Absolute, int Plane, int WorkOffset, double FeedMmPerMin, int MotionCode, int? Spindle, double SpindleSpeed,
-    bool Mist, bool Flood)
+    bool Mist, bool Flood, double RapidMmPerMin = 0)
 {
     /// <summary>What the firmware assumes when a program begins.</summary>
     public static readonly ModalState Default = new(1, true, 17, 54, 0, 0, null, 0, false, false);
@@ -39,16 +43,19 @@ public sealed record ModalState(
     }
 
     /// <summary>
-    /// The feed and the motion mode in force, in the program's own unit. The feed always goes on a <c>G1</c>: on the
-    /// firmware an <c>F</c> on a <c>G0</c> line becomes the speed of every later rapid move, so <c>G0 F300</c> would
-    /// slow all rapids to 300 mm/min. A program left in <c>G0</c> gets a bare <c>G0</c> after it, which changes nothing
-    /// but the motion mode.
+    /// The rates and the motion mode in force, in the program's own unit. On the firmware an <c>F</c> sets the rate of
+    /// its line's motion mode only: the rapid rate goes on a <c>G0</c> and the cutting feed on a <c>G1</c>
+    /// (<c>G0 F300</c> would slow all rapids to 300 mm/min and leave the cuts at whatever the machine had). A bare
+    /// <c>G0</c> or <c>G1</c> follows when these leave the other mode than the program's, which changes nothing but
+    /// the motion mode; an arc mode can't be set without an arc, its lines name it themselves.
     /// </summary>
     public IEnumerable<string> FeedLines()
     {
-        if (FeedMmPerMin <= 0) yield break;
-        yield return $"G1 F{N(FeedMmPerMin / UnitScale)}";
-        if (MotionCode == 0) yield return "G0";
+        if (RapidMmPerMin > 0) yield return $"G0 F{N(RapidMmPerMin / UnitScale)}";
+        if (FeedMmPerMin > 0) yield return $"G1 F{N(FeedMmPerMin / UnitScale)}";
+        var mode = Math.Min(MotionCode, 1);
+        var left = FeedMmPerMin > 0 ? 1 : RapidMmPerMin > 0 ? 0 : mode;
+        if (left != mode) yield return $"G{mode}";
     }
 
     private static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
@@ -57,7 +64,12 @@ public sealed record ModalState(
 /// <summary>A copy of a program that begins later than its first line, ready to upload.</summary>
 /// <param name="Description">Where it comes from, for people.</param>
 /// <param name="Preamble">The lines put before the program's own (to show what the copy does first).</param>
-public sealed record RestartProgram(string FileName, byte[] Content, Text Description, IReadOnlyList<string>? Preamble = null);
+/// <param name="ToolMeasuredByLine">
+/// The copy's line (1-based) by which it has measured its tool again (<see cref="ToolCalibration"/>), the line after
+/// the measurement; null when it does not measure it.
+/// </param>
+public sealed record RestartProgram(
+    string FileName, byte[] Content, Text Description, IReadOnlyList<string>? Preamble = null, int? ToolMeasuredByLine = null);
 
 /// <summary>
 /// Restarts a program at a tool operation after it ended early: the firmware plays a file from its first line only

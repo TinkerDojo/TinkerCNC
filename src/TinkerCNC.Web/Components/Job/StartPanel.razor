@@ -28,7 +28,17 @@
     {
         <div class="start-from">
             <p class="hint warn">@T["Job.Resume.Hint", resuming.Line, resuming.LineCount]</p>
-            @if (resuming.Leveled)
+            <label class="check">
+                <input type="checkbox" checked="@Control.ResumeMeasuresTool" disabled="@Control.IsBusy"
+                       @onchange="e => _runner.RunAsync(() => Control.SetResumeMeasuresToolAsync(e.Value is true))" />
+                @T["Job.Resume.MeasureTool"]
+            </label>
+            <p class="hint muted">@T["Job.Resume.MeasureTool.Hint"]</p>
+            @if (Control.ResumeHeightMap is { } heightMap)
+            {
+                <p class="hint">@T["Job.Resume.HeightMap", heightMap.Area.Columns, heightMap.Area.Rows, heightMap.LargestDeviation.ToString("0.###", CultureInfo.CurrentCulture)]</p>
+            }
+            else if (resuming.Leveled)
             {
                 <p class="hint warn">@T["Job.Resume.Leveled"]</p>
             }

@@ -173,8 +173,9 @@
     "Resume.Commands": "Was die Fortsetzung tut, bevor das Programm weiterläuft",
     "Resume.Discard.Title": "Den gestoppten Job vergessen; er lässt sich danach nicht mehr fortsetzen",
     "Resume.FromBeginning": "Stattdessen die ganze Datei starten",
-    "Resume.Hint": "Setzt bei Zeile {0} von {1} fort: stellt den Werkstücknullpunkt des Jobs wieder her, fragt nach dem Werkzeug und vermisst es neu, fährt auf die sichere Höhe, an die Stelle, an der das Werkzeug war, schaltet Spindel und Luft wieder ein, fährt im Vorschub hinunter und macht dann weiter. War die Maschine ausgeschaltet, führen Sie zuerst eine Referenzfahrt aus.",
-    "Resume.Leveled": "Der Job wurde mit automatischer Nivellierung gestartet. Deren Höhenkarte wird nicht wiederhergestellt, der Rest läuft also ohne sie; starten Sie bei unebener Oberfläche lieber die ganze Datei.",
+    "Resume.Hint": "Setzt bei Zeile {0} von {1} fort: stellt den Werkstücknullpunkt des Jobs wieder her, fragt nach dem Werkzeug (vermessen, wenn ein anderes in der Spindel steckt), fährt auf die sichere Höhe, an die Stelle, an der das Werkzeug war, schaltet Spindel und Luft wieder ein, fährt im Vorschub hinunter und macht dann weiter. War die Maschine ausgeschaltet, führen Sie zuerst eine Referenzfahrt aus.",
+    "Resume.HeightMap": "Der Job lief mit automatischer Nivellierung: Die damals gemessene Höhenkarte ({0} × {1} Punkte, bis {2} mm) wird in den Rest des Programms eingerechnet. Die Höhenkarte der Maschine wird vorher ausgeschaltet (M370), damit sie nicht doppelt wirkt.",
+    "Resume.Leveled": "Der Job wurde mit automatischer Nivellierung gestartet, seine Höhenkarte konnte aber nicht von der Maschine gelesen werden; der Rest läuft also ohne sie. Starten Sie bei unebener Oberfläche lieber die ganze Datei.",
     "Resume.Load": "Ab Zeile {0} fortsetzen",
     "Resume.Load.Title": "Eine Kopie des Programms laden, die die Maschine an diese Zeile zurückbringt und von dort weitermacht; starten Sie sie, wenn alles bereit ist",
     "Resume.Offer": "{0} wurde nicht fertig: Der Job stoppte bei Zeile {1} von {2} ({3} %), {4}.",
@@ -247,7 +248,9 @@
     "Loaded": "{0} geladen",
     "Toast.Queued.One": "{0} Job zur Warteschlange hinzugefügt",
     "Toast.Queued.Other": "{0} Jobs zur Warteschlange hinzugefügt",
-    "Toast.KeptInSetup": "{0} gehört jetzt zum Setup „{1}“"
+    "Toast.KeptInSetup": "{0} gehört jetzt zum Setup „{1}“",
+    "Resume.MeasureTool": "Werkzeug vor dem Eintauchen neu vermessen",
+    "Resume.MeasureTool.Hint": "Gleicht aus, dass die Maschine nach dem Ausschalten etwas anders referenziert, und ein in der Spannzange verschobenes Werkzeug; eine Benachrichtigung sagt dann, wie sehr sich seine Länge geändert hat. Aus: Die Länge, die die Maschine behalten hat, wird verwendet, und die Fortsetzung wird abgelehnt, wenn sie nicht die des angehaltenen Jobs ist."
   },
   "Layout": {
     "Discovery.Active": "Suche aktiv",

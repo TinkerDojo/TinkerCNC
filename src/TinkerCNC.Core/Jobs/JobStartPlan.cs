@@ -96,21 +96,30 @@ public sealed record JobStartPlan(IReadOnlyList<string> Commands, JobPreparation
     /// </summary>
     public static string Automation(JobStartOptions options, ToolpathBounds program)
     {
-        var words = new List<string> { "M495", $"X{N(program.MinX)}", $"Y{N(program.MinY)}" };
-        if (options.ScanMargin) words.AddRange([$"C{N(program.MaxX)}", $"D{N(program.MaxY)}"]);
+        var area = AutomationArea(program);
+        var words = new List<string> { "M495", $"X{N(area.MinX)}", $"Y{N(area.MinY)}" };
+        if (options.ScanMargin) words.AddRange([$"C{N(area.MaxX)}", $"D{N(area.MaxY)}"]);
         if (options.ZProbe)
         {
-            var (x, y) = options.ZProbeFromCorner(program);
+            var (x, y) = options.ZProbeFromCorner(area);
             words.AddRange([$"O{N(x)}", $"F{N(y)}"]);
         }
         if (options.Leveling)
             words.AddRange([
-                $"A{N(program.Width)}", $"B{N(program.Depth)}", $"I{options.LevelingPointsX}", $"J{options.LevelingPointsY}",
+                $"A{N(area.Width)}", $"B{N(area.Depth)}", $"I{options.LevelingPointsX}", $"J{options.LevelingPointsY}",
                 $"H{N(options.LevelingHeight)}",
             ]);
         if (!options.UsesProbe) words.Add("P1");
         return string.Join(' ', words);
     }
+
+    /// <summary>
+    /// The program's cutting area as <see cref="Automation"/> names it to the machine: widened to the thousandths the
+    /// command is written in, never rounded inwards. The machine corrects no height more than 0.001 mm outside the
+    /// area it leveled (<see cref="MeasuredHeightMap.OffsetAt"/>), so a cut at the area's very edge must not fall
+    /// outside it by the rounding of two numbers.
+    /// </summary>
+    public static ToolpathBounds AutomationArea(ToolpathBounds program) => program.WidenedTo(CommandDecimals);
 
     /// <summary>
     /// After probing the probe is in the spindle. A program that changes to its own tool replaces it anyway; for any
@@ -135,6 +144,9 @@ public sealed record JobStartPlan(IReadOnlyList<string> Commands, JobPreparation
     }
 
     private static bool InRange(int points) => points is >= JobStartOptions.MinLevelingPoints and <= JobStartOptions.MaxLevelingPoints;
+
+    /// <summary>Decimals of the lengths in a command (<see cref="N"/>).</summary>
+    private const int CommandDecimals = 3;
 
     internal static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 }

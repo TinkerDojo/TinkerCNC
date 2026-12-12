@@ -54,7 +54,10 @@
   },
   "Resume": {
     "Description": "{0}, ripreso dalla riga {1} di {2}",
-    "PositionUnknown": "Il lavoro non può riprendere dalla riga {0}: prima il programma si è spostato in coordinate macchina (G53), quindi non si sa dove fosse l'utensile. Avvia invece l'intero file o una delle sue operazioni."
+    "PositionUnknown": "Il lavoro non può riprendere dalla riga {0}: prima la macchina si è spostata in un punto che il programma non indica (in coordinate macchina, G53, o verso la posizione di parcheggio, G28), quindi non si sa dove fosse l'utensile. Avvia invece l'intero file o una delle sue operazioni.",
+    "HeightMapUnsupported": "La mappa delle altezze del lavoro non può essere integrata nel programma: la riga {0} cambia la posizione del programma sulla macchina (G92, G10, un'altra origine), fresa un arco fuori dal piano XY, si muove con un comando diverso da G0, G1, G2 e G3 (una tastatura, un ciclo di foratura) o fresa dove la posizione dell'utensile non è nota (dopo G53, G28 o un cambio utensile), oppure il programma indica i centri degli archi in assoluto (G90.1). Avvia invece l'intero file.",
+    "HeightChanged": "Il lavoro non può riprendere: lo zero Z della macchina (Z {0}) non è più quello con cui il lavoro si è fermato (Z {1}), e ripristinarlo farebbe perdere la lunghezza misurata dell'utensile. Se sulla macchina è attiva un'origine diversa da quella del programma (G{2}), attivala e riprova; altrimenti azzera di nuovo Z sul pezzo e avvia l'intero file o una delle sue operazioni.",
+    "ToolLengthChanged": "Il lavoro non può riprendere: l'utensile T{0}, ancora nel mandrino, ha ora una correzione di lunghezza di {1} mm, ma di {2} mm quando il lavoro si è fermato, quindi ogni altezza sarebbe spostata di {3} mm. Attiva la rimisura dell'utensile, oppure azzera di nuovo Z sul pezzo e avvia l'intero file o una delle sue operazioni."
   },
   "Segment": {
     "NoTool": "Nessun utensile"

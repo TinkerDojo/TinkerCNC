@@ -156,7 +156,7 @@ public class ProgramResumeTests
         [
             "; TinkerCNC: part.nc resumed at line 8 of 11",
             "G21", "G90", "G17", "G54",
-            "G10 L2 P0 X-120.5 Y-80 Z-60.25",
+            "G10 L2 P0 X-120.5 Y-80", // X and Y only: a Z word would make the machine forget the tool's length
             "M6 T2",
             "G53 G0 Z-3",
             "G0 X10 Y0",          // where line 7 ended
@@ -171,6 +171,89 @@ public class ProgramResumeTests
     [Fact]
     public void Keeps_the_work_origin_when_it_is_not_known() =>
         Assert.DoesNotContain(Resume(8), l => l.StartsWith("G10", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData(-60.25, true)]
+    [InlineData(-60.255, true)]     // the status report's rounding
+    [InlineData(-48.1, false)]      // set anew, or the work offset of another program
+    public void Resumes_only_on_the_z_zero_the_job_stopped_with(double machineZ, bool resumes)
+    {
+        var context = new ResumeContext(-3, [-120.5, -80, -60.25], MachineWorkZero: [-120.5, -80, machineZ]);
+
+        if (resumes) Assert.NotEmpty(ProgramResume.From(Analysis, "part.nc", 8, context).Content);
+        else Assert.Throws<LocalizedException>(() => ProgramResume.From(Analysis, "part.nc", 8, context));
+    }
+
+    [Theory]
+    [InlineData(2, 12.345, true)]
+    [InlineData(2, 12.346, true)]   // the status report's rounding
+    [InlineData(2, 12.445, false)]  // the same tool, another length: every height would be 0.1 mm off
+    [InlineData(1, 10.9, true)]     // another tool in the spindle: M6 T2 changes to the job's tool and measures it
+    public void Resumes_only_with_the_tool_length_the_job_stopped_with(int toolNow, double offsetNow, bool resumes)
+    {
+        // Line 8 cuts with T2.
+        var context = new ResumeContext(-3, [-120.5, -80, -60.25], MachineWorkZero: [-120.5, -80, -60.25],
+            ToolThen: new ToolLength(2, 12.345), ToolNow: new ToolLength(toolNow, offsetNow));
+
+        if (resumes) Assert.NotEmpty(ProgramResume.From(Analysis, "part.nc", 8, context).Content);
+        else Assert.Throws<LocalizedException>(() => ProgramResume.From(Analysis, "part.nc", 8, context));
+    }
+
+    [Fact]
+    public void Measuring_the_tool_again_comes_right_after_its_tool_change_and_replaces_the_length_check()
+    {
+        // The same tool, 0.1 mm longer than when the job stopped: measured anew instead of refused.
+        var context = new ResumeContext(-3, [-120.5, -80, -60.25], MachineWorkZero: [-120.5, -80, -60.25],
+            ToolThen: new ToolLength(2, 12.345), ToolNow: new ToolLength(2, 12.445), MeasureTool: true);
+
+        var resume = ProgramResume.From(Analysis, "part.nc", 8, context);
+
+        var lines = Encoding.UTF8.GetString(resume.Content).Split('\n');
+        var measured = Array.IndexOf(lines, "M491");
+        Assert.Equal("M6 T2", lines[measured - 1]);
+        Assert.StartsWith("G53 G0 Z", lines[measured + 1]);
+        Assert.Equal(measured + 2, resume.ToolMeasuredByLine); // the line after it, 1-based
+    }
+
+    [Theory]
+    [InlineData("G21 G90\nG0 X0 Y0 Z5\nG1 Z-1 F600\nG1 X10", 4)]           // no tool named before the line
+    [InlineData("G21 G90\nM6 T0\nG0 X0 Y0 Z5\nG1 Z-1 F600\nG1 X10", 5)]  // the probe: measured as the reference instead
+    public void Only_a_cutting_tool_the_program_names_is_measured_again(string program, int line)
+    {
+        var resume = ProgramResume.From(GCodeEstimator.Analyze(program), "a.nc", line, new ResumeContext(-3, null, MeasureTool: true));
+
+        Assert.DoesNotContain("M491", Encoding.UTF8.GetString(resume.Content).Split('\n'));
+        Assert.Null(resume.ToolMeasuredByLine);
+    }
+
+    [Fact]
+    public void A_snapshot_without_the_tool_length_resumes_as_before() =>
+        Assert.NotEmpty(ProgramResume.From(Analysis, "part.nc", 8,
+            new ResumeContext(-3, [-120.5, -80, -60.25], ToolNow: new ToolLength(2, 12.445))).Content);
+
+    [Fact]
+    public void After_a_tool_change_the_tool_stays_at_the_clearance_height()
+    {
+        // The machine ends a tool change at the clearance height: the program's last height (Z-1) is not where the new tool is.
+        var analysis = GCodeEstimator.Analyze("G21 G90\nM6 T1\nG0 X10 Y10 Z5\nG1 Z-1 F300\nG1 X20\nM6 T2\nG0 X50 Y50\nG0 Z5\nG1 Z-1");
+        var lines = Encoding.UTF8.GetString(ProgramResume.From(analysis, "a.nc", 7, new ResumeContext(-3, null)).Content).Split('\n');
+
+        Assert.Equal(['Z'], analysis.StateBefore(7).UnknownAxes);
+        Assert.Empty(analysis.StateBefore(9).UnknownAxes);
+        Assert.Contains("G0 X20 Y10", lines);
+        Assert.DoesNotContain(lines, l => l.StartsWith("G1 Z", StringComparison.Ordinal) && Array.IndexOf(lines, l) < Array.IndexOf(lines, "G0 X50 Y50"));
+    }
+
+    [Fact]
+    public void After_the_way_to_the_parking_position_nothing_is_known_until_the_program_names_it()
+    {
+        var analysis = GCodeEstimator.Analyze("G21 G90\nG0 X10 Y10 Z5\nG1 Z-1 F300\nG28\nG0 X50 Y50\nG0 Z5\nG1 Z-1");
+
+        Assert.Equal(['X', 'Y', 'Z'], analysis.StateBefore(5).UnknownAxes.Order());
+        Assert.Equal(['Z'], analysis.StateBefore(6).UnknownAxes);
+        Assert.Empty(analysis.StateBefore(7).UnknownAxes);
+        Assert.Throws<LocalizedException>(() => ProgramResume.From(analysis, "a.nc", 5, new ResumeContext(-3, null)));
+    }
 
     [Fact]
     public void An_arc_resumes_from_its_start_point()

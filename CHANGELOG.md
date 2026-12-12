@@ -6,6 +6,53 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **A leveled job resumes on its height map**, also after a power cut, which makes the machine forget it. Once the
+  program runs, TinkerCNC reads the map from the machine (`M375.1`) and keeps it with the job's resume point; the
+  resume switches the machine's own map off (`M370`) and works the map into the rest of the program: moves are split
+  only where the map needs it (at grid lines, across twisted cells; arcs into shorter arcs), and their ends raised as
+  the machine would raise them, within 0.001 mm. The Current job card says when it does, and still
+  warns when the map could not be read. The simulator makes up a height map when it levels and answers `M375.1`
+  and `M370`. After a tool change or `G28` the rest is written without a height until the program names one (the
+  machine stands at its clearance height then), and a line that can't be followed safely (a probe move, a drilling
+  cycle, a cut where the tool's position is not known) refuses the resume instead of cutting beside the map.
+
+- **A resume measures its tool again before going down** (`M491` after the tool change), on by default and
+  switched on the resume card. This makes up for the machine homing a little differently after a power cut and for
+  a tool that moved in the collet; once measured, a notification says how much the length changed against the
+  stopped job's, and wants attention above 0.05 mm. The probe is never measured this way (it would become the new
+  reference). The simulator reports a tool length offset and measures it on `M491` (`--measure-drift` sets by how
+  much it changes), and puts in the tool of an `M6` in a played program.
+
+### Fixed
+- **A resume goes back into the cut as slowly as the program went down.** The copy took the tool down to where it
+  had stopped at the feed in force there, which in the middle of a cut is the cutting feed, several times the feed
+  the program enters the work at. The place is cut free, but only as exactly as the machine finds it again (homed
+  anew, the tool measured anew, chips in the cut), and a thin tool breaks on the difference. The tool now comes
+  down at the feed in force only to the height the program went down from, and from there at the slowest feed the
+  program went down at with this tool.
+- **A rapid rate is no longer taken for the cutting feed.** The machine keeps one rate for rapid moves and one for
+  cutting moves: an `F` on a `G0` line sets the first only (firmware, Robot). The program's state was read with a
+  single feed, so after `G0 Z5 F3000` a resume or a restart from a tool operation set the cutting feed to 3000 mm/min
+  and every cut ran at it until the program named a feed again. Both rates are now followed apart and set again
+  apart (`G0 F…`, `G1 F…`), a line that begins with `F` counts as a cutting move as on the machine, and the time
+  estimate no longer takes such cuts for rapid ones.
+- **A resume checks the tool's length, and that the machine's own height map is off.** The check of the Z zero
+  could not see the tool length offset, which every height depends on: the snapshot now keeps the tool in the
+  spindle and its offset, and a resume that does not measure the tool again but finds the same tool with another
+  offset is refused with the difference. A leveled resume switches a map the machine still follows off (`M370`)
+  before it starts and is refused when the machine keeps reporting one, since that map would correct every height
+  twice.
+- **A resume no longer sets the Z zero.** It restored the work origin with `G10 L2 P0 X Y Z`, and the `Z` word makes
+  the machine forget the measured length of the tool in the spindle: the rest of the job would have been cut too
+  deep or too high by that length whenever the Z zero had been measured with another tool (the probe). The machine
+  keeps its Z zero, the tool and its length when switched off, so the resume now sets X and Y only and is refused
+  when the machine's Z zero is no longer the job's.
+- **Auto leveling covers arcs at the edge of the part.** The area sent to the machine was measured through the
+  chords arcs are drawn with, so an arc could reach a few hundredths of a millimetre beyond it, where the machine
+  corrects nothing: the height stepped back by the map's whole value over the top of such an arc. The area now
+  holds every arc as it is cut and is written in thousandths that are never rounded inwards.
+
 ## [0.3.3] - 2026-12-04
 
 ### Changed

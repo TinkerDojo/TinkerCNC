@@ -173,8 +173,9 @@
     "Resume.Commands": "Ce que fait la reprise avant que le programme continue",
     "Resume.Discard.Title": "Oublier la tâche arrêtée ; elle ne pourra plus être reprise",
     "Resume.FromBeginning": "Lancer plutôt le fichier entier",
-    "Resume.Hint": "Reprend à la ligne {0} sur {1} : rétablit l'origine pièce de la tâche, demande l'outil et le mesure à nouveau, monte à la hauteur de dégagement, va là où était l'outil, rallume la broche et l'air, descend en avance travail, puis continue. Si la machine a été éteinte, faites d'abord une prise d'origine.",
-    "Resume.Leveled": "La tâche a été lancée avec le nivellement automatique. Sa carte des hauteurs n'est pas rétablie, la suite s'exécute donc sans elle ; si la surface est irrégulière, lancez plutôt le fichier entier.",
+    "Resume.Hint": "Reprend à la ligne {0} sur {1} : rétablit l'origine pièce de la tâche, demande l'outil (mesuré si un autre est dans la broche), monte à la hauteur de dégagement, va là où était l'outil, rallume la broche et l'air, descend en avance travail, puis continue. Si la machine a été éteinte, faites d'abord une prise d'origine.",
+    "Resume.HeightMap": "La tâche tournait avec le nivellement automatique : la carte des hauteurs mesurée alors ({0} × {1} points, jusqu'à {2} mm) est intégrée au reste du programme. La carte de la machine est d'abord désactivée (M370), pour ne pas être appliquée deux fois.",
+    "Resume.Leveled": "La tâche a été lancée avec le nivellement automatique, mais sa carte des hauteurs n'a pas pu être lue sur la machine, la suite s'exécute donc sans elle ; si la surface est irrégulière, lancez plutôt le fichier entier.",
     "Resume.Load": "Reprendre à la ligne {0}",
     "Resume.Load.Title": "Charger une copie du programme qui ramène la machine à cette ligne et continue à partir de là ; démarrez-la quand tout est prêt",
     "Resume.Offer": "{0} ne s'est pas terminé : la tâche s'est arrêtée à la ligne {1} sur {2} ({3} %), {4}.",
@@ -247,7 +248,9 @@
     "Loaded": "{0} chargé",
     "Toast.Queued.One": "{0} tâche ajoutée à la file d'attente",
     "Toast.Queued.Other": "{0} tâches ajoutées à la file d'attente",
-    "Toast.KeptInSetup": "{0} fait maintenant partie de la configuration « {1} »"
+    "Toast.KeptInSetup": "{0} fait maintenant partie de la configuration « {1} »",
+    "Resume.MeasureTool": "Remesurer l'outil avant de descendre",
+    "Resume.MeasureTool.Hint": "Compense une prise d'origine légèrement différente après l'arrêt de la machine, et un outil qui a bougé dans la pince ; une notification indique ensuite de combien sa longueur a changé. Désactivé : la longueur conservée par la machine est utilisée, et la reprise est refusée si ce n'est pas celle de la tâche arrêtée."
   },
   "Layout": {
     "Discovery.Active": "Détection active",

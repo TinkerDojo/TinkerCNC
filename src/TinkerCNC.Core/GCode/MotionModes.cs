@@ -33,6 +33,9 @@ internal interface IMotionMode
 
     /// <summary>Points the move passes through after its start, ending at <paramref name="target"/>.</summary>
     IReadOnlyList<Point4> Path(EstimatorState state, GCodeLine line, Point4 target) => [target];
+
+    /// <summary>The arc the move follows; null for a straight move.</summary>
+    ArcGeometry? Arc(EstimatorState state, GCodeLine line, Point4 target) => null;
 }
 
 internal static class MotionModes
@@ -72,6 +75,8 @@ internal sealed class ArcMotion(bool clockwise) : IMotionMode
 
     public bool IsFeed => true;
 
+    public ArcGeometry? Arc(EstimatorState state, GCodeLine line, Point4 target) => ArcOf(state, line, target);
+
     public double Seconds(EstimatorState state, GCodeLine line, Point4 target)
     {
         var start = state.Position;
@@ -91,7 +96,7 @@ internal sealed class ArcMotion(bool clockwise) : IMotionMode
     }
 
     /// <summary>The arc's geometry, or null for a degenerate arc (zero radius), which moves in a straight line.</summary>
-    private Arc? ArcOf(EstimatorState state, GCodeLine line, Point4 target)
+    private ArcGeometry? ArcOf(EstimatorState state, GCodeLine line, Point4 target)
     {
         var start = state.Position;
         var (i, j) = line.Has('R')
@@ -107,7 +112,7 @@ internal sealed class ArcMotion(bool clockwise) : IMotionMode
         var sweep = clockwise ? a0 - a1 : a1 - a0;
         sweep = ((sweep % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
         if (sweep < 1e-9) sweep = 2 * Math.PI; // equal start and end: full circle
-        return new Arc(cx, cy, radius, a0, clockwise ? -sweep : sweep);
+        return new ArcGeometry(cx, cy, radius, a0, clockwise ? -sweep : sweep);
     }
 
     /// <summary>
@@ -127,18 +132,32 @@ internal sealed class ArcMotion(bool clockwise) : IMotionMode
     }
 
     private static double Chord(Point4 a, Point4 b) => Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Y - a.Y, 2));
+}
 
-    /// <param name="Sweep">Signed angle from the start to the end (negative = clockwise).</param>
-    private sealed record Arc(double CentreX, double CentreY, double Radius, double StartAngle, double Sweep)
+/// <summary>An arc in the XY plane (work coordinates, mm); Z and A change in step with the angle (helical).</summary>
+/// <param name="Sweep">Signed angle from the start to the end (negative = clockwise).</param>
+internal sealed record ArcGeometry(double CentreX, double CentreY, double Radius, double StartAngle, double Sweep)
+{
+    /// <summary>
+    /// Where the arc is farthest out along X or Y between its ends (it passes 0°, 90°, 180° or 270° there), as
+    /// fractions of the way: with its ends, these points bound it.
+    /// </summary>
+    public IEnumerable<double> OutermostFractions()
     {
-        public Point4 PointAt(double fraction, Point4 start, Point4 end)
-        {
-            var angle = StartAngle + Sweep * fraction;
-            return new Point4(
-                CentreX + Radius * Math.Cos(angle),
-                CentreY + Radius * Math.Sin(angle),
-                start.Z + (end.Z - start.Z) * fraction,
-                start.A + (end.A - start.A) * fraction);
-        }
+        const double Quarter = Math.PI / 2;
+        var (from, to) = Sweep > 0 ? (StartAngle, StartAngle + Sweep) : (StartAngle + Sweep, StartAngle);
+        for (var k = Math.Floor(from / Quarter) + 1; k * Quarter < to; k++)
+            yield return (k * Quarter - StartAngle) / Sweep;
+    }
+
+    /// <summary>The point at that fraction of the way (0 the start, 1 the end).</summary>
+    public Point4 PointAt(double fraction, Point4 start, Point4 end)
+    {
+        var angle = StartAngle + Sweep * fraction;
+        return new Point4(
+            CentreX + Radius * Math.Cos(angle),
+            CentreY + Radius * Math.Sin(angle),
+            start.Z + (end.Z - start.Z) * fraction,
+            start.A + (end.A - start.A) * fraction);
     }
 }

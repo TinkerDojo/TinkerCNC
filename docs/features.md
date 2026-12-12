@@ -176,15 +176,58 @@ cache. A job that runs to its end leaves nothing behind. So after unlocking or s
 after closing and reopening the app, the **Current job** card offers **Resume at line N** (with how far it got and
 in which operation). It loads a copy of the program that brings the machine back to that line first:
 
-1. the work origin as it was when the job stopped (`G10 L2 P0`), the plane and work offset;
-2. the tool of that line (`M6 T…`): the machine asks for it and measures its length again, which it forgets when
-   switched off;
+1. the plane and work offset, and the work origin's X and Y as they were when the job stopped (`G10 L2 P0 X Y`);
+2. the tool of that line (`M6 T…`): the machine changes to it and measures it when another tool is in the spindle,
+   and does nothing when it already has it; then measures it again (`M491`) when **Measure the tool again** is on;
 3. up to the clearance height (`G53 G0 Z…`), across to where the tool was before that line, spindle and air as they
-   were, a pause for the spindle to reach speed, then down to that point at the program's feed;
-4. the program's units, absolute or incremental moves, motion mode and feed, then the program from that line on.
+   were, a pause for the spindle to reach speed, then down to that point at the program's feed (the tool stays up
+   when the program had not named a height since a tool change or a move in machine coordinates). Where the program
+   itself went down slower than it cuts (its feed into the work), the tool goes back into the cut as slowly: at the
+   feed in force down to the height the program went down from, then at the slowest feed it went down at with this
+   tool. The cut is free there, but only as exactly as the machine finds the place again, and a thin tool does not
+   forgive the difference at cutting feed;
+4. the program's units, absolute or incremental moves, motion mode and rates, then the program from that line on.
+   The machine keeps one rate for rapid moves and one for cutting moves (an `F` sets the one of its line's motion
+   mode), so both are set again, each as the program last set it: `G0 F…` and `G1 F…`.
 
-The card shows these lines before the start; probing and leveling are off and the work origin is kept. A job
-started with auto leveling resumes without its height map (the card says so). A machine that was switched off has
+The card shows these lines before the start; probing and leveling are off and the work origin is kept.
+
+The **Z zero is never set again**: the machine keeps it, the tool and the tool's measured length when switched off,
+and setting the height with `G10` would make it forget that length, so the rest would be cut too deep or too high
+by it. When the machine's Z zero is no longer the one the job stopped with (it was set anew, or another work offset
+is active), the resume is refused and says both heights. That Z zero leaves the tool's length out, so the snapshot
+also keeps the tool in the spindle and its length offset (the status report's `T` field): when the same tool is
+still in the spindle (the resume's `M6` then measures nothing) but its offset is no longer the one the job stopped
+with, the resume is refused and says by how much every height would be off. A resume that changes to another tool
+measures it anew and is not compared.
+
+**Measure the tool again** (on by default, on the resume card) puts `M491` right after the resume's tool change:
+the machine measures the tool at its sensor against the reference it kept from the probe, which also makes up for
+Z homing a little differently after a power cut and for a tool that moved in the collet. The check above is then
+not needed. Once the copy has played past the measurement, the log and a notification give the new length offset
+against the stopped job's; above 0.05 mm (more than homing or the machine warming up explains) the notification
+wants attention, since a tool that slipped means the part cut before the stop is off too. Only a cutting tool the
+program names before the resume line is measured: the probe would be measured as the new reference, which moves
+every Z zero.
+
+A job started with auto leveling resumes **on its height map**, also after a power cut, which makes the machine
+forget the map. Once the program itself runs (the grid is probed before it), TinkerCNC asks the machine for the
+map (`M375.1`) and keeps it with the snapshot (table `job_snapshot_heights`), placed in machine coordinates at the
+program's corner, where the machine probed it. The resume then switches the machine's own map off first (`M370`, so
+an emergency stop that left it on does not correct twice): when the machine still reports a map (`O` in its status),
+TinkerCNC sends `M370` before the start and starts only once the status no longer shows one; otherwise the resume is
+refused. The copy itself also begins with `M370`. It goes down to the height the map gives there, and runs
+the rest of the program with the map worked in: a move is split only where the map needs it (where it crosses a
+grid line, across a cell whose corners twist; arcs into shorter arcs on the same circle), and the end of each piece
+is raised as the machine would raise it, so the cut stays within 0.001 mm of the map. Moves within one cell along X
+or Y, and moves outside the measured area, stay as they are. A job started without probing anew that ran
+on the map of the job before (the machine still reporting it) keeps that map the same way. When the map could not
+be read, the card says the rest runs without it. A program that changes its work coordinates after the resume line
+(`G92`, `G10`, another work offset), cuts arcs outside the XY plane or gives arc centres absolute (`G90.1`) can't
+follow the map; the resume is refused then. So is one with a line that can't be followed safely: X, Y or Z words
+beside a command other than `G0` to `G3` (a probe move, a drilling cycle), or a cut where the tool's X or Y is not
+known (after `G53` or `G28`). After a tool change or `G28` the machine stands at a height of its own, so moves are
+written without a height until the program names one again. A machine that was switched off has
 to be homed first. Started, the resume is the queue's first entry like any job; further runs of it run the whole
 file. **Dismiss** forgets the stopped job.
 

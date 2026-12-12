@@ -29,6 +29,18 @@ public sealed partial class JobControl
     /// <summary>What the resume copy does before the program's own lines (<see cref="ProgramResume"/>).</summary>
     public IReadOnlyList<string> ResumePreamble { get; private set; } = [];
 
+    /// <summary>The height map the resume copy follows (the stopped job's, worked into the program); null when none.</summary>
+    public MeasuredHeightMap? ResumeHeightMap { get; private set; }
+
+    /// <summary>
+    /// A resume measures its tool again before going down (<see cref="ResumeContext.MeasureTool"/>); on until switched
+    /// off (<see cref="SetResumeMeasuresToolAsync"/>).
+    /// </summary>
+    public bool ResumeMeasuresTool { get; private set; } = true;
+
+    /// <summary>The resume copy's line by which it has measured its tool again; null when it does not measure it.</summary>
+    public int? ResumeToolMeasuredByLine { get; private set; }
+
     /// <summary>The operations of the whole program a start can begin at (the chosen program's, trimmed or not).</summary>
     public IReadOnlyList<ToolSegment> Operations => (_wholeProgram ?? Program)?.Analysis.Segments ?? [];
 
@@ -57,6 +69,8 @@ public sealed partial class JobControl
         else
         {
             Resuming = null;
+            ResumeHeightMap = null;
+            ResumeToolMeasuredByLine = null;
             if (index >= whole.Analysis.Segments.Count) throw new LocalizedException(HostTexts.Of("Restart.NoSuchOperation"));
             var segment = whole.Analysis.Segments[index];
             var restart = ProgramRestart.From(whole.Analysis, whole.Source.FileName, segment);
@@ -96,32 +110,85 @@ public sealed partial class JobControl
     /// <summary>
     /// Chooses a stopped job again, to resume it at the line where it was last seen (<see cref="JobRecovery"/>): a copy
     /// that brings the machine back there first (<see cref="ProgramResume"/>). Probing and leveling are off and the
-    /// work origin is the one the job had; the whole program stays at hand for further runs (the queue's repeats).
+    /// work origin is the one the job had; the whole program stays at hand for further runs (the queue's repeats). A
+    /// job that ran with a height map follows it on (the map stored with the snapshot, placed by its work zero).
     /// </summary>
     /// <exception cref="LocalizedException">
-    /// The program is no longer in the cache, the machine's travel is unknown, or where the tool was before that line is
-    /// not known (the program moved in machine coordinates, <c>G53</c>); nothing is chosen then.
+    /// The program is no longer in the cache, the machine's travel is unknown, the machine's Z zero is no longer the
+    /// job's, where the tool was before that line is not known (the program moved in machine coordinates, <c>G53</c>),
+    /// or the height map can't be placed under the rest of the program (<see cref="HeightMapCompensation"/>); nothing
+    /// is chosen then.
     /// </exception>
-    public Task LoadResumeAsync(JobSnapshot snapshot, GCodeAnalysis program)
+    public Task LoadResumeAsync(JobSnapshot snapshot, GCodeAnalysis program) => LoadResumeAsync(snapshot, program, ResumeMeasuresTool);
+
+    /// <summary>
+    /// Switches measuring the tool again on or off for the resume chosen (<see cref="ResumeMeasuresTool"/>) and makes
+    /// its copy anew. Off, the tool's length is checked against the stopped job's instead; a resume that check refuses
+    /// stays as it was, measuring.
+    /// </summary>
+    public Task SetResumeMeasuresToolAsync(bool on)
     {
-        var travel = _session.Limits.Travel ?? throw new LocalizedException(_session.Limits.Error ?? HostTexts.Of("Limits.Unknown"));
-        return ChooseAsync(snapshot.FileName, () => Resume(snapshot, program, travel));
+        if (Resuming is not { } snapshot || _wholeProgram is not { } whole)
+        {
+            ResumeMeasuresTool = on;
+            _session.NotifyChanged();
+            return Task.CompletedTask;
+        }
+        return LoadResumeAsync(snapshot, whole.Analysis, on);
     }
 
-    private void Resume(JobSnapshot snapshot, GCodeAnalysis program, Motion.MachineTravel travel)
+    private Task LoadResumeAsync(JobSnapshot snapshot, GCodeAnalysis program, bool measureTool)
+    {
+        var travel = _session.Limits.Travel ?? throw new LocalizedException(_session.Limits.Error ?? HostTexts.Of("Limits.Unknown"));
+        return ChooseAsync(snapshot.FileName, () => Resume(snapshot, program, travel, measureTool));
+    }
+
+    private void Resume(JobSnapshot snapshot, GCodeAnalysis program, Motion.MachineTravel travel, bool measureTool)
     {
         var content = Encoding.UTF8.GetBytes(string.Join('\n', program.Lines)); // the lines end with an empty one when the file ended with a line break
-        var resume = ProgramResume.From(program, snapshot.FileName, snapshot.Line, new ResumeContext(travel.ClearanceZ, snapshot.WorkZero));
+        var heightMap = snapshot.WorkZero is not null ? snapshot.HeightMap : null;
+        var resume = ProgramResume.From(program, snapshot.FileName, snapshot.Line,
+            new ResumeContext(travel.ClearanceZ, snapshot.WorkZero, HeightMap: heightMap, MachineWorkZero: _session.Status?.WorkZero,
+                ToolThen: snapshot.Tool, ToolNow: _session.Status?.ToolLength, MeasureTool: measureTool));
         Use(new LocalProgram(snapshot.FileName, content, HostTexts.Of("Program.Stopped")), content, program, setup: null, file: null);
         _wholeProgram = Program;
         Program = new SelectedProgram(new LocalProgram(resume.FileName, resume.Content, resume.Description), resume.Content,
             _cache.Add(resume.FileName, resume.Content));
         Resuming = snapshot;
         ResumePreamble = resume.Preamble ?? [];
+        ResumeHeightMap = heightMap;
+        ResumeMeasuresTool = measureTool;
+        ResumeToolMeasuredByLine = resume.ToolMeasuredByLine;
         Options.ScanMargin = Options.ZProbe = Options.Leveling = false;
         Options.WorkOrigin = WorkOriginChoice.Keep;
         Show();
         _session.NotifyChanged();
+    }
+
+    /// <summary>How long the machine has to stop following its height map after <c>M370</c>.</summary>
+    private static readonly TimeSpan MapOffTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Before a resume that has the height map worked in (<see cref="ResumeHeightMap"/>): a machine that still follows
+    /// a map (it kept or reloaded one) is told to drop it (<c>M370</c>, also the copy's first line), and the resume
+    /// starts only once the status no longer shows one (<see cref="StatusReport.FollowsHeightMap"/>): a map left on
+    /// would correct every height twice.
+    /// </summary>
+    /// <exception cref="LocalizedException">The machine still follows a map after <see cref="MapOffTimeout"/>.</exception>
+    private async Task SwitchMachineMapOffAsync()
+    {
+        if (ResumeHeightMap is null || _session.Status?.FollowsHeightMap != true) return;
+        _session.Note("Resume: the machine still follows a height map; switching it off (M370)");
+        await _session.SendAsync(HeightMap.Clear);
+        try
+        {
+            await _session.WaitForStatusAsync(status => !status.FollowsHeightMap, MapOffTimeout);
+        }
+        catch (TimeoutException)
+        {
+            throw new LocalizedException(HostTexts.Of("Resume.MachineMapStillOn", HeightMap.Clear));
+        }
+        _session.Note("Resume: the machine no longer follows a height map");
     }
 
     private void ForgetRestart()
@@ -131,5 +198,7 @@ public sealed partial class JobControl
         RestartDroppedLeveling = false;
         Resuming = null;
         ResumePreamble = [];
+        ResumeHeightMap = null;
+        ResumeToolMeasuredByLine = null;
     }
 }

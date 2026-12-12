@@ -42,10 +42,11 @@ public sealed class Toolpath
     public ToolpathBounds? Bounds() => BoundsOf(Enumerable.Range(0, Count));
 
     /// <summary>
-    /// The box around the cutting moves (G1/G2/G3, start and end, arcs through their chords) in the program's own
-    /// work coordinates, leaving out rapids such as the move to a safe height or a parking position; null without any
-    /// cutting move. Unlike <see cref="Bounds"/> it is not turned by the A axis: probing and leveling go to these
-    /// positions on the machine.
+    /// The box around the cutting moves (G1/G2/G3, start and end; arcs as the machine cuts them, also where they
+    /// reach farther out than their chords drawn here) in the program's own work coordinates, leaving out rapids such
+    /// as the move to a safe height or a parking position; null without any cutting move. Unlike <see cref="Bounds"/>
+    /// it is not turned by the A axis: probing and leveling go to these positions on the machine, and the machine
+    /// corrects no height outside the area it leveled (<see cref="Jobs.MeasuredHeightMap.OffsetAt"/>).
     /// </summary>
     public ToolpathBounds? CutBounds() => _cutBounds;
 
@@ -65,7 +66,8 @@ public sealed class Toolpath
             var step = steps[i];
             // The changer, or a move in machine coordinates (G53), took the head somewhere we cannot see.
             if (step.ToolChanged || step.PositionLost) builder.Forget();
-            if (step.Path.Count > 0) builder.Move(previousEnd, step.Path, i + 1, step.FeedMove ? ToolpathMove.Feed : ToolpathMove.Rapid);
+            if (step.Path.Count > 0)
+                builder.Move(previousEnd, step.Path, i + 1, step.FeedMove ? ToolpathMove.Feed : ToolpathMove.Rapid, step.Arc);
             previousEnd = step.EndPosition;
         }
         return builder.ToToolpath();
@@ -102,7 +104,8 @@ public sealed class Toolpath
 
         public void Forget() => _last = null;
 
-        public void Move(Point4 start, IReadOnlyList<Point4> path, int line, ToolpathMove move)
+        /// <param name="arc">The arc the move follows, of which <paramref name="path"/> holds the chords; null for a straight move.</param>
+        public void Move(Point4 start, IReadOnlyList<Point4> path, int line, ToolpathMove move, ArcGeometry? arc)
         {
             if (_last is null)
             {
@@ -111,9 +114,12 @@ public sealed class Toolpath
             }
             if (_last != start) Add(start, line, ToolpathMove.Jump); // G92 redefined the position
             if (move == ToolpathMove.Feed)
-                foreach (var point in path.Prepend(start)) _cut.Add(point.X, point.Y, point.Z);
+                foreach (var point in path.Prepend(start).Concat(Outermost(arc, start, path[^1]))) _cut.Add(point.X, point.Y, point.Z);
             foreach (var point in path) Add(point, line, move);
         }
+
+        private static IEnumerable<Point4> Outermost(ArcGeometry? arc, Point4 start, Point4 end) =>
+            arc?.OutermostFractions().Select(fraction => arc.PointAt(fraction, start, end)) ?? [];
 
         public Toolpath ToToolpath() => new(_positions.ToArray(), _lines.ToArray(), _moves.ToArray(), _cut.ToBounds());
 
@@ -135,6 +141,19 @@ public sealed record ToolpathBounds(double MinX, double MinY, double MinZ, doubl
 {
     public double Width => MaxX - MinX;
     public double Depth => MaxY - MinY;
+
+    /// <summary>
+    /// The smallest box around this one whose X and Y are whole at that many decimals: what a command that names the
+    /// box with so many decimals has to give for the box to hold all of this one.
+    /// </summary>
+    public ToolpathBounds WidenedTo(int decimals)
+    {
+        const int NoiseDecimals = 9; // 20.032 × 1000 is not exactly 20032 in binary
+        var steps = Math.Pow(10, decimals);
+        double Down(double value) => Math.Floor(Math.Round(value * steps, NoiseDecimals - decimals)) / steps;
+        double Up(double value) => Math.Ceiling(Math.Round(value * steps, NoiseDecimals - decimals)) / steps;
+        return this with { MinX = Down(MinX), MinY = Down(MinY), MaxX = Up(MaxX), MaxY = Up(MaxY) };
+    }
 
     /// <summary>The same box moved by <paramref name="offset"/> (X, Y, Z), e.g. from work to machine coordinates.</summary>
     public ToolpathBounds Offset(double[] offset) => new(

@@ -47,7 +47,12 @@
     "ToolChange.Message": "Die Maschine wartet auf {0}. Bestätigen Sie nach dem Einsetzen, um den Job fortzusetzen.",
     "ToolChange.Title": "Werkzeugwechsel wartet",
     "Unlock": "Entsperren ($X)",
-    "Unlocked": "Entsperrt"
+    "Unlocked": "Entsperrt",
+    "ToolMeasured.Title": "Werkzeug neu vermessen",
+    "ToolMeasured.Message": "Die Fortsetzung hat T{0} neu vermessen: Die Längenkorrektur beträgt {1} mm, beim Anhalten des Jobs waren es {2} mm ({3} mm). Der Rest des Jobs wird mit der neuen Länge gefräst.",
+    "ToolMeasured.LargeTitle": "Werkzeuglänge geändert",
+    "ToolMeasured.LargeMessage": "Die Fortsetzung hat T{0} neu vermessen: Die Längenkorrektur beträgt {1} mm, beim Anhalten des Jobs waren es {2} mm ({3} mm), mehr als Referenzfahrt oder Erwärmung erklären. Der Rest des Jobs wird mit der neuen Länge gefräst; ist das Werkzeug in der Spannzange gerutscht, ist das vor dem Anhalten Gefräste um ebenso viel verschoben.",
+    "ToolMeasured.NotComparedMessage": "Die Fortsetzung hat T{0} neu vermessen: Die Längenkorrektur beträgt {1} mm. Die Länge beim Anhalten des Jobs ist nicht bekannt, daher lässt sie sich nicht vergleichen."
   },
   "Pause": {
     "CurrentPosition": "aktuelle Position",
@@ -119,6 +124,9 @@
     "NoneLoaded": "Es ist kein Setup geladen.",
     "OnlyDeletedFiles": "Nur gelöschte Dateien können endgültig gelöscht werden.",
     "OnlyDeletedSetups": "Nur gelöschte Setups können endgültig gelöscht werden."
+  },
+  "Resume": {
+    "MachineMapStillOn": "Die Maschine folgt nach {0} immer noch einer Höhenkarte, daher würde die Fortsetzung, in die die Höhenkarte des Jobs eingerechnet ist, jede Höhe doppelt korrigieren; sie wurde nicht gestartet. Setzen Sie die Maschine zurück oder schalten Sie sie aus und wieder ein, dann versuchen Sie es erneut."
   },
   "Start": {
     "Alarm": "Die Maschine hat statt zu starten einen Alarm ausgelöst: {0}",

@@ -47,7 +47,12 @@
     "ToolChange.Message": "La macchina attende {0}. Inseriscilo, poi conferma per continuare il lavoro.",
     "ToolChange.Title": "Cambio utensile in attesa",
     "Unlock": "Sblocca ($X)",
-    "Unlocked": "Sbloccata"
+    "Unlocked": "Sbloccata",
+    "ToolMeasured.Title": "Utensile rimisurato",
+    "ToolMeasured.Message": "La ripresa ha rimisurato T{0}: la correzione di lunghezza è {1} mm, contro {2} mm quando il lavoro si è fermato ({3} mm). Il resto del lavoro viene fresato con la nuova lunghezza.",
+    "ToolMeasured.LargeTitle": "Lunghezza utensile cambiata",
+    "ToolMeasured.LargeMessage": "La ripresa ha rimisurato T{0}: la correzione di lunghezza è {1} mm, contro {2} mm quando il lavoro si è fermato ({3} mm), più di quanto spieghino l'homing o il riscaldamento. Il resto del lavoro viene fresato con la nuova lunghezza; se l'utensile è scivolato nella pinza, ciò che è stato fresato prima dell'arresto è spostato di altrettanto.",
+    "ToolMeasured.NotComparedMessage": "La ripresa ha rimisurato T{0}: la correzione di lunghezza è {1} mm. La lunghezza che aveva quando il lavoro si è fermato non è nota, quindi non si può confrontare."
   },
   "Pause": {
     "CurrentPosition": "la posizione attuale",
@@ -119,6 +124,9 @@
     "NoneLoaded": "Nessuna configurazione caricata.",
     "OnlyDeletedFiles": "Solo i file eliminati possono essere eliminati definitivamente.",
     "OnlyDeletedSetups": "Solo le configurazioni eliminate possono essere eliminate definitivamente."
+  },
+  "Resume": {
+    "MachineMapStillOn": "La macchina segue ancora una mappa delle altezze dopo {0}: la ripresa, che contiene già la mappa del lavoro, correggerebbe ogni altezza due volte; non è stata avviata. Resetta la macchina o spegnila e riaccendila, poi riprova."
   },
   "Start": {
     "Alarm": "La macchina ha generato un allarme invece di avviarsi: {0}",

@@ -46,6 +46,8 @@ dotnet run --project tools/TinkerCNC.Simulator -- [--name Simulator] [--ip 127.0
 - `--manual-tool-change` makes every `M6` wait in state `Tool` (status `T:active,0.000,target`) until `M490.2`
   arrives, like a machine without a tool changer.
 - `--pause-lifts-z` lifts the head 5 mm after `suspend`, like a machine with an `after_suspend_gcode`.
+- `--measure-drift 0.1` makes `M491` in a program measure the tool 0.1 mm longer than it was (the length offset in
+  `T` starts at 0), like a machine that homed a little differently after a power cut.
 - `--query-path-only` leaves the MD5 out of the running-file reply; `--legacy-line-counter` reports lines like
   firmware before 2026-08-04.
 - The text command `alarm` triggers an alarm.

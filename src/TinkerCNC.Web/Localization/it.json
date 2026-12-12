@@ -173,8 +173,9 @@
     "Resume.Commands": "Cosa fa la ripresa prima che il programma prosegua",
     "Resume.Discard.Title": "Dimentica il lavoro fermato; dopo non potrà più essere ripreso",
     "Resume.FromBeginning": "Avvia invece l'intero file",
-    "Resume.Hint": "Riprende dalla riga {0} di {1}: ripristina l'origine pezzo del lavoro, chiede l'utensile e lo misura di nuovo, sale all'altezza di sicurezza, va dove si trovava l'utensile, riaccende mandrino e aria, scende in avanzamento, poi prosegue. Se la macchina è stata spenta, esegui prima l'homing.",
-    "Resume.Leveled": "Il lavoro è stato avviato con il livellamento automatico. La sua mappa delle altezze non viene ripristinata, quindi il resto viene eseguito senza; se la superficie è irregolare, avvia piuttosto l'intero file.",
+    "Resume.Hint": "Riprende dalla riga {0} di {1}: ripristina l'origine pezzo del lavoro, chiede l'utensile (misurato se nel mandrino ce n'è un altro), sale all'altezza di sicurezza, va dove si trovava l'utensile, riaccende mandrino e aria, scende in avanzamento, poi prosegue. Se la macchina è stata spenta, esegui prima l'homing.",
+    "Resume.HeightMap": "Il lavoro girava con il livellamento automatico: la mappa delle altezze misurata allora ({0} × {1} punti, fino a {2} mm) viene integrata nel resto del programma. La mappa della macchina viene prima disattivata (M370), così non viene applicata due volte.",
+    "Resume.Leveled": "Il lavoro è stato avviato con il livellamento automatico, ma la sua mappa delle altezze non è stata letta dalla macchina, quindi il resto viene eseguito senza; se la superficie è irregolare, avvia piuttosto l'intero file.",
     "Resume.Load": "Riprendi dalla riga {0}",
     "Resume.Load.Title": "Carica una copia del programma che riporta la macchina a quella riga e prosegue da lì; avviala quando è tutto pronto",
     "Resume.Offer": "{0} non è terminato: il lavoro si è fermato alla riga {1} di {2} ({3} %), {4}.",
@@ -247,7 +248,9 @@
     "Loaded": "{0} caricato",
     "Toast.Queued.One": "{0} lavoro aggiunto alla coda",
     "Toast.Queued.Other": "{0} lavori aggiunti alla coda",
-    "Toast.KeptInSetup": "{0} ora fa parte della configurazione «{1}»"
+    "Toast.KeptInSetup": "{0} ora fa parte della configurazione «{1}»",
+    "Resume.MeasureTool": "Rimisura l'utensile prima di scendere",
+    "Resume.MeasureTool.Hint": "Compensa un homing leggermente diverso dopo lo spegnimento della macchina e un utensile che si è spostato nella pinza; una notifica indica poi di quanto è cambiata la sua lunghezza. Disattivato: si usa la lunghezza conservata dalla macchina, e la ripresa viene rifiutata se non è quella del lavoro fermato."
   },
   "Layout": {
     "Discovery.Active": "Rilevamento attivo",

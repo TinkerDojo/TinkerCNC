@@ -9,6 +9,7 @@
     "Notice.NamedTool": "tool number, then its name from the program",
     "Notice.NextTool": "object of 'waiting for {0}' (German: accusative)",
     "Notice.Over": "the held job ended meanwhile",
+    "Notice.ToolMeasured.Message": "{0}: tool number; {1}: offset now; {2}: offset when the job stopped; {3}: signed change (+0.012)",
     "Notice.ToolChange.Message": "{0}: T3, 'T3 (name)', 'the probe', 'the next tool'",
     "Pause.CurrentPosition": "stands for a position that is not known",
     "Program.Local": "{0}: where the program comes from; {1}: path on the machine",
@@ -18,6 +19,7 @@
     "Queue.Stopped": "why a queued job did not finish: Stop was pressed",
     "Session.ReplyTimeout": "{0}: the command sent",
     "Setup.Deleted": "{0}: a setup or one of its files",
+    "Resume.MachineMapStillOn": "{0}: the command that clears the height map",
     "Start.NotIdle": "{0}: the state the machine reports, or 'not reporting'",
     "State.NotReporting": "the machine sends no status, in place of its state",
     "State.Unknown": "in place of the machine's state",
@@ -71,7 +73,12 @@
     "ToolChange.Message": "The machine is waiting for {0}. Insert it, then confirm to continue the job.",
     "ToolChange.Title": "Tool change waiting",
     "Unlock": "Unlock ($X)",
-    "Unlocked": "Unlocked"
+    "Unlocked": "Unlocked",
+    "ToolMeasured.Title": "Tool measured again",
+    "ToolMeasured.Message": "The resume measured T{0} again: its length offset is {1} mm, against {2} mm when the job stopped ({3} mm). The rest of the job is cut with the new length.",
+    "ToolMeasured.LargeTitle": "Tool length changed",
+    "ToolMeasured.LargeMessage": "The resume measured T{0} again: its length offset is {1} mm, against {2} mm when the job stopped ({3} mm), more than homing or warming up explains. The rest of the job is cut with the new length; if the tool slipped in the collet, what was cut before the stop is off by as much.",
+    "ToolMeasured.NotComparedMessage": "The resume measured T{0} again: its length offset is {1} mm. The length it had when the job stopped is not known, so it can't be compared."
   },
   "Pause": {
     "CurrentPosition": "the current position",
@@ -143,6 +150,9 @@
     "NoneLoaded": "No setup is loaded.",
     "OnlyDeletedFiles": "Only deleted files can be deleted for good.",
     "OnlyDeletedSetups": "Only deleted setups can be deleted for good."
+  },
+  "Resume": {
+    "MachineMapStillOn": "The machine still follows a height map after {0}, so the resume, which has the job's map worked in, would correct every height twice; it was not started. Reset or switch the machine off and on, then try again."
   },
   "Start": {
     "Alarm": "The machine raised an alarm instead of starting: {0}",
