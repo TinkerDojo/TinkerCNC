@@ -6,6 +6,8 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-12
+
 ### Added
 - **A leveled job resumes on its height map**, also after a power cut, which makes the machine forget it. Once the
   program runs, TinkerCNC reads the map from the machine (`M375.1`) and keeps it with the job's resume point; the

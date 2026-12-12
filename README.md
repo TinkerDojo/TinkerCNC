@@ -93,8 +93,11 @@ TinkerCNC is young and moves quickly; version numbers are 0.x for a reason.
   the queue with the go at the machine's button, restarts from a tool operation and resumes after a stop.
 - **Fixed from that use in 0.3.3:** a queued job probes Z exactly where its setup says; the height map of an
   earlier leveled job is cleared before a start that measures the stock anew; a resumed job waits four seconds
-  for the spindle instead of over an hour. These fixes have so far run against the simulator only; the
-  [changelog](CHANGELOG.md) has the details.
+  for the spindle instead of over an hour. The [changelog](CHANGELOG.md) has the details.
+- **New in 0.3.4, from resumes that broke thin mills and cut at another height:** a leveled job resumes on its
+  height map, the tool is measured again before it goes down, the Z zero and the tool's length are checked and no
+  longer overwritten, and the tool goes back into the cut at the feed the program went down with, not at the
+  cutting feed.
 - **Not yet tried:** a Z1 Pro. A [machine test report](../../issues/new?template=machine_report.yml) would be very
   welcome.
 
@@ -112,7 +115,7 @@ It controls a machine tool, so read the [safety note](#compatibility) before the
 | Start a job | Programs from this computer (drag and drop), the machine's SD card or a setup's files; work origin, XYZ probe block, auto Z probe, auto leveling, scan margin, job modes, time-lapse recording; a step-by-step summary and the commands before starting; an earlier job's height map cleared when the stock is measured anew |
 | Setups | Named start options with notes and any number of G-code files; a Setups page to manage them and to load or queue a file on a connected machine; replacing files, soft delete and restore, run counts |
 | Job queue | Files queued per machine with a setup's options and repeat counts; a job started on the Job card is the queue's first entry, its repeats can be raised while it runs; every further job waits for the go (the machine's button or Resume) before it moves; failures stop the queue with a retry from the interrupted tool operation; unchanged files are not uploaded again (MD5) |
-| Restart and resume | Start from any tool operation; where a running job is gets stored per machine (every 30 s, and at once when it ends early), so after an E-stop, alarm or power cut it resumes at that line, also after reopening the app |
+| Restart and resume | Start from any tool operation; where a running job is gets stored per machine (every 30 s, and at once when it ends early), so after an E-stop, alarm or power cut it resumes at that line, also after reopening the app; a leveled job resumes on its height map, the tool is measured again and goes back into the cut at the program's own way-down feed |
 | Running job | Running file detection (also for jobs started on the machine), download cache by MD5, per-line time estimate, progress and remaining time scaled by the feed override |
 | Tool timeline | One bar per tool operation, probing segment, cursor, predicted tool-change times, measured times replacing estimates after the first run |
 | Notifications | Manual tool changes to confirm (`M490.2`), alarms and the queue's go, collected server-side; optionally as the system's own notifications |
@@ -121,7 +124,7 @@ It controls a machine tool, so read the [safety note](#compatibility) before the
 | Languages | English, German, French and Italian, from the browser's or system's language or chosen under Settings |
 | Camera | Live MJPEG from the machine's camera, snapshots, MP4 recordings (H.264 encoded in-process, no ffmpeg), one-frame-a-second time-lapses of jobs that play 30× faster, time-lapse playback with seek |
 | Desktop app | Own window (WebView2 / WebKit), per-user install without admin rights, in-app updates via Velopack |
-| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 243 tests |
+| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 315 tests |
 
 The complete feature reference is in [`docs/features.md`](docs/features.md).
 
@@ -181,7 +184,7 @@ open-source firmware the Z1 shares its command set with and what the machine its
 
 | Machine | Status |
 |---|---|
-| Makera Z1 | Developed against and used on it: connecting, status, console, jog, the air output, jobs started with the Z probe and auto leveling, the queue, restarts and resumes. See [Where it stands](#where-it-stands) for what is fixed in source but not yet confirmed on the machine. |
+| Makera Z1 | Developed against and used on it: connecting, status, console, jog, the air output, jobs started with the Z probe and auto leveling, the queue, restarts and resumes. |
 | Makera Z1 Pro | Expected to work like the Z1 (same firmware line and protocol); not yet tried on one. A [machine test report](../../issues/new?template=machine_report.yml) from a Z1 Pro would be very welcome. |
 
 Not implemented yet: the native USB transport and compressed (`.lz`) uploads. Open points are listed in
