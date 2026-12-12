@@ -143,7 +143,7 @@ wherever the previous one ended.
 
 **Start queue** also works while the machine runs a job the queue did not start (one started on the machine itself): that job counts as the queue's first, and the queue goes on once it has finished. If it does not finish
 (an alarm, Stop, the connection lost, ended before its last operation), the queue stops instead. **Stop queue** while
-the queue waits for that job only cancels the queue; the job goes on.
+the queue waits for that job only cancels the queue; the job goes on, and the machine is left alone.
 
 Every queued job, the first included, starts with a pause: `M600` is queued with `buffer` before the probing, so the
 machine waits right after `play`, before anything moves, in state `Pause`. Put the piece in place, then hold the
@@ -167,6 +167,12 @@ operation. The entry stays, marked failed with the reason, with **Retry** from t
 **Remove**; **Start queue** then goes on. Finished entries drop off and count towards "n of m jobs done"; the ×
 button clears the queue and the count.
 
+**Stop queue** leaves the machine in a known state: once the running job has ended (its entry is marked "Stopped"),
+the machine is reset (Ctrl-X: it drops the moves and commands it still held and locks itself in an alarm), unlocked
+(`$X`) and homed (`$H`), each step sent when the one before shows in the status. If the machine stays locked after
+the unlock, it is not homed and the queue card says so. While a file is still being sent to the machine, nothing is
+reset.
+
 ## Resume after a stop
 
 While a job runs, where it is (program, line, work zero) is kept per machine in `tinkercnc.db` (table
@@ -188,7 +194,10 @@ in which operation). It loads a copy of the program that brings the machine back
    forgive the difference at cutting feed;
 4. the program's units, absolute or incremental moves, motion mode and rates, then the program from that line on.
    The machine keeps one rate for rapid moves and one for cutting moves (an `F` sets the one of its line's motion
-   mode), so both are set again, each as the program last set it: `G0 F…` and `G1 F…`.
+   mode), so both are set again, each as the program last set it: `G0 F…` and `G1 F…`. A program names its motion
+   mode once for a run of moves (`G3 X… I…`, then lines of `X… I…` only), and an arc mode can't be set without an
+   arc: a copy that begins inside a run of arcs has `G2` or `G3` written onto its first arc, which the machine
+   would otherwise cut as a straight line to the arc's end.
 
 The card shows these lines before the start; probing and leveling are off and the work origin is kept.
 
@@ -211,8 +220,12 @@ program names before the resume line is measured: the probe would be measured as
 every Z zero.
 
 A job started with auto leveling resumes **on its height map**, also after a power cut, which makes the machine
-forget the map. Once the program itself runs (the grid is probed before it), TinkerCNC asks the machine for the
-map (`M375.1`) and keeps it with the snapshot (table `job_snapshot_heights`), placed in machine coordinates at the
+forget the map. The map stays with the stopped job while the machine is off and when it connects again (the status
+of the connection that dropped is not taken for the machine's state then); a job that is found still running after
+the connection came back or the app was started again keeps it too, when it is the kept job's program further on
+and the machine still follows a map. Once the program itself runs (the grid is probed before it), TinkerCNC asks
+the machine for the map (`M375.1`) and keeps it with the snapshot (table `job_snapshot_heights`), placed in machine
+coordinates at the
 program's corner, where the machine probed it. The resume then switches the machine's own map off first (`M370`, so
 an emergency stop that left it on does not correct twice): when the machine still reports a map (`O` in its status),
 TinkerCNC sends `M370` before the start and starts only once the status no longer shows one; otherwise the resume is

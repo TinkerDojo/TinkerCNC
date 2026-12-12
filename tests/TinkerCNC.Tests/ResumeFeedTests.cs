@@ -7,18 +7,24 @@ namespace TinkerCNC.Tests;
 /// <summary>
 /// The speeds a machine moves at while it runs a program, as its firmware keeps them (Robot, GcodeDispatch): one rate
 /// for rapid moves and one for cutting moves. An <c>F</c> word sets the rate of its line's motion mode, and a line
-/// that begins with <c>F</c> counts as <c>G1</c>. Written apart from the estimator, to check the copies of a program
-/// against the program itself.
+/// that begins with <c>F</c> counts as <c>G1</c>. A line without a <c>G0</c> to <c>G3</c> moves by the mode of the
+/// last line that had one. Written apart from the estimator, to check the copies of a program against the program
+/// itself.
 /// </summary>
 internal static class MachineRates
 {
     private static readonly int[] NotAMove = [4, 10, 28, 38, 92];
 
     /// <summary>The rate (mm/min) every line moves at: null for a line that does not move, 0 for a rate never set.</summary>
-    public static List<double?> Of(IEnumerable<string> lines)
+    public static List<double?> Of(IEnumerable<string> lines) => Moves(lines).Select(m => m?.Rate).ToList();
+
+    /// <summary>The motion mode (0 to 3 for <c>G0</c> to <c>G3</c>) every line moves by: null for a line that does not move.</summary>
+    public static List<int?> Modes(IEnumerable<string> lines) => Moves(lines).Select(m => m?.Mode).ToList();
+
+    private static List<(int Mode, double Rate)?> Moves(IEnumerable<string> lines)
     {
         var (rapid, feed, scale, mode) = (0.0, 0.0, 1.0, 0);
-        var rates = new List<double?>();
+        var rates = new List<(int, double)?>();
         foreach (var line in lines.Select(GCodeLine.Parse))
         {
             var codes = line.Codes('G').ToList();
@@ -28,7 +34,7 @@ internal static class MachineRates
             mode = codes.Where(c => c is >= 0 and <= 3).Select(c => (int?)c).LastOrDefault() ?? mode;
             if (line['F'] is { } word) (rapid, feed) = mode == 0 ? (word * scale, feed) : (rapid, word * scale);
             var moves = "XYZA".Any(line.Has) && !codes.Intersect(NotAMove).Any() && !line.Codes('M').Any();
-            rates.Add(moves ? mode == 0 ? rapid : feed : null);
+            rates.Add(moves ? (mode, mode == 0 ? rapid : feed) : null);
         }
         return rates;
     }
@@ -85,6 +91,25 @@ public class ResumeFeedTests
         M30
         """;
 
+    /// <summary>Circles cut as runs of arcs that name <c>G3</c> or <c>G2</c> once, as CAM programs write them.</summary>
+    private const string Rings = """
+        G90 G21
+        M3 S12000
+        G0 Z5 F3000
+        G0 X10 Y0
+        G1 Z-0.2 F60
+        G3 X0 Y10 I-10 J0 F240
+        X-10 Y0 I0 J-10
+        X0 Y-10 I10 J0
+        M8
+        X10 Y0 I0 J10
+        G1 X12
+        G2 X0 Y-12 I-12 J0
+        X-12 Y0 I0 J12
+        G0 Z5
+        M30
+        """;
+
     private static readonly MeasuredHeightMap Tilted = new(new HeightMapArea(-10, -10, 100, 100, 3, 3), [0, 0.1, 0.2, 0, 0.1, 0.2, 0, 0.1, 0.2]);
 
     private static string[] Lines(RestartProgram copy) => Encoding.UTF8.GetString(copy.Content).TrimEnd('\n').Split('\n');
@@ -95,12 +120,37 @@ public class ResumeFeedTests
     [Theory]
     [InlineData(Pocket)]
     [InlineData(Rows)]
+    [InlineData(Rings)]
     public void Every_line_of_a_resumed_program_runs_at_the_rate_it_had_in_the_whole_one(string program)
     {
         var analysis = GCodeEstimator.Analyze(program);
         var whole = MachineRates.Of(analysis.Lines);
         Assert.All(Enumerable.Range(1, analysis.LineCount).Where(analysis.IsFeedMove), line =>
             Assert.Equal(whole.Skip(line - 1), MachineRates.Of(Lines(Resume(program, line))).TakeLast(analysis.LineCount - line + 1)));
+    }
+
+    [Theory]
+    [InlineData(Pocket)]
+    [InlineData(Rows)]
+    [InlineData(Rings)]
+    public void Every_line_of_a_resumed_program_moves_as_it_did_in_the_whole_one(string program)
+    {
+        // An arc stays an arc: a copy that begins inside a run of arcs must not have them cut as straight lines.
+        var analysis = GCodeEstimator.Analyze(program);
+        var whole = MachineRates.Modes(analysis.Lines);
+        Assert.All(Enumerable.Range(1, analysis.LineCount), line =>
+            Assert.Equal(whole.Skip(line - 1), MachineRates.Modes(Lines(Resume(program, line))).TakeLast(analysis.LineCount - line + 1)));
+    }
+
+    [Fact]
+    public void A_resume_inside_a_run_of_arcs_names_the_arc()
+    {
+        // Line 7 is the second arc of the run that line 6 began with G3; line 9 (M8) stands before the fourth.
+        Assert.Equal(["G1 F240", "G3 X-10 Y0 I0 J-10", "X0 Y-10 I10 J0"], Lines(Resume(Rings, 7)).SkipWhile(l => l != "G1 F240").Take(3));
+        Assert.Equal(["G1 F240", "M8", "G3 X10 Y0 I0 J10", "G1 X12"], Lines(Resume(Rings, 9)).SkipWhile(l => l != "G1 F240").Take(4));
+        Assert.Equal(["G1 F240", "G2 X-12 Y0 I0 J12"], Lines(Resume(Rings, 13)).SkipWhile(l => l != "G1 F240").Take(2));
+        // A line that names its own mode is left as it is.
+        Assert.Equal(["G1 F60", "G3 X0 Y10 I-10 J0 F240"], Lines(Resume(Rings, 6)).SkipWhile(l => l != "G1 F60").Take(2));
     }
 
     [Theory]

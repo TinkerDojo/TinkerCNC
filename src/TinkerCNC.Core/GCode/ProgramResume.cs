@@ -71,7 +71,8 @@ public sealed record ResumeContext(
 /// anew, chips in the cut): where the program itself went down slower than it cuts, the copy does too, from the
 /// height the program went down from (<see cref="Descents"/>). It stays up when the height there is not known: the
 /// program had lifted in machine coordinates, <c>G53</c>, or changed the tool;</item>
-/// <item>units, absolute or incremental moves, the motion mode and feed of that line, then the line and the rest.</item>
+/// <item>units, absolute or incremental moves, the motion mode and feed of that line, then the line and the rest; a
+/// line inside a run of arcs gets its <c>G2</c>/<c>G3</c> written out (<see cref="ModalMotion"/>).</item>
 /// </list>
 /// The approach is written in millimetres and absolute coordinates whatever the program uses.
 /// <para>
@@ -126,7 +127,7 @@ public static class ProgramResume
         preamble.Add(modal.UnitScale == 1 ? "G21" : "G20");
         preamble.Add(modal.Absolute ? "G90" : "G91");
         preamble.AddRange(modal.FeedLines());
-        var rest = context.Leveling is (var map, var zero) ? HeightMapCompensation.Apply(analysis, at, map, zero) : analysis.Lines.Skip(at - 1);
+        var rest = context.Leveling is (var map, var zero) ? HeightMapCompensation.Apply(analysis, at, map, zero) : ModalMotion.WrittenOut(analysis, at, modal);
         var text = string.Join('\n', preamble.Concat(rest)) + "\n";
         var measuredAt = preamble.IndexOf(ToolCalibration.Command);
         return new RestartProgram(NameFor(fileName, at), Encoding.UTF8.GetBytes(text),

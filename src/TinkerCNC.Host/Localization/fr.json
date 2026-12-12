@@ -25,7 +25,8 @@
     "Unknown": "Les limites de course de la machine ne sont pas encore connues."
   },
   "Machine": {
-    "NotConnected": "La machine n'est pas connectée."
+    "NotConnected": "La machine n'est pas connectée.",
+    "StillLocked": "La machine est restée verrouillée après la réinitialisation et le déverrouillage ({0}) ; la prise d'origine n'a donc pas été faite."
   },
   "Notice": {
     "Alarm.Message": "La machine a signalé une alarme.",

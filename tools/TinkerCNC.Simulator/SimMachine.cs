@@ -194,11 +194,13 @@ public sealed class SimMachine
         lock (_gate) { Alarm = null; State = "Idle"; }
     }
 
+    /// <summary>Ctrl-X: the firmware halts and stays locked in an alarm until it is unlocked.</summary>
     public void Reset()
     {
         lock (_gate)
         {
-            State = InAlarm ? "Alarm" : "Idle";
+            Alarm ??= "ALARM: Abort during cycle";
+            State = "Alarm";
             FeedHold = false;
         }
     }

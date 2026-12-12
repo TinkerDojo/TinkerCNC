@@ -47,7 +47,8 @@ public sealed record ModalState(
     /// its line's motion mode only: the rapid rate goes on a <c>G0</c> and the cutting feed on a <c>G1</c>
     /// (<c>G0 F300</c> would slow all rapids to 300 mm/min and leave the cuts at whatever the machine had). A bare
     /// <c>G0</c> or <c>G1</c> follows when these leave the other mode than the program's, which changes nothing but
-    /// the motion mode; an arc mode can't be set without an arc, its lines name it themselves.
+    /// the motion mode; an arc mode can't be set without an arc, so the copy names it on its first arc
+    /// (<see cref="ModalMotion"/>).
     /// </summary>
     public IEnumerable<string> FeedLines()
     {
@@ -59,6 +60,42 @@ public sealed record ModalState(
     }
 
     private static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// The motion mode the first cutting move of a copy relies on. A program names its mode once for a run of moves
+/// (<c>G3 X… I…</c>, then lines of <c>X… I…</c> only), and the lines put before a copy can leave the machine in
+/// <c>G0</c> or <c>G1</c> only (<see cref="ModalState.FeedLines"/>): a copy that begins inside a run of arcs would have
+/// them cut as straight lines to their ends. So the first cutting move gets its mode written out when the program was
+/// in an arc mode there and no line before the move names another.
+/// </summary>
+internal static class ModalMotion
+{
+    private static readonly int[] Arcs = [2, 3];
+
+    private static readonly int[] Modes = [0, 1, 2, 3];
+
+    /// <summary>
+    /// The program's lines from <paramref name="fromLine"/> (1-based) to the end, for a copy whose earlier lines have
+    /// put the machine into <paramref name="modal"/> as far as they can.
+    /// </summary>
+    public static IEnumerable<string> WrittenOut(GCodeAnalysis analysis, int fromLine, ModalState modal)
+    {
+        var rest = analysis.Lines.Skip(fromLine - 1);
+        if (!Arcs.Contains(modal.MotionCode)) return rest;
+        // The arc mode holds up to the first line that cuts or names a mode: that line relies on it when it names none.
+        var first = Enumerable.Range(fromLine, Math.Max(0, analysis.LineCount - fromLine + 1))
+            .FirstOrDefault(n => analysis.IsFeedMove(n) || NamesMode(analysis.Lines[n - 1]));
+        var relies = first > 0 && !NamesMode(analysis.Lines[first - 1]);
+        return relies ? rest.Select((text, index) => index == first - fromLine ? $"G{modal.MotionCode} {text}" : text) : rest;
+    }
+
+    /// <summary>A <c>G0</c> to <c>G3</c> on the line, or an <c>F</c> at its beginning, which the firmware takes for a <c>G1</c>.</summary>
+    private static bool NamesMode(string text)
+    {
+        var line = GCodeLine.Parse(text);
+        return line.Codes('G').Any(Modes.Contains) || line.Words is [('F', _), ..];
+    }
 }
 
 /// <summary>A copy of a program that begins later than its first line, ready to upload.</summary>
@@ -91,7 +128,7 @@ public static class ProgramRestart
         // The tool change names its tool on an earlier line ("T4", then "M6"): without it the machine would change to
         // whatever tool it last heard of.
         if (segment.ToolNumber is { } tool && !GCodeLine.Parse(analysis.Lines[segment.StartLine - 1]).Has('T')) lines.Add($"T{tool}");
-        lines.AddRange(analysis.Lines.Skip(segment.StartLine - 1));
+        lines.AddRange(ModalMotion.WrittenOut(analysis, segment.StartLine, segment.ModalAtStart));
         var text = string.Join('\n', lines) + "\n";
         return new RestartProgram(NameFor(fileName, segment), Encoding.UTF8.GetBytes(text),
             CoreTexts.Of("Restart.Description", fileName, segment.DisplayLabel));

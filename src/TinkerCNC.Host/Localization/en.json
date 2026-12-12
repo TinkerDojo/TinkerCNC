@@ -3,6 +3,7 @@
     "Bed.Alarm": "{0}: the move command",
     "Bed.CantStart": "{0}: the state the machine reports (Run, Alarm…) or 'not reporting'",
     "GoTo.NotIdle": "{0}: the state the machine reports, or 'unknown'",
+    "Machine.StillLocked": "{0}: the state the machine reports (Alarm…) or 'not reporting'",
     "Notice.Cleared": "how an alarm notification was resolved: the alarm is gone",
     "Notice.Continued": "the held job went on",
     "Notice.Insert": "{0}: T3, or 'the probe' etc.",
@@ -51,7 +52,8 @@
     "Unknown": "The machine's travel limits are not known yet."
   },
   "Machine": {
-    "NotConnected": "The machine is not connected."
+    "NotConnected": "The machine is not connected.",
+    "StillLocked": "The machine stayed locked after the reset and the unlock ({0}), so it was not homed."
   },
   "Notice": {
     "Alarm.Message": "The machine reported an alarm.",

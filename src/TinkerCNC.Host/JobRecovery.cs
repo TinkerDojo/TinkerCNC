@@ -17,7 +17,9 @@ namespace TinkerCNC.Host;
 /// A job that runs with a height map keeps that too, since the machine forgets it when switched off: once the program
 /// itself runs (the grid is probed before it), the map is read from the machine (<see cref="HeightMapReader"/>) and
 /// stored at once. A job started here without probing anew runs on the map of the job before, while the machine still
-/// follows one.
+/// follows one. A job found running that was not started just now (the connection came back, the app was started
+/// again) is the kept job going on when it is that program, further on, on a machine that still follows a map: it
+/// keeps that job's map, which nothing else tells any more.
 /// </para>
 /// <para>A resume that measures its tool again says what it found (<see cref="ResumeToolReport"/>).</para>
 /// </summary>
@@ -44,6 +46,7 @@ public sealed class JobRecovery : IDisposable
     private LevelingGrid? _grid; // the grid the running job's start probes, until its map is read
     private MeasuredHeightMap? _heightMap;
     private int _mapReads;
+    private JobSnapshot? _keptJob; // the job kept when one was found running that was not started here, until that job's program is known
 
     /// <summary>How often the map of a job is asked for at most (a reply that is not the map, the connection busy).</summary>
     private const int MaxMapReads = 3;
@@ -112,6 +115,7 @@ public sealed class JobRecovery : IDisposable
             && !HeightMap.OutdatedBy(options) && _session.Status?.FollowsHeightMap == true;
         _leveled = levels || keepsMap;
         if (!keepsMap) _heightMap = null;
+        _keptJob = starting ? null : Snapshot;
         _grid = levels && _control.Program?.Bounds is { } program ? new LevelingGrid(program, options.LevelingPointsX, options.LevelingPointsY) : null;
         _mapReads = 0;
         _job++;
@@ -176,12 +180,25 @@ public sealed class JobRecovery : IDisposable
         lock (_saving)
         {
             if (line is not > 0 || _tracker.Timeline?.Analysis is not { } program || Md5Of(program) is not { } md5) return;
+            GoOnWithKeptJob(md5, line.Value);
             Snapshot = new JobSnapshot(_session.Address, _tracker.File?.FileName ?? "program.nc", md5, line.Value, program.LineCount,
                 _session.Status?.WorkZero, _leveled, DateTime.UtcNow, _heightMap, _session.Status?.ToolLength);
             _savedUtc = Snapshot.RecordedUtc;
             Store(repository => repository.Save(Snapshot));
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Takes the height map of the kept job for the job found running, once its program is known, when it is that job
+    /// going on: the same program at the kept line or further, on a machine that still follows a height map.
+    /// </summary>
+    private void GoOnWithKeptJob(string md5, int line)
+    {
+        var kept = Interlocked.Exchange(ref _keptJob, null);
+        if (kept is not { Leveled: true } || kept.Md5 != md5 || line < kept.Line || _session.Status?.FollowsHeightMap != true) return;
+        (_leveled, _heightMap) = (true, kept.HeightMap);
+        _session.Note("Recovery: the job found running is the one kept, it keeps its height map");
     }
 
     /// <summary>The program as it ran, put into the program cache once per program so a resume finds it later.</summary>

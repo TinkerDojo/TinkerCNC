@@ -71,6 +71,10 @@ public sealed class MachineSession : IAsyncDisposable
         if (State is SessionState.Connected or SessionState.Connecting) return;
         State = SessionState.Connecting;
         Error = null;
+        // The status of a connection that dropped stays to show what the machine did last, but says nothing about
+        // the machine met now: one switched off in the middle of a job would be taken for playing it once more
+        // until its first status arrives (a job that starts, and at once ends early, for everything that watches).
+        (Status, StatusUtc) = (null, null);
         Append(LogKind.System, $"Connecting to {Address}…");
 
         var machine = MachineConnection.ForAddress(Address);

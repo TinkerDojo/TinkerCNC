@@ -50,7 +50,8 @@ dotnet run --project tools/TinkerCNC.Simulator -- [--name Simulator] [--ip 127.0
   `T` starts at 0), like a machine that homed a little differently after a power cut.
 - `--query-path-only` leaves the MD5 out of the running-file reply; `--legacy-line-counter` reports lines like
   firmware before 2026-08-04.
-- The text command `alarm` triggers an alarm.
+- The text command `alarm` triggers an alarm. A reset (Ctrl-X) locks the simulator in an alarm ("ALARM: Abort during
+  cycle") until `$X`, as the firmware does.
 
 It announces itself on UDP 3333 and speaks the framed protocol on TCP 2222. On the video port it serves both
 WebSockets: the live view is a top view of the bed with the tool position, and the time-lapse is a generated

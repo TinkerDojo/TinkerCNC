@@ -38,6 +38,9 @@ public sealed class JobQueue : IDisposable
 {
     public const int MaxRepeat = 999;
 
+    /// <summary>How long a stopped job may take to end: the machine drops its moves and says so in its next reports.</summary>
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
+
     private readonly MachineSession _session;
     private readonly JobControl _control;
     private readonly JobTracker _tracker;
@@ -258,18 +261,36 @@ public sealed class JobQueue : IDisposable
     }
 
     /// <summary>
-    /// Nothing further starts; a job the queue started is stopped too (its entry fails as "stopped"), a job it only
-    /// waits for goes on.
+    /// Nothing further starts. A job the queue started is stopped too (its entry fails as "stopped"), and the machine
+    /// is then reset, unlocked and homed (<see cref="MachineReset"/>), so nothing of that job is left in it. A job the
+    /// queue only waits for goes on, and the machine is left alone; so is a machine that is taking a file.
     /// </summary>
+    /// <exception cref="LocalizedException">The machine stayed locked after the reset: it was not homed.</exception>
     public async Task StopAsync()
     {
+        bool own;
         lock (_lock)
         {
+            own = Running && !_afterRunningJob;
             Running = false;
             _afterRunningJob = false;
         }
         Changed?.Invoke();
-        if (Current is not null && _session.Status?.IsPlaying == true) await _control.StopAsync();
+        if (!own || _session.State != SessionState.Connected || _session.Transferring) return;
+        if (Current is not null && _session.Status?.IsPlaying == true)
+        {
+            await _control.StopAsync();
+            await JobEndsAsync(); // its entry fails as stopped before the reset puts the machine into an alarm
+        }
+        await MachineReset.RunAsync(_session);
+        _session.Note("Queue stopped: the machine was reset and unlocked, and is homing.");
+    }
+
+    /// <summary>Waits for the stopped job to end; a machine that does not say so in time is reset all the same.</summary>
+    private async Task JobEndsAsync()
+    {
+        try { await _session.WaitForStatusAsync(status => !status.IsPlaying, StopTimeout); }
+        catch (TimeoutException) { _session.Note("Queue: the machine did not report the end of the stopped job."); }
     }
 
     /// <summary>The go for a job that waits for it.</summary>

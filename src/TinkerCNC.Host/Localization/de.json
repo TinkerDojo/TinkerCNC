@@ -25,7 +25,8 @@
     "Unknown": "Die Verfahrgrenzen der Maschine sind noch nicht bekannt."
   },
   "Machine": {
-    "NotConnected": "Die Maschine ist nicht verbunden."
+    "NotConnected": "Die Maschine ist nicht verbunden.",
+    "StillLocked": "Die Maschine blieb nach dem Zurücksetzen und Entsperren gesperrt ({0}), daher wurde keine Referenzfahrt ausgeführt."
   },
   "Notice": {
     "Alarm.Message": "Die Maschine hat einen Alarm gemeldet.",

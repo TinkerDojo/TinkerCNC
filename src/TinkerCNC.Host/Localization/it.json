@@ -25,7 +25,8 @@
     "Unknown": "I limiti di corsa della macchina non sono ancora noti."
   },
   "Machine": {
-    "NotConnected": "La macchina non è connessa."
+    "NotConnected": "La macchina non è connessa.",
+    "StillLocked": "La macchina è rimasta bloccata dopo il reset e lo sblocco ({0}), quindi l'homing non è stato eseguito."
   },
   "Notice": {
     "Alarm.Message": "La macchina ha segnalato un allarme.",

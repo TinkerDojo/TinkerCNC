@@ -6,6 +6,27 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Stop queue resets the machine.** After the running job has ended, the machine is reset (Ctrl-X), unlocked (`$X`)
+  and homed (`$H`), each step sent once the one before shows in the status, so nothing of the stopped job is left in
+  it. A queue that only waits for a job it did not start is cancelled as before and the machine left alone. The
+  simulator now locks itself in an alarm on a reset until it is unlocked, as the firmware does.
+
+### Fixed
+- **A leveled job keeps its height map when the machine is switched off and on again.** The map was stored with the
+  stopped job, and thrown away again as soon as the machine connected: the last status of the connection that had
+  dropped still said "playing", so for a moment a job seemed to start that was not started here and not leveled,
+  and its end, at the same line, replaced what was kept. The resume then ran without any height map and said
+  nothing of it, cutting too high or too deep by whatever the map held (half a millimetre on a bowed board). A
+  status from a connection that dropped no longer counts once the machine connects again. A job found still running
+  after the connection came back, or after the app was started again, keeps the map of the kept job when it is
+  that program further on and the machine still follows a map.
+- **A resume inside a run of arcs cuts arcs.** Programs name `G2` or `G3` once for a run of arcs, and the lines
+  before a resume or a restart copy can leave the machine in `G0` or `G1` only: a copy that began on an arc without
+  its own `G2`/`G3` had that arc, and the ones after it up to the next line with a motion word, cut as straight
+  lines to their ends, at full depth and cutting feed. The first cutting move of a copy now gets the arc mode
+  written out. A leveled resume always wrote it.
+
 ## [0.3.4] - 2026-12-12
 
 ### Added
