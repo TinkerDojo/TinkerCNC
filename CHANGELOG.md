@@ -6,6 +6,8 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-12
+
 ### Changed
 - **Stop queue resets the machine.** After the running job has ended, the machine is reset (Ctrl-X), unlocked (`$X`)
   and homed (`$H`), each step sent once the one before shows in the status, so nothing of the stopped job is left in
