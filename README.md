@@ -101,6 +101,8 @@ TinkerCNC is young and moves quickly; version numbers are 0.x for a reason.
 - **Fixed from that use in 0.3.5:** a leveled job keeps its height map when the machine is switched off and on
   again (the resume ran without it), a resume that begins inside a run of arcs cuts arcs instead of straight
   lines, and Stop queue leaves the machine reset, unlocked and homed.
+- **Fixed from that use in 0.3.6:** a leveled job whose program takes the tool into the cut along upright arcs
+  (`G18`, `G19`) can be resumed on its height map.
 - **Not yet tried:** a Z1 Pro. A [machine test report](../../issues/new?template=machine_report.yml) would be very
   welcome.
 
@@ -127,7 +129,7 @@ It controls a machine tool, so read the [safety note](#compatibility) before the
 | Languages | English, German, French and Italian, from the browser's or system's language or chosen under Settings |
 | Camera | Live MJPEG from the machine's camera, snapshots, MP4 recordings (H.264 encoded in-process, no ffmpeg), one-frame-a-second time-lapses of jobs that play 30× faster, time-lapse playback with seek |
 | Desktop app | Own window (WebView2 / WebKit), per-user install without admin rights, in-app updates via Velopack |
-| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 320 tests |
+| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 323 tests |
 
 The complete feature reference is in [`docs/features.md`](docs/features.md).
 
