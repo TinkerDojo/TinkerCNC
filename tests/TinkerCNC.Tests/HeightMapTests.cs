@@ -242,10 +242,50 @@ public class HeightMapCompensationTests
     [InlineData("G92 X0")]
     [InlineData("G55")]
     [InlineData("G10 L2 P1 X0")]
-    [InlineData("G18\nG2 X10 Z0 I5 K0")]
     [InlineData("G90.1")]
     public void Refuses_a_program_that_moves_away_from_the_map(string change) =>
         Assert.Throws<LocalizedException>(() => Apply($"G21 G90\nG0 X0 Y0 Z5\nG1 Z-1 F300\n{change}\nG1 X5", 4));
+
+    [Fact]
+    public void Follows_an_upright_arc_in_straight_pieces()
+    {
+        // A lead-in down into the cut as CAM writes it: a quarter circle in the YZ plane (G19) around Y4 Z2, from
+        // beside its centre to below it, then on in the XY plane.
+        var lines = Apply("G21 G90\nG0 X5 Y5 Z2\nG19 G2 Y4 Z1 J-1 K0 F300\nG17 G1 X15", 3, Twisted);
+
+        Assert.Equal("G19", lines[0]);
+        var pieces = lines.Skip(1).TakeWhile(l => l.StartsWith("G1 ", StringComparison.Ordinal)).Select(GCodeLine.Parse).ToList();
+        Assert.True(pieces.Count > 8, "the arc is followed in many short pieces");
+        Assert.Equal(300, pieces[0]['F']);
+        Assert.All(pieces, piece =>
+        {
+            var (x, y, z) = (piece['X']!.Value, piece['Y']!.Value, piece['Z']!.Value);
+            var onArc = 2 - Math.Sqrt(Math.Max(0, 1 - (y - 4) * (y - 4)));
+            Assert.Equal(5, x);
+            Assert.InRange(y, 4, 5);
+            Assert.Equal(onArc + HeightMapCompensation.OffsetAt(Twisted, new Point4(x, y, 0, 0), WorkZero), z, 3);
+        });
+        Assert.Equal((4, 1 + HeightMapCompensation.OffsetAt(Twisted, new Point4(5, 4, 0, 0), WorkZero)), (pieces[^1]['Y']!.Value, pieces[^1]['Z']!.Value));
+        Assert.Equal("G17", lines[1 + pieces.Count]);
+    }
+
+    [Fact]
+    public void Follows_an_upright_arc_in_the_other_plane_too()
+    {
+        // The ZX plane (G18): "G3" from beside the centre to below it is the short way down, as the machine turns it.
+        var pieces = Apply("G21 G90\nG0 X6 Y5 Z2\nG18 G3 X5 Z1 I-1 K0 F300\nG17 G1 X15", 3, Twisted)
+            .Skip(1).TakeWhile(l => l.StartsWith("G1 ", StringComparison.Ordinal)).Select(GCodeLine.Parse).ToList();
+
+        Assert.True(pieces.Count > 8);
+        Assert.All(pieces, piece =>
+        {
+            var (x, y, z) = (piece['X']!.Value, piece['Y']!.Value, piece['Z']!.Value);
+            var onArc = 2 - Math.Sqrt(Math.Max(0, 1 - (x - 5) * (x - 5)));
+            Assert.Equal(5, y);
+            Assert.InRange(x, 5, 6);
+            Assert.Equal(onArc + HeightMapCompensation.OffsetAt(Twisted, new Point4(x, y, 0, 0), WorkZero), z, 3);
+        });
+    }
 
     [Fact]
     public void Refuses_absolute_arc_centres_set_before_the_resume_line() =>

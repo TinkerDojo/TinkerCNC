@@ -2,6 +2,20 @@ namespace TinkerCNC.GCode;
 
 public readonly record struct Point4(double X, double Y, double Z, double A)
 {
+    private static readonly Dictionary<char, (Func<Point4, double> Get, Func<Point4, double, Point4> With)> Axes = new()
+    {
+        ['X'] = (p => p.X, (p, v) => p with { X = v }),
+        ['Y'] = (p => p.Y, (p, v) => p with { Y = v }),
+        ['Z'] = (p => p.Z, (p, v) => p with { Z = v }),
+        ['A'] = (p => p.A, (p, v) => p with { A = v }),
+    };
+
+    /// <summary>The coordinate along an axis named by its letter.</summary>
+    public double this[char axis] => Axes[axis].Get(this);
+
+    /// <summary>This point with another coordinate along the axis of that letter.</summary>
+    public Point4 With(char axis, double value) => Axes[axis].With(this, value);
+
     public double DistanceTo(Point4 other) =>
         Math.Sqrt(Sq(other.X - X) + Sq(other.Y - Y) + Sq(other.Z - Z) + Sq(other.A - A));
 
@@ -67,62 +81,116 @@ internal sealed class LinearMotion : IMotionMode
         MotionModes.Seconds(state.Position.DistanceTo(target), state.EffectiveFeed);
 }
 
-/// <summary>G2/G3 in the XY plane, with I/J centre offsets or an R radius; helical Z (and A) is interpolated.</summary>
+/// <summary>
+/// The plane an arc lies in (<c>G17</c>, <c>G18</c>, <c>G19</c>): its two axes with the letters of their centre
+/// offsets, and the axis it climbs along (a helix). The firmware takes the <c>G18</c> plane as X then Z and turns its
+/// arcs the other way round to make up for that order (Robot, select_plane and append_arc).
+/// </summary>
+internal sealed record ArcPlane(char First, char FirstOffset, char Second, char SecondOffset, char Along, bool Mirrored)
+{
+    private static readonly Dictionary<int, ArcPlane> Planes = new()
+    {
+        [17] = new('X', 'I', 'Y', 'J', 'Z', false),
+        [18] = new('X', 'I', 'Z', 'K', 'Y', true),
+        [19] = new('Y', 'J', 'Z', 'K', 'X', false),
+    };
+
+    public static ArcPlane Of(int code) => Planes.GetValueOrDefault(code, Planes[ModalState.Default.Plane]);
+
+    /// <summary>The XY plane, where the tool stays at one height (or climbs evenly) and the arc can be told as one.</summary>
+    public bool LiesFlat => Along == 'Z';
+}
+
+/// <summary>
+/// G2/G3 in the plane in force, with centre offsets (I/J/K) or an R radius; the move along the third axis (a helix)
+/// and A are interpolated. An arc in the XY plane is known by its geometry (<see cref="ArcGeometry"/>); one that
+/// stands upright (a lead-in in the ZX or YZ plane) is known by the chords it is followed with, fine enough to cut
+/// along (<see cref="UprightChordToleranceMm"/>).
+/// </summary>
 internal sealed class ArcMotion(bool clockwise) : IMotionMode
 {
     /// <summary>Largest angle drawn as one chord.</summary>
     private const double MaxChordRadians = Math.PI / 36; // 5°
 
+    /// <summary>How far a chord of an upright arc may lie off the arc (mm): the firmware draws arcs within 0.002 mm.</summary>
+    public const double UprightChordToleranceMm = 0.001;
+
     public bool IsFeed => true;
 
-    public ArcGeometry? Arc(EstimatorState state, GCodeLine line, Point4 target) => ArcOf(state, line, target);
+    public ArcGeometry? Arc(EstimatorState state, GCodeLine line, Point4 target) =>
+        TurnOf(state, line, target) is { Plane.LiesFlat: true } turn
+            ? new ArcGeometry(turn.Centre0, turn.Centre1, turn.Radius, turn.StartAngle, turn.Sweep)
+            : null;
 
     public double Seconds(EstimatorState state, GCodeLine line, Point4 target)
     {
         var start = state.Position;
-        var sweepLength = ArcOf(state, line, target) is { } arc ? arc.Radius * Math.Abs(arc.Sweep) : Chord(start, target);
-        var length = Math.Sqrt(sweepLength * sweepLength + Math.Pow(target.Z - start.Z, 2));
+        var plane = ArcPlane.Of(state.Plane);
+        var sweepLength = TurnOf(state, line, target) is { } turn
+            ? turn.Radius * Math.Abs(turn.Sweep)
+            : Math.Sqrt(Math.Pow(target[plane.First] - start[plane.First], 2) + Math.Pow(target[plane.Second] - start[plane.Second], 2));
+        var length = Math.Sqrt(sweepLength * sweepLength + Math.Pow(target[plane.Along] - start[plane.Along], 2));
         return MotionModes.Seconds(length, state.EffectiveFeed);
     }
 
     public IReadOnlyList<Point4> Path(EstimatorState state, GCodeLine line, Point4 target)
     {
-        if (ArcOf(state, line, target) is not { } arc) return [target];
+        if (TurnOf(state, line, target) is not { } turn) return [target];
         var start = state.Position;
-        var chords = Math.Max(1, (int)Math.Ceiling(Math.Abs(arc.Sweep) / MaxChordRadians));
+        var chords = Math.Max(1, (int)Math.Ceiling(Math.Abs(turn.Sweep) / turn.ChordRadians));
         return Enumerable.Range(1, chords)
-            .Select(k => k == chords ? target : arc.PointAt((double)k / chords, start, target))
+            .Select(k => k == chords ? target : turn.PointAt((double)k / chords, start, target))
             .ToList();
     }
 
-    /// <summary>The arc's geometry, or null for a degenerate arc (zero radius), which moves in a straight line.</summary>
-    private ArcGeometry? ArcOf(EstimatorState state, GCodeLine line, Point4 target)
+    /// <summary>The way round the centre in the arc's plane; <see cref="Sweep"/> is signed (negative = clockwise in the order of the plane's axes).</summary>
+    private sealed record Turn(ArcPlane Plane, double Centre0, double Centre1, double Radius, double StartAngle, double Sweep)
     {
+        /// <summary>The angle one chord may span: 5° for drawing, less where an upright arc needs it to stay within its tolerance.</summary>
+        public double ChordRadians => Plane.LiesFlat
+            ? MaxChordRadians
+            : Math.Min(MaxChordRadians, 2 * Math.Acos(Math.Clamp(1 - UprightChordToleranceMm / Radius, 0, 1)));
+
+        /// <summary>The point at that fraction of the way: on the circle in the plane, the other axes in step.</summary>
+        public Point4 PointAt(double fraction, Point4 start, Point4 end)
+        {
+            var angle = StartAngle + Sweep * fraction;
+            var inStep = new Point4(
+                start.X + (end.X - start.X) * fraction, start.Y + (end.Y - start.Y) * fraction,
+                start.Z + (end.Z - start.Z) * fraction, start.A + (end.A - start.A) * fraction);
+            return inStep.With(Plane.First, Centre0 + Radius * Math.Cos(angle)).With(Plane.Second, Centre1 + Radius * Math.Sin(angle));
+        }
+    }
+
+    /// <summary>The arc's way round its centre, or null for a degenerate arc (zero radius), which moves in a straight line.</summary>
+    private Turn? TurnOf(EstimatorState state, GCodeLine line, Point4 target)
+    {
+        var plane = ArcPlane.Of(state.Plane);
         var start = state.Position;
+        var (s0, s1, t0, t1) = (start[plane.First], start[plane.Second], target[plane.First], target[plane.Second]);
         var (i, j) = line.Has('R')
-            ? CentreOfRadius(start, target, line['R']!.Value * state.UnitScale)
-            : ((line['I'] ?? 0) * state.UnitScale, (line['J'] ?? 0) * state.UnitScale);
+            ? CentreOfRadius(t0 - s0, t1 - s1, line['R']!.Value * state.UnitScale)
+            : ((line[plane.FirstOffset] ?? 0) * state.UnitScale, (line[plane.SecondOffset] ?? 0) * state.UnitScale);
         var radius = Math.Sqrt(i * i + j * j);
         if (radius < 1e-9) return null;
 
-        var cx = start.X + i;
-        var cy = start.Y + j;
-        var a0 = Math.Atan2(start.Y - cy, start.X - cx);
-        var a1 = Math.Atan2(target.Y - cy, target.X - cx);
-        var sweep = clockwise ? a0 - a1 : a1 - a0;
+        var (c0, c1) = (s0 + i, s1 + j);
+        var a0 = Math.Atan2(s1 - c1, s0 - c0);
+        var a1 = Math.Atan2(t1 - c1, t0 - c0);
+        var turnsClockwise = clockwise != plane.Mirrored;
+        var sweep = turnsClockwise ? a0 - a1 : a1 - a0;
         sweep = ((sweep % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
         if (sweep < 1e-9) sweep = 2 * Math.PI; // equal start and end: full circle
-        return new ArcGeometry(cx, cy, radius, a0, clockwise ? -sweep : sweep);
+        return new Turn(plane, c0, c1, radius, a0, turnsClockwise ? -sweep : sweep);
     }
 
     /// <summary>
-    /// Centre offset (I, J) of an R-format arc, as Grbl's gc_execute_line computes it: the centre lies on the chord's
-    /// perpendicular bisector, on the side given by the direction; a negative R selects the arc larger than 180°.
+    /// Centre offset of an R-format arc from its start, as Grbl's gc_execute_line computes it: the centre lies on the
+    /// chord's perpendicular bisector, on the side given by the direction; a negative R selects the arc larger than
+    /// 180°. <paramref name="x"/> and <paramref name="y"/> are the way to the end along the plane's two axes.
     /// </summary>
-    private (double I, double J) CentreOfRadius(Point4 start, Point4 end, double r)
+    private (double I, double J) CentreOfRadius(double x, double y, double r)
     {
-        var x = end.X - start.X;
-        var y = end.Y - start.Y;
         var chord = Math.Sqrt(x * x + y * y);
         if (chord < 1e-9) return (0, 0);
         var h = -Math.Sqrt(Math.Max(0, 4 * r * r - chord * chord)) / chord;
@@ -130,8 +198,6 @@ internal sealed class ArcMotion(bool clockwise) : IMotionMode
         if (r < 0) h = -h;
         return (0.5 * (x - y * h), 0.5 * (y + x * h));
     }
-
-    private static double Chord(Point4 a, Point4 b) => Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Y - a.Y, 2));
 }
 
 /// <summary>An arc in the XY plane (work coordinates, mm); Z and A change in step with the angle (helical).</summary>

@@ -34,6 +34,45 @@ public class ToolpathTests
     }
 
     [Fact]
+    public void An_arc_in_the_YZ_plane_stays_in_that_plane()
+    {
+        // A lead-in as CAM writes it (G19): a quarter circle around Y184.824 Z2.818, from beside the centre to below it.
+        var analysis = GCodeEstimator.Analyze("G0 X67.217 Y185.142 Z2.818\nG19 G2 Y184.824 Z2.5 J-0.318 K0. F1000");
+        var path = analysis.Toolpath;
+
+        var arc = Enumerable.Range(0, path.Count).Where(k => path.Lines[k] == 2).ToList();
+        Assert.All(arc, k =>
+        {
+            var (x, y, z) = Point(path, k);
+            Assert.Equal(67.217, x, 3);
+            Assert.Equal(0.318, Math.Sqrt((y - 184.824) * (y - 184.824) + (z - 2.818) * (z - 2.818)), 3);
+            Assert.InRange(z, 2.5 - 1e-3, 2.818 + 1e-3);
+        });
+        var end = Point(path, arc[^1]); // the toolpath keeps single precision
+        Assert.Equal((184.824, 2.5), (Math.Round(end.Y, 3), Math.Round(end.Z, 3)));
+        Assert.Equal(Math.PI * 0.318 / 2 / 1000 * 60, analysis.Times.Seconds[1], 3);
+    }
+
+    [Fact]
+    public void An_arc_in_the_ZX_plane_turns_as_the_machine_turns_it()
+    {
+        // "G18 G3" from beside its centre (X73.212 Z-1.083) to below it is the quarter down into the cut, not three
+        // quarters over the top: the firmware takes this plane as X then Z and turns the other way round.
+        var analysis = GCodeEstimator.Analyze("G0 X73.529 Y10 Z-1.083\nG18 G3 X73.212 Z-1.4 I-0.317 K0. F1000");
+        var path = analysis.Toolpath;
+
+        var arc = Enumerable.Range(0, path.Count).Where(k => path.Lines[k] == 2).ToList();
+        Assert.All(arc, k =>
+        {
+            var (x, y, z) = Point(path, k);
+            Assert.Equal(10, y, 3);
+            Assert.Equal(0.317, Math.Sqrt((x - 73.212) * (x - 73.212) + (z + 1.083) * (z + 1.083)), 3);
+            Assert.InRange(z, -1.4 - 1e-3, -1.083 + 1e-3);
+        });
+        Assert.Equal(Math.PI * 0.317 / 2 / 1000 * 60, analysis.Times.Seconds[1], 3);
+    }
+
+    [Fact]
     public void Radius_arcs_find_their_centre()
     {
         var analysis = GCodeEstimator.Analyze("G0 X0 Y0\nG1 Z0 F600\nG2 X10 Y10 R10");

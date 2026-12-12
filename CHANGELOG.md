@@ -6,6 +6,14 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **A leveled job with upright arcs can be resumed.** CAM programs lead the tool into a cut along a small arc that
+  stands upright (`G18` or `G19`, the ZX or YZ plane). The height map could be worked into arcs in the XY plane only,
+  so one such arc anywhere after the resume line refused the whole resume. These arcs are now written as short
+  straight pieces along the arc (within 0.001 mm of it), each raised by the map. The estimate and the drawn
+  toolpath took such an arc for one in the XY plane; they follow its own plane now, in the direction the machine
+  turns it (the firmware takes the ZX plane as X then Z and turns the other way round).
+
 ## [0.3.5] - 2026-12-12
 
 ### Changed

@@ -231,12 +231,13 @@ an emergency stop that left it on does not correct twice): when the machine stil
 TinkerCNC sends `M370` before the start and starts only once the status no longer shows one; otherwise the resume is
 refused. The copy itself also begins with `M370`. It goes down to the height the map gives there, and runs
 the rest of the program with the map worked in: a move is split only where the map needs it (where it crosses a
-grid line, across a cell whose corners twist; arcs into shorter arcs on the same circle), and the end of each piece
+grid line, across a cell whose corners twist; arcs into shorter arcs on the same circle; an arc that stands upright,
+`G18` or `G19`, a lead-in into the cut, into short straight pieces along it), and the end of each piece
 is raised as the machine would raise it, so the cut stays within 0.001 mm of the map. Moves within one cell along X
 or Y, and moves outside the measured area, stay as they are. A job started without probing anew that ran
 on the map of the job before (the machine still reporting it) keeps that map the same way. When the map could not
 be read, the card says the rest runs without it. A program that changes its work coordinates after the resume line
-(`G92`, `G10`, another work offset), cuts arcs outside the XY plane or gives arc centres absolute (`G90.1`) can't
+(`G92`, `G10`, another work offset) or gives arc centres absolute (`G90.1`) can't
 follow the map; the resume is refused then. So is one with a line that can't be followed safely: X, Y or Z words
 beside a command other than `G0` to `G3` (a probe move, a drilling cycle), or a cut where the tool's X or Y is not
 known (after `G53` or `G28`). After a tool change or `G28` the machine stands at a height of its own, so moves are

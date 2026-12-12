@@ -13,7 +13,9 @@ namespace TinkerCNC.GCode;
 /// as the map needs, so the cut stays within <see cref="ToleranceMm"/> of the map all along: a straight move where it
 /// crosses a grid line, and across a cell whose corners twist (<see cref="MeasuredHeightMap.PieceEnds"/>); an arc into
 /// shorter arcs (<c>G2</c>/<c>G3</c> with their own centre), halved until the map along each one is straight enough.
-/// The machine still draws the arcs itself, so their path is unchanged. Moves outside the measured area, and moves
+/// The machine still draws the arcs itself, so their path is unchanged. An arc that stands upright (<c>G18</c>,
+/// <c>G19</c>: a lead-in down into the cut) is written as straight pieces along it instead, as closely as the
+/// machine would draw it (<see cref="ArcMotion.UprightChordToleranceMm"/>). Moves outside the measured area, and moves
 /// within one cell along X or Y, stay one piece. (The machine with its map on corrects the ends of 5 mm pieces,
 /// <c>mm_per_line_segment</c>: this follows the map at least as closely.)
 /// </para>
@@ -70,8 +72,8 @@ public static class HeightMapCompensation
     /// <param name="workZero">Work zero in machine coordinates (X, Y, …), where the program's X0 Y0 lies on the map.</param>
     /// <exception cref="LocalizedException">
     /// A line from there on changes where the program lies on the machine (<c>G92</c>, <c>G10</c>, another work offset),
-    /// cuts an arc outside the XY plane, moves by a command not known here, cuts where the tool's position is not known,
-    /// or the program gives arc centres absolute (<c>G90.1</c>): the map can't be worked in.
+    /// moves by a command not known here, cuts where the tool's position is not known, or the program gives arc
+    /// centres absolute (<c>G90.1</c>): the map can't be worked in.
     /// </exception>
     public static IReadOnlyList<string> Apply(GCodeAnalysis program, int fromLine, MeasuredHeightMap map, double[] workZero)
     {
@@ -106,8 +108,7 @@ public static class HeightMapCompensation
     private static bool Placeable(WalkedLine walked, int workOffset)
     {
         var codes = walked.Line.Codes('G').ToHashSet();
-        var arc = walked.Step.Path.Count > 0 && walked.Modal.MotionCode is 2 or 3;
-        return !codes.Contains(92) && !codes.Contains(10) && walked.Modal.WorkOffset == workOffset && !(arc && walked.Modal.Plane != 17);
+        return !codes.Contains(92) && !codes.Contains(10) && walked.Modal.WorkOffset == workOffset;
     }
 
     /// <summary>Whether the line's move, if it has one, is a move the pieces can stand for, from and to places that are known.</summary>
@@ -118,7 +119,8 @@ public static class HeightMapCompensation
             (w.Letter != 'G' || FollowedBesideAMove.Contains(w.Value)) && (w.Letter != 'M' || SwitchesBesideAMove.Contains(w.Value)));
         var endsAtKnownHeight = !walked.UnknownAfter.Contains('Z');
         var cutsBesideTheMap = walked.Step.FeedMove && endsAtKnownHeight && walked.UnknownAfter.Overlaps(Across);
-        var arcFromNowhere = walked.Step.Arc is not null && endsAtKnownHeight && walked.UnknownBefore.Overlaps(Linear);
+        var curved = walked.Step.Arc is not null || walked.Step.Path.Count > 1; // an upright arc is known by its chords
+        var arcFromNowhere = curved && endsAtKnownHeight && walked.UnknownBefore.Overlaps(Linear);
         return understood && !cutsBesideTheMap && !arcFromNowhere;
     }
 
@@ -129,25 +131,30 @@ public static class HeightMapCompensation
         var startKnown = !walked.UnknownBefore.Overlaps(Linear);
         if (!moves || walked.UnknownAfter.Overlaps(Linear)) return [Explicit(walked)];
 
-        var pieces = step.Arc is { } arc
-            ? ArcPieces(walked, arc, leveling)
-            : LinePieces(walked, startKnown ? leveling.LinePieceEnds(walked.Start, step.EndPosition) : [1], leveling);
+        var pieces = step.Arc is { } arc ? ArcPieces(walked, arc, leveling) : LinePieces(walked, startKnown, leveling);
         List<string> lines = OtherWords(walked.Line) is { Length: > 0 } other ? [other] : [];
         lines.AddRange(modal.Absolute ? pieces : ["G90", .. pieces, "G91"]);
         return lines;
     }
 
-    /// <summary><c>G0</c>/<c>G1</c> to the end of every piece.</summary>
-    private static IEnumerable<string> LinePieces(WalkedLine walked, IReadOnlyList<double> ends, Leveling leveling)
+    /// <summary>
+    /// <c>G0</c>/<c>G1</c> to the end of every piece of the move's way: a straight move is one stretch, an upright arc
+    /// the chords it is followed with. A move from a place that is not known goes straight to its end.
+    /// </summary>
+    private static IEnumerable<string> LinePieces(WalkedLine walked, bool startKnown, Leveling leveling)
     {
-        var (start, end) = (walked.Start, walked.Step.EndPosition);
         var code = walked.Step.FeedMove ? "G1" : "G0";
         var feed = Feed(walked);
-        foreach (var t in ends)
+        var from = walked.Start;
+        foreach (var to in walked.Step.Path)
         {
-            var point = t >= 1 ? end : Lerp(start, end, t);
-            yield return $"{code} {Coordinates(walked, point, leveling)}{feed}";
-            feed = "";
+            foreach (var t in startKnown ? leveling.LinePieceEnds(from, to) : [1])
+            {
+                var point = t >= 1 ? to : Lerp(from, to, t);
+                yield return $"{code} {Coordinates(walked, point, leveling)}{feed}";
+                feed = "";
+            }
+            from = to;
         }
     }
 
