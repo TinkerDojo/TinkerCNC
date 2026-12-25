@@ -1,0 +1,36 @@
+@* A new setup with the default start options and, optionally, its first files. *@
+@using TinkerCNC.Programs
+@inject SetupLibrary Library
+@inject Toasts Toasts
+
+<Dialog Title="@T["Setups.NewSetup"]" Icon="library" OnClose="OnClose">
+    <SetupNameForm SaveLabel="@(Texts.Of("Setups.Create"))" Save="Create" OnSaved="CreatedAsync" OnCancel="OnClose">
+        <div class="field">
+            <span>@T["Setups.Files"]</span>
+            <ChosenFilesList Files="_files" OnChanged="files => _files = files" />
+        </div>
+    </SetupNameForm>
+    <p class="hint muted">@T["Setups.New.Hint"]</p>
+</Dialog>
+
+@code {
+    private IReadOnlyList<ChosenFile> _files = [];
+    private Setup? _created;
+
+    /// <summary>The setup exists now, with the files chosen for it.</summary>
+    [Parameter] public EventCallback<Setup> OnCreated { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private void Create(string name, string notes)
+    {
+        _created = Library.Create(name, notes, new JobStartOptions());
+        foreach (var file in _files) Library.AddFile(_created.Id, file.Name, file.Content);
+    }
+
+    private async Task CreatedAsync(string name)
+    {
+        Toasts.Done(Texts.Of("Setups.Toast.Created", name));
+        await OnClose.InvokeAsync();
+        if (_created is { } setup) await OnCreated.InvokeAsync(setup);
+    }
+}

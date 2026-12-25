@@ -1,0 +1,126 @@
+@* One file of a setup on the setup's page: opening it on the machine, queueing it there, replacing its G-code,
+   deleting and restoring it. *@
+@using TinkerCNC.Programs
+@inject SetupLibrary Library
+@inject Toasts Toasts
+
+@{ var f = Entry.File; }
+<div class="file-row @(Loaded ? "active" : "") @(f.IsDeleted ? "deleted" : "")">
+    <Icon Name="file" Size="16" />
+    <div class="file-text">
+        <span class="file-name mono">@f.OriginalFileName</span>
+        @if (Loaded)
+        {
+            <span class="tag tag-accent">@T["Setups.File.LoadedOn", Target!.Name]</span>
+        }
+        @if (Entry.FileMissing)
+        {
+            <span class="tag tag-err" title="@Entry.FilePath">@T["Setups.File.Missing"]</span>
+        }
+        @if (f.IsDeleted)
+        {
+            <span class="tag">@T["Setups.File.Deleted", SetupTexts.Local(T, f.DeletedUtc!.Value)]</span>
+        }
+        <span class="muted small file-meta">
+            @if (Entry.Size is { } size)
+            {
+                <span>@ProgramFiles.Size(size)</span>
+            }
+            <span>@T["Setups.File.Changed", SetupTexts.Local(T, f.UpdatedUtc)]</span>
+            <span>@SetupTexts.Runs(T, f.RunCount, f.LastStartedUtc)</span>
+        </span>
+    </div>
+    <div class="file-actions">
+        @if (f.IsDeleted)
+        {
+            <button class="btn btn-sm btn-ghost" disabled="@Locked" title="@T["Setups.File.RestoreHint"]" @onclick="() => _runner.Run(() => Library.RestoreFile(f.Id))">@T["Common.Restore"]</button>
+            @if (_confirm.IsAsking(f.Id))
+            {
+                <button class="btn btn-sm btn-danger btn-danger-solid" @onclick="() => _runner.Run(() => { _confirm.Clear(); Library.DeleteFileForever(f.Id); })">@T["Common.Confirm"]</button>
+            }
+            else
+            {
+                <button class="btn btn-sm btn-ghost btn-danger" title="@T["Setups.File.DeleteForeverHint"]" @onclick="() => _confirm.AskAsync(f.Id)"><Icon Name="trash" /> @T["Setups.DeleteForever"]</button>
+            }
+        }
+        else if (!Locked)
+        {
+            <button class="btn btn-sm" disabled="@(!CanSend || _send.Busy)" title="@SendTitle(T["Setups.File.OpenHint"])" @onclick="OpenAsync">
+                <BusyIcon Name="right" Busy="_send.IsBusy(OpenKey)" /> @(_send.IsBusy(OpenKey) ? T["Setups.File.Loading"] : T["Setups.File.Open"])
+            </button>
+            <button class="btn btn-sm btn-ghost" disabled="@(!CanSend || _send.Busy)" title="@SendTitle(T["Setups.File.QueueHint"])" @onclick="() => _send.Run(Queue)">
+                <Icon Name="queue" /> @T["Setups.File.Queue"]
+            </button>
+            <label class="btn btn-sm btn-icon file-btn @(_runner.Busy ? "disabled" : "")" title="@T["Setups.File.ReplaceHint"]">
+                <BusyIcon Name="upload" Busy="_runner.Busy" />
+                <InputFile OnChange="ReplaceAsync" accept="@ProgramFiles.Accept" disabled="@_runner.Busy" aria-label="@T["Setups.File.ReplaceHint"]" />
+            </label>
+            @if (_confirm.IsAsking(f.Id))
+            {
+                <button class="btn btn-sm btn-danger btn-danger-solid" @onclick="Delete">@T["Common.Confirm"]</button>
+            }
+            else
+            {
+                <button class="btn btn-sm btn-icon btn-danger" title="@T["Setups.File.DeleteHint"]" aria-label="@T["Setups.File.DeleteHint"]" @onclick="() => _confirm.AskAsync(f.Id)"><Icon Name="trash" /></button>
+            }
+        }
+    </div>
+</div>
+@if ((_send.Error ?? _runner.Error) is { } error)
+{
+    <p class="hint err pad-x">@T[error]</p>
+}
+
+@code {
+    private const string OpenKey = "open";
+
+    private readonly ActionRunner _runner = new(); // changing the file here
+    private readonly ActionRunner _send = new(); // opening or queueing it on the machine
+    private readonly ConfirmClick _confirm = new();
+
+    [Parameter, EditorRequired] public SetupFileEntry Entry { get; set; } = default!;
+
+    /// <summary>The machine it is opened and queued on; null without a connected one.</summary>
+    [Parameter] public MachineTarget? Target { get; set; }
+
+    /// <summary>The setup is deleted: its files can't be used or changed until it is restored.</summary>
+    [Parameter] public bool Locked { get; set; }
+
+    /// <summary>Opening it on the machine was asked for.</summary>
+    [Parameter] public EventCallback<SetupFile> OnOpen { get; set; }
+
+    private bool Loaded => Target?.HasLoaded(Entry.File) == true;
+
+    private bool CanSend => Target is { Control.IsBusy: false } && !Entry.FileMissing;
+
+    /// <summary>What the button does, or why it can't right now.</summary>
+    private string SendTitle(string hint) => Target is null ? T["Setups.Page.NoMachine.Short"] : hint;
+
+    /// <summary>Loading takes a moment for a large file: this row shows it until the page has dealt with it.</summary>
+    private Task OpenAsync() => _send.RunAsync(() => OnOpen.InvokeAsync(Entry.File), OpenKey);
+
+    private void Queue()
+    {
+        var machine = Target ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
+        machine.Queue.AddSetupFile(Entry.File.Id, 1);
+        Toasts.Done(Texts.Of("Setups.Toast.QueuedOn", Entry.File.OriginalFileName, machine.Name));
+    }
+
+    private void Delete()
+    {
+        _confirm.Clear();
+        var name = Entry.File.OriginalFileName;
+        if (_runner.Run(() => Library.DeleteFile(Entry.File.Id))) Toasts.Done(Texts.Of("Setups.Toast.FileDeleted", name));
+    }
+
+    private async Task ReplaceAsync(InputFileChangeEventArgs e)
+    {
+        var (before, after) = (Entry.File.OriginalFileName, "");
+        var replaced = await _runner.RunAsync(async () =>
+        {
+            var file = await ProgramFiles.ReadAsync(e.File);
+            after = Library.ReplaceFile(Entry.File.Id, file.Name, file.Content).OriginalFileName;
+        });
+        if (replaced) Toasts.Done(Texts.Of("Setups.Toast.FileReplaced", before, after));
+    }
+}

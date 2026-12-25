@@ -19,7 +19,8 @@ public sealed class AirControl(MachineSession session)
     /// <summary>This machine's air output, or null while its travel is unknown.</summary>
     public IAirOutput? Output => session.Limits.Travel is { } travel ? MachineTypes.AirFor(travel) : null;
 
-    public static bool CanSwitchOnIn(StatusReport? status) => SwitchOnStates.Any(s => JobSuspension.HasState(status, s));
+    public static bool CanSwitchOnIn(StatusReport? status) =>
+        SwitchOnStates.Any(s => JobSuspension.HasState(status, s)) && !MachineSession.IsIdleInProgram(status);
 
     public async Task OnAsync()
     {

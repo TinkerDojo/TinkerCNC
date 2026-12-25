@@ -1,0 +1,35 @@
+@* Asked before a file of another setup replaces start options that were changed on a machine and not saved:
+   save them to their setup first, let them go, or stay. *@
+@using TinkerCNC.Programs
+
+<div class="notice notice-warn unsaved-prompt" role="alertdialog" aria-label="@T["Setups.Unsaved.Title"]">
+    <p><Icon Name="alert" /> @T["Setups.Unsaved.Question", Control.Setup?.Name, FileName]</p>
+    <div class="form-actions">
+        <button class="btn btn-sm btn-primary" data-default @onclick="SaveAsync"><Icon Name="save" /> @T["Setups.Unsaved.Save"]</button>
+        <button class="btn btn-sm" @onclick="OnProceed">@T["Setups.Unsaved.Discard"]</button>
+        <button class="btn btn-sm btn-ghost" @onclick="OnCancel">@T["Common.Cancel"]</button>
+    </div>
+    @if (_runner.Error is { } error)
+    {
+        <p class="hint err">@T[error]</p>
+    }
+</div>
+
+@code {
+    private readonly ActionRunner _runner = new();
+
+    /// <summary>The machine's job control, with a setup loaded whose options were changed.</summary>
+    [Parameter, EditorRequired] public JobControl Control { get; set; } = default!;
+
+    /// <summary>The file about to be loaded.</summary>
+    [Parameter, EditorRequired] public string FileName { get; set; } = "";
+
+    /// <summary>Go on and load the file: the changes were saved, or may go.</summary>
+    [Parameter] public EventCallback OnProceed { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private async Task SaveAsync()
+    {
+        if (_runner.Run(Control.SaveChanges)) await OnProceed.InvokeAsync();
+    }
+}

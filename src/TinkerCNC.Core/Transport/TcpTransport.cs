@@ -24,15 +24,21 @@ public sealed class TcpTransport : IMachineTransport
 
     public string Description => $"WiFi {Host}:{Port}";
 
+    /// <summary>A host name or IPv4 address, with a port when one follows a colon.</summary>
+    /// <exception cref="InvalidAddressException">It is neither: empty, with spaces or other signs, or a port that is none.</exception>
     public static TcpTransport Parse(string address)
     {
         var parts = address.Trim().Split(':');
-        if (parts.Length == 2 && int.TryParse(parts[1], out var port) && port > 0)
-            return new TcpTransport(parts[0], port);
-        if (parts.Length == 1 && parts[0].Length > 0)
-            return new TcpTransport(parts[0]);
+        if (parts.Length is 1 or 2 && IsHost(parts[0]))
+        {
+            if (parts.Length == 1) return new TcpTransport(parts[0]);
+            if (int.TryParse(parts[1], out var port) && port is > 0 and <= ushort.MaxValue) return new TcpTransport(parts[0], port);
+        }
         throw new InvalidAddressException(CoreTexts.Of("Address.Invalid", address));
     }
+
+    private static bool IsHost(string host) =>
+        host.Length > 0 && host.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_');
 
     public async Task<Stream> OpenAsync(CancellationToken cancellationToken = default)
     {

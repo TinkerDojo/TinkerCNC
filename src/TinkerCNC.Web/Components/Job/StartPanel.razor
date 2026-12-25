@@ -177,7 +177,7 @@
     /// <summary>What happens when the job starts, in order, in plain words.</summary>
     private IEnumerable<string> Steps(JobStartPlan? plan)
     {
-        var program = Control.Program!;
+        if (Control.Program is not { } program) yield break; // forgotten meanwhile
         var source = program.Source;
         if (source.NeedsUpload) yield return T["Job.Start.Step.Upload", source.FileName, source.MachinePath];
         if (Control.Modes.Count > 0) yield return ModesText();

@@ -1,4 +1,5 @@
-@* Adding to the queue: a setup, which of its files, files from this computer, and how often each runs. *@
+@* Adding to the queue: a setup, which of its files, files from this computer, and how often each runs. The ticks
+   are those of the setup shown: choosing another setup starts them anew. *@
 @using TinkerCNC.Programs
 @inherits JobControlComponent
 @inject SetupLibrary Library
@@ -15,7 +16,7 @@
             var setup = setups.FirstOrDefault(s => s.Setup.Id == _setupId) ?? setups[0];
             <div class="save-form">
                 <label class="field">@T["Job.QueueAdd.Setup"]
-                    <select class="input" @bind="_setupId">
+                    <select class="input" @bind="_setupId" @bind:after="_ticked.Clear">
                         @foreach (var s in setups)
                         {
                             <option value="@s.Setup.Id">@s.Setup.Name</option>

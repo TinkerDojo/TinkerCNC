@@ -116,7 +116,7 @@
             <div class="tags">
                 @if (m.Discovered) { <span class="tag">@T["Pages.Machines.Discovered", TimeFormat.Ago(m.LastSeenUtc)]</span> }
                 @if (m.Manual) { <span class="tag">@T["Pages.Machines.AddedHere"]</span> }
-                @if (session?.Status is { } st) { <StateBadge State="@st.State" Small="true" /> }
+                @if (session?.LiveStatus is { } st) { <StateBadge State="@st.State" Small="true" /> }
             </div>
 
             @if (m.Busy && m.Online && !connected)

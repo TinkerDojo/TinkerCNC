@@ -153,5 +153,5 @@ for translators and is not shown.
 
 The dashboard can be driven with Playwright (Chromium) against the simulator for screenshots and smoke tests: start
 the simulator with `--job`, start the dashboard, open `/`, click **Connect** on the simulated machine, and wait for
-the state badge to show `Run`. The screenshots and the demo GIF in `docs/images` were made this way (the GIF from frames of Playwright's video
-recording, encoded in the browser with gifenc).
+the state badge to show `Run`. The screenshots and the demo GIF in `docs/images` were made this way (the GIF from the browser's screencast
+frames, encoded in the browser with gifenc).

@@ -1,0 +1,61 @@
+@page "/settings/appearance"
+@inject IJSRuntime JS
+
+<PageTitle>@T["Pages.Appearance.PageTitle"]</PageTitle>
+
+<header class="page-head">
+    <div>
+        <h1>@T["Pages.Appearance.Title"]</h1>
+        <p class="muted">@T["Pages.Appearance.Intro"]</p>
+    </div>
+</header>
+
+<section class="card settings-card">
+    <div class="card-head"><h2><Icon Name="contrast" /> @T["Pages.Appearance.Heading"]</h2></div>
+    <fieldset class="choice-list field" role="radiogroup" aria-label="@T["Pages.Appearance.Heading"]">
+        @foreach (var theme in Themes)
+        {
+            var t = theme;
+            <label class="choice">
+                <input type="radio" name="theme" checked="@(_chosen == t.Key)" @onchange="() => ChooseAsync(t.Key)" />
+                <span>
+                    <b>@T[t.Name]</b>
+                    <small>@T[t.Hint]</small>
+                </span>
+            </label>
+        }
+    </fieldset>
+    <p class="hint muted">@T["Pages.Appearance.Stored"]</p>
+</section>
+
+@code {
+    /// <summary>A theme as the page shell knows it (App.razor: tinkercnc.theme and setTheme).</summary>
+    private sealed record Theme(string Key, Text Name, Text Hint);
+
+    private static readonly Theme[] Themes =
+    [
+        new("system", Texts.Of("Pages.Appearance.System"), Texts.Of("Pages.Appearance.System.Hint")),
+        new("light", Texts.Of("Pages.Appearance.Light"), Texts.Of("Pages.Appearance.Light.Hint")),
+        new("dark", Texts.Of("Pages.Appearance.Dark"), Texts.Of("Pages.Appearance.Dark.Hint")),
+    ];
+
+    private string? _chosen; // known once the browser was asked
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _chosen = await JS.InvokeAsync<string>("tinkercnc.theme");
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private async Task ChooseAsync(string theme)
+    {
+        _chosen = theme;
+        try { await JS.InvokeVoidAsync("tinkercnc.setTheme", theme); }
+        catch (JSDisconnectedException) { }
+    }
+}

@@ -6,6 +6,89 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **A new look, in a light and a dark theme.** The dashboard now wears the TinkerDojo colours. Light is blue on
+  beige, with orange (and beige on it) for what matters now; dark is beige on blue only. Orange and blue are never
+  put together: the navigation, the tool rail and what stands behind pictures and code are blue in both themes and
+  carry beige. It follows the system's setting, and **Settings → Appearance** picks one for this browser. Shapes
+  are flat (no shadows, glows or gradients), cards are rounder, buttons and small items are pills, and the
+  typeface is Outfit, shipped with the app. Green, amber and red still say what state the machine is in; an alarm
+  is a red area with white on it. The first tool's colour on the timeline and in the 3D view is now sand.
+- **Setups are worked with as setups.** The Setups page is a list with one row per setup (name, notes, number of
+  files, the options in a few words, last start, where it is loaded), sorted by last use or by name and searched by
+  name, notes or file name. Each setup has a page of its own: its files with **Open** and **Queue** for the
+  connected machine, **Queue all files** with a number of runs, replacing and deleting a file on its row, and every
+  start option with its values in words. The "Manage" mode is gone, and creating, renaming and the notes are dialogs.
+- **The Job card shows the setup a program runs with.** Above the program: the setup's name (a link to its page) and
+  notes, whether the options on the card are the stored ones, **Save options** (only while they differ, and saying
+  that it changes them for all the setup's files) and **Revert**. Arrows and a list go to the setup's other files:
+  the next piece is one click, and the options stay as they are set. "Save" and "Save…" are now **Save options**
+  and **Save to a setup…**.
+- **The program picker goes setup first, then file**, and opens on the setup that is loaded. Setups are managed on
+  their own pages, no longer inside the picker.
+- **Saving a program to another setup leaves nothing half done.** The dialog asks whether the program runs with that
+  setup's options or the setup takes the options as set; either way the card and the setup agree afterwards.
+- Opening a file from a setup's page lands on the machine's Job card, not at the top of its page.
+
+### Fixed
+- **Changed options are no longer lost without a word.** Choosing a file of another setup replaced options that
+  were changed and not saved; the dashboard now asks first (save them, load without saving, or stay). Another file
+  of the same setup keeps them.
+- **The queue's "Add…" dialog queued files that were not on screen.** Files ticked for one setup stayed ticked,
+  unseen, after another setup was chosen, and were queued with it. Choosing another setup now starts the ticks anew.
+- **A setup name that is taken is refused.** The form offered "Replace", which moved the other setup with all its
+  files to the deleted ones.
+- Dates in German, French and Italian read "gespeichert heute 17:00", not "gespeichert am heute 17:00".
+- In a dialog, Escape and Tab keep working after the button that had the focus went away.
+- **Long names stay inside their boxes.** A long file name ran out of the start panel's list of steps (its path on
+  the machine has no place to break), and the same happened to long file, setup and machine names and to links in
+  notes in toasts, dialogs, notifications, the setup pages, the queue's notices and the navigation, where some
+  widened the whole page on a phone. They now break or end in an ellipsis.
+- The Controls panel no longer cuts the machine coordinates, and its buttons fit in German; on a phone the
+  navigation, long button labels and the queue's rows keep their place.
+- A job paused before its first line read "Probing" beside a Resume button; it reads "Paused".
+- The reconnect dialog showed "Rejoining" and "trying again" at once.
+- Switched-off main buttons and option rows are readable, and the focus ring is visible on beige.
+- **Choosing a later tool to start from no longer loses the options.** Starting from a later tool switches scan
+  margin, Z probe and leveling off and keeps the work origin, for that one run. Going back to the whole file left
+  them off, so a setup's probing and leveling were gone until the file was loaded again. They now come back, also
+  when the next file of the setup is chosen. While a later tool is chosen, the setup no longer reads "Unsaved
+  changes" because of it, and saving stores the whole run's options, not the switched-off ones; the options
+  remembered for the machine are the whole run's too.
+- **Add machine refuses what is not an address.** Text with spaces or other signs, or a port that is none, was
+  added as a machine.
+- **Further runs of a job started from a later tool, or resumed, probe again.** Raising × on such a job ran the
+  whole file for the next piece with the work origin, Z probe and leveling switched off, as the first run had them.
+  The entry now keeps the options of a whole run.
+- **The Z probe point stays where it was set when the same program is chosen again.** "Run again", and "Resume at
+  line" followed by "Start the whole file instead", moved it to the middle of the program without a word and
+  dropped the setup. The program is its setup's file again, with the options as they were.
+- **Saving to a setup while a later tool or a resume is chosen saves the whole file.** The copy that begins at the
+  tool was saved, and the card and the queue then named that copy while the machine ran the whole original.
+- **A setup's options no longer stay on the card for a program without a setup.** Opening a setup's file and then
+  choosing a file from this computer or the machine left the setup's work origin, probing and leveling set, and the
+  next start remembered them as the machine's. Such a program now gets the options last started on the machine.
+- **The page no longer dies** ("An unhandled error has occurred") when the chosen program is forgotten or changed
+  at an unlucky moment, also from another window, or when a dialog is closed before its script has loaded.
+- **A job that ran to its end is no longer taken for one that ended early** when its last moves were shorter than
+  the time between two status reports: that stopped the queue and offered a resume. Up to five seconds of cutting
+  (as estimated) may go unseen at the end.
+- **A machine that dropped the connection is no longer shown as running.** The Job card kept "Running" with a
+  countdown and held the resume offer back until the next connection; the state badge kept the last state.
+- **A queue entry no longer offers a retry for a job that finished.** When the connection came back and the machine
+  was still running the entry's job, the entry stayed failed; it is the running one again and counts when the job
+  has finished (the queue stays stopped). A failed entry whose piece is finished from the Job card (Resume at
+  line, or a start from a later tool of its file) is that run, not a second job beside it.
+- **Connecting while the machine is in alarm no longer leaves its travel limits unread** (and with them Start, Go
+  to, the air and the job options blocked) until the next connection: they are read once the alarm is over.
+- **An alarm without a message no longer shows the previous alarm's.** The banner (which was missing altogether
+  for a first alarm without a message, and with it Unlock) and the queue say "no message".
+- The queue's × field shows the number of runs that was taken, not what was typed and refused.
+- A job without probing reads "Starting…" before its first line, not "Probing", and a tool change that waits for
+  someone says so also then.
+- Jog, Go to, click-to-move and the air are refused while a program plays also when the machine reports Idle in
+  the middle of it (a dwell); a bed cleaning started then pauses the job first.
+
 ## [0.3.6] - 2026-12-12
 
 ### Fixed

@@ -8,11 +8,21 @@ namespace TinkerCNC.Host;
 /// <summary>
 /// Running a job again, also from one of its tool operations (<see cref="ProgramRestart"/>): after a job ended early,
 /// the chosen program is trimmed to begin at that operation, with probing off and the work origin kept, since the
-/// piece has not moved. The whole program stays at hand to go back to.
+/// piece has not moved. The whole program stays at hand to go back to, and so do the options it runs with
+/// (<see cref="WholeRunOptions"/>): what a restart switches off belongs to that one run.
 /// </summary>
 public sealed partial class JobControl
 {
     private SelectedProgram? _wholeProgram; // the program before it was trimmed for a restart
+    private JobStartOptions? _optionsBeforeRestart; // the options before a restart or resume switched probing off
+
+    /// <summary>
+    /// The options a run of the whole file has: those set here, with what a restart or a resume switched off (scan
+    /// margin, Z probe, leveling, the work origin) as it was before. They are what the whole file gets back, what a
+    /// setup stores and what is remembered for the machine.
+    /// </summary>
+    public JobStartOptions WholeRunOptions =>
+        _optionsBeforeRestart is { } before ? WithProbingOf(Options.Clone(), before) : Options;
 
     /// <summary>The tool operation the chosen program begins at, when it is a restart; null for the whole file.</summary>
     public ToolSegment? StartSegment { get; private set; }
@@ -53,7 +63,7 @@ public sealed partial class JobControl
     /// <summary>
     /// Begins the chosen program at the operation with that index (null or 0: the whole file). Beginning later
     /// switches scan margin, Z probe and leveling off and keeps the work origin; the options can be changed again
-    /// afterwards.
+    /// afterwards. Back at the whole file, those four are as they were before.
     /// </summary>
     public Task StartFromAsync(int? segmentIndex) =>
         ChooseAsync(WholeFileName ?? throw new LocalizedException(HostTexts.Of("Program.ChooseFirst")), () => BeginAt(segmentIndex));
@@ -80,8 +90,7 @@ public sealed partial class JobControl
             _wholeProgram = whole;
             StartSegment = segment;
             RestartDroppedLeveling |= Options.Leveling; // stays set when another operation is chosen next
-            Options.ScanMargin = Options.ZProbe = Options.Leveling = false;
-            Options.WorkOrigin = WorkOriginChoice.Keep;
+            SwitchProbingOff();
         }
         LastError = null;
         Show();
@@ -159,8 +168,7 @@ public sealed partial class JobControl
         ResumeHeightMap = heightMap;
         ResumeMeasuresTool = measureTool;
         ResumeToolMeasuredByLine = resume.ToolMeasuredByLine;
-        Options.ScanMargin = Options.ZProbe = Options.Leveling = false;
-        Options.WorkOrigin = WorkOriginChoice.Keep;
+        SwitchProbingOff();
         Show();
         _session.NotifyChanged();
     }
@@ -191,8 +199,38 @@ public sealed partial class JobControl
         _session.Note("Resume: the machine no longer follows a height map");
     }
 
+    /// <summary>
+    /// A restart or a resume begins where the piece already is: nothing is probed and the work origin stays. What was
+    /// set before is kept for the whole file (<see cref="WholeRunOptions"/>).
+    /// </summary>
+    private void SwitchProbingOff()
+    {
+        _optionsBeforeRestart ??= Options.Clone();
+        Options.ScanMargin = Options.ZProbe = Options.Leveling = false;
+        Options.WorkOrigin = WorkOriginChoice.Keep;
+    }
+
+    /// <summary>Other options take the place of those set here; a restart or resume that is chosen keeps its probing off.</summary>
+    private void TakeOptions(JobStartOptions options)
+    {
+        var restarting = _optionsBeforeRestart is not null;
+        _optionsBeforeRestart = null;
+        Options = options.Clone();
+        if (restarting) SwitchProbingOff();
+    }
+
+    private static JobStartOptions WithProbingOf(JobStartOptions options, JobStartOptions source)
+    {
+        (options.ScanMargin, options.ZProbe, options.Leveling, options.WorkOrigin) =
+            (source.ScanMargin, source.ZProbe, source.Leveling, source.WorkOrigin);
+        return options;
+    }
+
+    /// <summary>The whole file is chosen again, or another program: what the restart switched off is as it was before.</summary>
     private void ForgetRestart()
     {
+        if (_optionsBeforeRestart is { } before) WithProbingOf(Options, before);
+        _optionsBeforeRestart = null;
         _wholeProgram = null;
         StartSegment = null;
         RestartDroppedLeveling = false;

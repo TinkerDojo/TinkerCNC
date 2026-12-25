@@ -1,0 +1,68 @@
+@* The setup the chosen program runs with: its name and notes, whether the options on the card are those it has
+   stored, and saving them to it or putting them back. *@
+@inherits JobControlComponent
+@inject Toasts Toasts
+
+@{
+    if (Control.Setup is not { } setup) return; // another program was chosen meanwhile; the strip takes this away next
+    var changed = Control.SetupChanged;
+}
+<div class="setup-bar">
+    <div class="setup-bar-id">
+        <Icon Name="library" Size="20" />
+        <div class="setup-bar-text">
+            <a class="setup-bar-name" href="@SetupLinks.Of(setup.Id)" title="@T["Setups.Bar.OpenSetup"]">@setup.Name</a>
+            @if (setup.Notes.Length > 0)
+            {
+                <span class="setup-bar-notes">@setup.Notes</span>
+            }
+        </div>
+    </div>
+    <div class="setup-bar-save">
+        <div class="setup-bar-state">
+            @if (changed)
+            {
+                <span class="tag tag-warn" title="@T["Setups.Program.ChangedHint"]">@T["Setups.Program.Changed"]</span>
+            }
+            else
+            {
+                <span class="muted small setup-bar-saved"><Icon Name="check" Size="13" /> @T["Setups.Bar.Saved"]</span>
+            }
+        </div>
+        <button class="btn btn-sm @(changed ? "btn-primary" : "btn-ghost")" disabled="@(!changed || Control.IsBusy)"
+                title="@T["Setups.Bar.SaveHint"]" @onclick="Save">
+            <Icon Name="save" /> @T["Setups.Bar.Save"]
+        </button>
+        @if (changed)
+        {
+            <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Bar.RevertHint"]" @onclick="Revert">
+                <Icon Name="rotate" /> @T["Setups.Bar.Revert"]
+            </button>
+        }
+    </div>
+    @if (changed && FileCount > 1)
+    {
+        <p class="setup-bar-applies muted small">@T.Count("Setups.Bar.AppliesTo", FileCount)</p>
+    }
+</div>
+@if (_runner.Error is { } error)
+{
+    <p class="hint err">@T[error]</p>
+}
+
+@code {
+    private readonly ActionRunner _runner = new();
+
+    /// <summary>How many files the setup has: saving the options changes them for all of these.</summary>
+    [Parameter] public int FileCount { get; set; }
+
+    private void Save()
+    {
+        if (_runner.Run(Control.SaveChanges) && Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.OptionsSaved", setup.Name));
+    }
+
+    private void Revert()
+    {
+        if (_runner.Run(Control.RevertChanges) && Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.OptionsReverted", setup.Name));
+    }
+}

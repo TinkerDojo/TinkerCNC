@@ -15,14 +15,16 @@ const HEADER_BYTES = 12;
 const DEFAULT_TOOL_DIAMETER = 3.175;
 const MAX_TWEEN_MS = 1000;
 
+// The stage is the blue of app.css (--stage) in both themes, and on blue only beige and sand stand, never the
+// orange: lines are that file's dark-theme greys, the cutter is beige and its shank sand.
 const COLORS = {
-    background: 0x0b0e12,
-    grid: 0x1e252f,
-    gridCentre: 0x2f3946,
-    rapid: 0x8a95a5,
-    noTool: 0x5b6573,
-    shank: 0xb8c0cc,
-    flute: 0xf08a24,
+    background: 0x171a30,
+    grid: 0x2f3454,
+    gridCentre: 0x474c6e,
+    rapid: 0xa89c8a,
+    noTool: 0x7a7f99,
+    shank: 0xcfbe9e,
+    flute: 0xe6d5b7,
 };
 
 // Directions the camera looks from; Z is up like on the machine.

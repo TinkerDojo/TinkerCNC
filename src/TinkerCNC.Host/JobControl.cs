@@ -86,6 +86,9 @@ public sealed partial class JobControl
     private readonly SetupLibrary _library;
     private readonly IReadOnlyList<(Func<JobControl, bool> Blocks, Func<JobControl, Text> Reason)> _startRules;
     private int _busy;
+    private long? _optionsSetupId;          // the setup the options set here came from; null: the machine's own
+    private long? _optionsFileId;           // that setup's file the program was
+    private GCodeAnalysis? _optionsProgram; // the program they were last chosen for
 
     public JobControl(MachineSession session, JobTracker tracker, GCodeCache cache, JobOptionsStore store, SetupLibrary library,
         CameraService camera)
@@ -149,9 +152,9 @@ public sealed partial class JobControl
     /// <summary>Why a program can't be started right now, or null when it can.</summary>
     public Text? WhyNotStart => _startRules.FirstOrDefault(r => r.Blocks(this)) is { Reason: { } reason } ? reason(this) : null;
 
-    public bool CanPause => _session.Status?.IsPlaying == true && JobSuspension.HasState(_session.Status, "Run");
-    public bool CanResume => (JobSuspension.IsSuspended(_session.Status) || JobGate.IsHeld(_session.Status)) && !_session.BedCleaning.IsRunning;
-    public bool CanStop => _session.Status?.IsPlaying == true && !_session.BedCleaning.IsRunning;
+    public bool CanPause => _session.LiveStatus is { IsPlaying: true } status && JobSuspension.HasState(status, "Run");
+    public bool CanResume => _session.LiveStatus is { } status && (JobSuspension.IsSuspended(status) || JobGate.IsHeld(status)) && !_session.BedCleaning.IsRunning;
+    public bool CanStop => _session.LiveStatus?.IsPlaying == true && !_session.BedCleaning.IsRunning;
 
     /// <summary>Forgets the chosen program; the next start needs a new choice. Nothing changes while a job runs.</summary>
     public void Clear()
@@ -233,7 +236,7 @@ public sealed partial class JobControl
         await RunExclusiveAsync(JobControlPhase.Uploading, async () =>
         {
             var plan = Plan();
-            _store.Save(_session.Address, Options);
+            _store.Save(_session.Address, WholeRunOptions); // a restart's probing-off is not what the machine is set up with
             await SwitchMachineMapOffAsync();
             var progress = new Progress<UploadProgress>(p => { Upload = p; _session.NotifyChanged(); });
             await program.Source.PutOnMachineAsync(_session, progress);
@@ -293,19 +296,43 @@ public sealed partial class JobControl
     /// <summary>Continues a job that waits for the go (<see cref="WaitForGo"/>) or is paused.</summary>
     public Task ContinueAsync() => ResumeAsync();
 
-    /// <param name="setup">The setup it runs with: its options are used as saved. Any other program gets the Z probe
-    /// in its middle, as an offset from the previous program's corner means nothing for it.</param>
+    /// <param name="setup">The setup it runs with: its options are used as saved (the caller sets them). Without
+    /// one, see <see cref="ChooseWithoutSetup"/>.</param>
     /// <param name="file">The setup's file it is, when it is one.</param>
     private void Use(IProgramSource source, byte[] content, GCodeAnalysis analysis, Setup? setup, SetupFile? file)
     {
         Program = new SelectedProgram(source, content, analysis);
-        Setup = setup;
-        SetupFile = file;
         ForgetRestart();
-        if (setup is null && Options.ZProbe && !Options.ZProbeFromWorkOrigin && Program.Bounds is { } bounds) Options.ZProbeAtCenterOf(bounds);
+        if (setup is null) (setup, file) = ChooseWithoutSetup(Program);
+        else (_optionsSetupId, _optionsFileId) = (setup.Id, file?.Id);
+        (Setup, SetupFile) = (setup, file);
+        _optionsProgram = analysis;
         LastError = null;
         Show();
         _session.NotifyChanged();
+    }
+
+    /// <summary>
+    /// A program chosen without naming a setup. The one the options were last chosen for (run again, resumed, picked
+    /// once more) is what it was: its setup's file if it was one, with the options as they are and the Z probe where
+    /// it was set. Any other program gets the machine's own options when those set here are a setup's, and the Z
+    /// probe in its middle, as an offset from another program's corner means nothing for it.
+    /// </summary>
+    /// <returns>The setup and the file it is still, if any.</returns>
+    private (Setup? Setup, SetupFile? File) ChooseWithoutSetup(SelectedProgram program)
+    {
+        if (_optionsProgram?.HasLinesOf(program.Analysis) == true) return SetupOfOptions();
+        if (_optionsSetupId is not null) Options = _store.Get(_session.Address);
+        (_optionsSetupId, _optionsFileId) = (null, null);
+        if (Options.ZProbe && !Options.ZProbeFromWorkOrigin && program.Bounds is { } bounds) Options.ZProbeAtCenterOf(bounds);
+        return (null, null);
+    }
+
+    /// <summary>The setup the options came from and its file, as they are stored now; none once they are deleted.</summary>
+    private (Setup? Setup, SetupFile? File) SetupOfOptions()
+    {
+        if (_optionsSetupId is not { } setupId || _library.Find(setupId) is not { IsDeleted: false } setup) return (null, null);
+        return (setup, _optionsFileId is { } fileId && _library.FindFile(fileId) is { IsDeleted: false } file ? file : null);
     }
 
     /// <summary>The chosen program goes on the job's timeline, unless a job is running.</summary>
@@ -330,7 +357,7 @@ public sealed partial class JobControl
             foreach (var command in plan.Commands) await _session.SendAsync(command);
             var status = await _session.WaitForStatusAsync(s => s.IsPlaying || JobSuspension.HasState(s, "Alarm"), StartTimeout);
             // Not homed: the machine refuses with an alarm, which also drops the queued commands.
-            if (!status.IsPlaying) throw new LocalizedException(HostTexts.Of("Start.Alarm", _session.LastAlarm));
+            if (!status.IsPlaying) throw new LocalizedException(HostTexts.Of("Start.Alarm", _session.AlarmText));
             playing = true;
         }
         catch (TimeoutException)

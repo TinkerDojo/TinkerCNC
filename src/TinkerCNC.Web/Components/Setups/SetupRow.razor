@@ -1,0 +1,23 @@
+@* One setup in the list of setups: what it is at a glance, and the way to its page. *@
+
+<a class="setup-row" href="@SetupLinks.Of(Entry.Setup.Id)">
+    <SetupSummary Entry="Entry" Filter="@Filter">
+        <Tags>
+            @foreach (var machine in LoadedOn)
+            {
+                <span class="tag tag-accent">@T["Setups.Row.LoadedOn", machine]</span>
+            }
+        </Tags>
+    </SetupSummary>
+    <Icon Name="right" Size="18" />
+</a>
+
+@code {
+    [Parameter, EditorRequired] public SetupEntry Entry { get; set; } = default!;
+
+    /// <summary>What is being searched for: files whose names hold it are named on the row.</summary>
+    [Parameter] public string Filter { get; set; } = "";
+
+    /// <summary>The connected machines that have one of its files loaded.</summary>
+    [Parameter] public IReadOnlyList<string> LoadedOn { get; set; } = [];
+}

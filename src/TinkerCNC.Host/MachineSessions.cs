@@ -50,7 +50,16 @@ public sealed class MachineSession : IAsyncDisposable
     /// <summary>Why the connection failed or dropped, or null.</summary>
     public Text? Error { get; private set; }
     public StatusReport? Status { get; private set; }
+
+    /// <summary>
+    /// The status while connected, null otherwise: what the machine does now. After a connection dropped,
+    /// <see cref="Status"/> still holds the last report (a job "playing"), which says nothing about the machine since.
+    /// </summary>
+    public StatusReport? LiveStatus => State == SessionState.Connected ? Status : null;
+
     public DateTime? StatusUtc { get; private set; }
+
+    /// <summary>What the machine said about the alarm it is in; null when it said nothing, and once the alarm is over.</summary>
     public string? LastAlarm { get; private set; }
     public DateTime? ConnectedSinceUtc { get; private set; }
     public bool LogStatusReports { get; set; }
@@ -74,14 +83,16 @@ public sealed class MachineSession : IAsyncDisposable
         // The status of a connection that dropped stays to show what the machine did last, but says nothing about
         // the machine met now: one switched off in the middle of a job would be taken for playing it once more
         // until its first status arrives (a job that starts, and at once ends early, for everything that watches).
-        (Status, StatusUtc) = (null, null);
+        (Status, StatusUtc, LastAlarm) = (null, null, null);
         Append(LogKind.System, $"Connecting to {Address}…");
 
         var machine = MachineConnection.ForAddress(Address);
         machine.StatusReceived += s =>
         {
+            var alarmOver = IsAlarm(Status) && !IsAlarm(s);
             Status = s;
             StatusUtc = DateTime.UtcNow;
+            if (alarmOver) OnAlarmOver();
             if (LogStatusReports) Append(LogKind.Received, s.Raw, notify: false);
             Changed?.Invoke();
         };
@@ -160,6 +171,7 @@ public sealed class MachineSession : IAsyncDisposable
         static string W(char axis, double v) => v == 0 ? "" : $" {axis}{v.ToString("0.###", CultureInfo.InvariantCulture)}";
         var words = W('X', dx) + W('Y', dy) + W('Z', dz) + W('A', da);
         if (words.Length == 0) return;
+        if (IsIdleInProgram(Status)) throw new LocalizedException(JogRefusedInProgram);
         await SendAsync(MachineUnits.Millimetres);
         await SendAsync("G91 G0" + words);
         await SendAsync("G90");
@@ -173,8 +185,8 @@ public sealed class MachineSession : IAsyncDisposable
     {
         if (Limits.Travel is not { } travel)
             throw new LocalizedException(Limits.Error ?? HostTexts.Of("Limits.Unknown"));
-        if (Status is not { } status || !IsIdle(status))
-            throw new LocalizedException(HostTexts.Of("GoTo.NotIdle", Status?.State is { } state ? Text.Plain(state) : HostTexts.Of("State.Unknown")));
+        if (Status is not { } status || !IsFree(status))
+            throw new LocalizedException(HostTexts.Of("GoTo.NotIdle", NotFreeState(Status)));
         var plan = GoToPlanner.Plan(request, status, travel);
         if (!plan.IsValid) throw new LocalizedException(plan.Errors.Values.Aggregate((a, b) => HostTexts.Of("Text.Sentences", a, b)));
         foreach (var command in plan.Commands) await SendAsync(command);
@@ -182,6 +194,38 @@ public sealed class MachineSession : IAsyncDisposable
 
     public static bool IsIdle(StatusReport? status) =>
         status?.State?.StartsWith("Idle", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>
+    /// Idle with no program playing: only then may something be moved by hand. A machine can report Idle in the
+    /// middle of a program (a dwell, between two moves), and a move sent then would land in the job.
+    /// </summary>
+    public static bool IsFree(StatusReport? status) => IsIdle(status) && status?.IsPlaying != true;
+
+    /// <summary>Whether the head may be jogged: idle with no program playing, or still finishing a jog.</summary>
+    public static bool CanJogIn(StatusReport? status) => IsFree(status) || JobSuspension.HasState(status, "Jog");
+
+    /// <summary>Why the head is not jogged in the middle of a program, for the page and for a jog sent all the same.</summary>
+    public static Text JogRefusedInProgram => HostTexts.Of("Jog.RunningProgram");
+
+    /// <summary>Idle for the moment, in the middle of a program.</summary>
+    public static bool IsIdleInProgram(StatusReport? status) => IsIdle(status) && status?.IsPlaying == true;
+
+    public static bool IsAlarm(StatusReport? status) =>
+        status?.State?.StartsWith("Alarm", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>
+    /// The alarm is over: its message is not the next alarm's, and what the machine refused to answer while locked
+    /// (its travel, when the connection was made during the alarm) is asked for again.
+    /// </summary>
+    private void OnAlarmOver()
+    {
+        LastAlarm = null;
+        if (Limits.Travel is null) _ = Limits.LoadAsync();
+    }
+
+    /// <summary>What keeps the machine from being moved by hand, for messages: its state, or that it runs a program.</summary>
+    public static Text NotFreeState(StatusReport? status) =>
+        IsIdleInProgram(status) ? HostTexts.Of("State.RunningProgram") : status?.State is { } state ? Text.Plain(state) : HostTexts.Of("State.Unknown");
 
     /// <summary>The state the machine reports, as it reports it, for messages; "not reporting" without a status.</summary>
     public static Text StateOf(StatusReport? status) =>
@@ -346,6 +390,9 @@ public sealed class MachineSession : IAsyncDisposable
         var reply = await QueryAsync(MachineConfig.GetCommand(key), text => MachineConfig.IsReplyFor(text, key), TimeSpan.FromSeconds(5), ct);
         return MachineConfig.ValueIn(reply, key);
     }
+
+    /// <summary>What the machine said about its alarm, or that it said nothing, for messages.</summary>
+    public Text AlarmText => LastAlarm is { } alarm ? Text.Plain(alarm) : HostTexts.Of("State.NoAlarmMessage");
 
     /// <summary>For helpers such as <see cref="AirControl"/> whose state is part of the session.</summary>
     internal void NotifyChanged() => Changed?.Invoke();

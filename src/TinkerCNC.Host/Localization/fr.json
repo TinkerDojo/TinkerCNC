@@ -19,6 +19,9 @@
   "Job": {
     "Busy": "La demande précédente est encore en cours."
   },
+  "Jog": {
+    "RunningProgram": "La machine exécute un programme : le déplacement manuel n'est pas possible maintenant."
+  },
   "Limits": {
     "NoSoftLimits": "La configuration de la machine ne définit aucune limite logicielle (soft_endstop.x_min/y_min/z_min).",
     "ReadFailed": "Impossible de lire les limites de course : {0}",
@@ -95,7 +98,6 @@
     "HeadPositionOrigin": "« {0} » prend l'origine pièce à la position de la tête, qui, dans une file d'attente, est là où la tâche précédente s'est terminée. Définissez l'origine une fois à la main et laissez la configuration la conserver, ou utilisez le coin du plateau ou le palpeur XYZ.",
     "HeadPositionRepeat": "Cette tâche prend son origine pièce à la position de la tête, ce qui ne vaut que pour le passage lancé à la main : pour les suivants, la tête est là où le précédent s'est terminé. Utilisez le coin du plateau ou le palpeur XYZ pour des passages répétés, ou conservez l'origine.",
     "Job": "tâche",
-    "NoAlarmMessage": "aucun message",
     "NoSetup": "Ce fichier n'appartient à aucune configuration. Enregistrez-le dans une configuration depuis la carte de la tâche pour le conserver.",
     "NotReady": "La machine doit être prête ou exécuter une tâche pour lancer la file d'attente (état : {0}).",
     "OnlyFailedRetried": "Seule une entrée en échec peut être relancée.",
@@ -139,7 +141,9 @@
     "Transferring": "La machine est occupée par un transfert de fichier."
   },
   "State": {
+    "NoAlarmMessage": "aucun message",
     "NotReporting": "aucun état signalé",
+    "RunningProgram": "un programme est en cours",
     "Unknown": "inconnu"
   },
   "Text": {

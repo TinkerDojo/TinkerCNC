@@ -1,0 +1,112 @@
+@* Choosing a program from the setups, in two steps: the setup (found by name, notes or a file's name), then one of
+   its files. It opens on the setup that is loaded, so the next piece is one click away. *@
+@using TinkerCNC.Programs
+@inherits LiveComponent
+@inject SetupLibrary Library
+
+@{ var entries = Entries; }
+@if (entries.FirstOrDefault(e => e.Setup.Id == _openId) is { } open)
+{
+    <div class="list-tools">
+        <button class="btn btn-sm btn-ghost" @onclick="() => _openId = null"><Icon Name="left" /> @T["Setups.Pick.AllSetups"]</button>
+        <span class="spacer"></span>
+        <a class="small" href="@SetupLinks.Of(open.Setup.Id)">@T["Setups.Pick.SetupPage"]</a>
+    </div>
+    <div class="pick-head">
+        <SetupSummary Entry="open" />
+    </div>
+    <div class="pick-list">
+        @if (open.Files.Count == 0)
+        {
+            <p class="muted small pad">@T["Setups.Item.NoFilesHint"]</p>
+        }
+        @foreach (var file in open.Files)
+        {
+            var f = file.File;
+            <button class="pick-row @(f.Id == ActiveFileId ? "active" : "")" disabled="@(Busy || file.FileMissing || _runner.Busy)" @onclick="() => PickAsync(f)" @key="f.Id">
+                <span class="pick-name mono">
+                    @f.OriginalFileName
+                    @if (f.Id == ActiveFileId)
+                    {
+                        <span class="tag tag-accent">@T["Setups.File.Loaded"]</span>
+                    }
+                    @if (file.FileMissing)
+                    {
+                        <span class="tag tag-err">@T["Setups.File.Missing"]</span>
+                    }
+                </span>
+                <span class="muted small">@(file.Size is { } size ? ProgramFiles.Size(size) : "")</span>
+                <span class="muted small pick-date">@SetupTexts.Runs(T, f.RunCount, f.LastStartedUtc)</span>
+                <span class="pick-go"><BusyIcon Name="check" Busy="_runner.IsBusy(f.Id)" /> @(_runner.IsBusy(f.Id) ? T["Setups.File.Loading"] : T["Setups.File.Load"])</span>
+            </button>
+        }
+    </div>
+}
+else
+{
+    var shown = entries.Where(e => SetupSearch.Matches(e, _filter)).ToList();
+    <div class="list-tools">
+        <input class="input list-search" type="search" placeholder="@T["Setups.List.Search"]" aria-label="@T["Setups.List.Search"]"
+               @bind="_filter" @bind:event="oninput" />
+        <span class="muted small">@T.Count("Setups.List.Count", shown.Count)</span>
+        <span class="spacer"></span>
+        <a class="small" href="@SetupLinks.List">@T["Setups.Pick.SetupsPage"]</a>
+    </div>
+    <div class="pick-list">
+        @if (shown.Count == 0)
+        {
+            <p class="muted small pad">@(entries.Count == 0 ? T["Setups.Pick.Empty"] : T["Setups.List.NoMatch", _filter.Trim()])</p>
+        }
+        @foreach (var entry in shown)
+        {
+            var id = entry.Setup.Id;
+            <button class="pick-row setup-pick @(id == ActiveSetupId ? "active" : "")" @onclick="() => _openId = id" @key="id">
+                <SetupSummary Entry="entry" Filter="@_filter">
+                    <Tags>
+                        @if (id == ActiveSetupId)
+                        {
+                            <span class="tag tag-accent">@T["Setups.File.Loaded"]</span>
+                        }
+                    </Tags>
+                </SetupSummary>
+                <Icon Name="right" Size="18" />
+            </button>
+        }
+    </div>
+}
+
+@code {
+    private readonly ActionRunner _runner = new();
+    private IReadOnlyList<SetupEntry>? _entries;
+    private long? _openId;
+    private string _filter = "";
+
+    /// <summary>A file was chosen.</summary>
+    [Parameter] public EventCallback<SetupFile> OnPick { get; set; }
+
+    /// <summary>Choosing is off while a job is being started.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>The setup and the file loaded right now, highlighted; the list opens on that setup.</summary>
+    [Parameter] public long? ActiveSetupId { get; set; }
+    [Parameter] public long? ActiveFileId { get; set; }
+
+    private IReadOnlyList<SetupEntry> Entries => _entries ??= Library.List(includeDeleted: false);
+
+    protected override void OnInitialized()
+    {
+        _openId = ActiveSetupId;
+        Library.Changed += Reload;
+    }
+
+    protected override void OnDispose() => Library.Changed -= Reload;
+
+    private void Reload()
+    {
+        _entries = null;
+        RequestRender();
+    }
+
+    /// <summary>Loading takes a moment for a large file: its row shows it until the pick has been dealt with.</summary>
+    private Task PickAsync(SetupFile file) => _runner.RunAsync(() => OnPick.InvokeAsync(file), file.Id);
+}

@@ -65,13 +65,15 @@ The **Job** card on a machine's page shows the job that is running, or the progr
 program: one of a setup's files, one in the machine's programs folder (listed with `ls`) or a file from this
 computer (uploaded to `/sd/gcodes/` when the job starts, replacing a file of that name). The program is set up in
 one place: the options on the left, and on the right what starting will do, step by step, the estimated time, why
-it can't start yet, the **Start job** button and the exact commands. The options are those of the machine
-(remembered per machine in `job-options.json` in the data folder), or of the setup the file was loaded from:
+it can't start yet, the **Start job** button and the exact commands. The options are those of the machine (the
+ones last started on it, remembered per machine in `job-options.json` in the data folder), or of the setup the file
+was loaded from; a program without a setup that is chosen after a setup's file gets the machine's back:
 
 - **work origin**: keep it, the bed's reference corner (`anchor1`), the head position plus an offset, or probe the
   stock's corner with the XYZ probe block;
 - **auto Z probe**: measure the stock's top at an offset from the program's corner (path origin) or the work origin;
-  switched on, or with another program chosen, it probes in the middle of the program's area;
+  switched on, or with another program chosen, it probes in the middle of the program's area (the same program
+  chosen again, as by **Run again** or a resume, keeps its point, and its setup);
 - **auto leveling**: probe a grid of 2–15 × 2–15 points over the program's area;
 - **scan margin**: trace the program's outline first;
 - **record a time-lapse**: from the moment the machine plays until it stops, the camera records one frame every
@@ -100,28 +102,53 @@ again from T…** (also for a job started on the machine itself, from the file d
 
 A **setup** is a named set of start options (work origin, Z probe, leveling, scan margin, time-lapse, job modes)
 with notes and the G-code files that run with it, shared by all machines (job modes a machine doesn't have are left
-out when it runs there). One setup, many files: the same job cut with a different file per piece. Setups are picked
-under **Setups** when choosing a program on a machine's page (click a file), and managed there or on the
-**Setups** page (which also creates a setup with the default options and its first files). With a machine
-connected, the **Setups** page also sends files there: **Load** makes a file that machine's program with the
-setup's options and opens its page, **Queue** adds one run to the end of its queue; with several machines
-connected a list chooses which one:
+out when it runs there). One setup, many files: the same job cut with a different file per piece.
+
+The **Setups** page lists the setups, one row each: name, notes, number of files, the options in a few words, when
+it was last started, and on which connected machine it is loaded. The list is sorted by last use (a start or a
+change, whichever is later) or by name; the search looks in names, notes and file names and names the files that
+match. **New setup** creates one with the default options and, optionally, its first files. A row opens the
+**setup's page**:
+
+- **Name and notes…** renames it and changes its notes; **Delete…** (confirmed with a second click) moves it with
+  its files to the deleted ones;
+- **Files**: each file with its size, when it was last changed and how often it was started (counted once the
+  machine reports it playing). With a machine connected (with several, a list chooses which one), **Open** makes a
+  file that machine's program and goes to its Job card, **Queue** adds one run to the end of its queue, and
+  **Queue all files** adds every file with the number of runs typed. The two icons replace a file's G-code (the
+  options stay, the previous copy is deleted) and delete it; **Add files…** adds more;
+- **Start options**: every option with its values, in words. They are edited on a machine's Job card, where the
+  program and the machine's own job modes are in view; **Edit on …** opens the file started last there.
+
+On the **Job card**, a program from a setup shows the setup above it: name (a link to its page), notes, and whether
+the options on the card are those the setup has stored:
+
+- **Save options** stores them in the setup, for all its files; **Revert** puts the stored ones back. Both are
+  offered only while the options differ;
+- the arrows and the list beside them go to the setup's previous, next or any other file: the next piece. The
+  options stay as they are set, saved or not;
+- a file of *another* setup comes with that setup's options. When that would replace options that were changed and
+  not saved, the dashboard asks first: save them, load without saving, or stay;
+- **Save to a setup…** (for a program that has none; **Save to another setup…** otherwise) adds the file to an
+  existing setup, either running it with that setup's options or storing the options as set here in the setup, or
+  creates a new setup with these options and this file as its first. Afterwards the card's options and the setup's
+  agree. Names are unique, ignoring case: a taken name is refused. While a later tool or a resume is chosen, it is
+  the whole file that is saved, with the options of a whole run; the restart stays chosen for its one run;
+- a file that runs with a setup's options without being one of its files (a queued one-off) can be kept in the
+  setup.
+
+When choosing a program on a machine's page, **Setups** shows the setups first and, after a click, the files of
+one; it opens on the setup that is loaded.
+
+Storage and deletion:
 
 - each file keeps its own copy in `programs/` in the data folder, named after the original file with a GUID before
   the extension (`my part_<guid>.nc`), so files of the same name can belong to different setups or the same one. The
   database (tables `setups` and `setup_files` in `tinkercnc.db`, one column per option) stores only that file name,
   so the data folder can move. Starting a file uploads it under its original name;
-- loading a file restores the setup's options exactly as saved; after a change the card offers **Save** (update the
-  setup) and **Save…** (a dialog: add the file to an existing setup, optionally with the options as set, or create a
-  new setup with these options and this file as its first). Names are unique, ignoring case; a taken name asks first
-  and moves the other setup to the deleted ones;
-- **Manage** on a setup renames it, changes its notes, adds files, and on each file replaces its G-code (the options
-  stay, the previous copy is deleted) or deletes it; **Delete…** moves the setup with its files to the deleted ones;
-- deleting (confirmed with a second click) keeps everything: **Show deleted** lists deleted setups and files with
-  **Restore** (a setup under a new name when the old one is taken meanwhile) and **Delete forever**;
-- the list shows how often each setup and each file was started and when last (counted once the machine reports it
-  playing), and the setup's options in a few words. Options are edited on a machine's page, where the machine's own
-  job modes are known.
+- deleting keeps everything: **Show deleted** lists deleted setups (on the Setups page) and deleted files (on a
+  setup's page) with **Restore** (a setup under a new name when the old one is taken meanwhile) and
+  **Delete forever**.
 
 Saved programs of earlier versions become one setup with one file each when the database is migrated.
 
@@ -165,7 +192,12 @@ with a second click), a start the machine refused, the connection lost, or a job
 operation. The entry stays, marked failed with the reason, with **Retry** from the beginning or from a tool operation
 (the interrupted one is preselected; the retry uploads the trimmed copy described under **Start from**) and
 **Remove**; **Start queue** then goes on. Finished entries drop off and count towards "n of m jobs done"; the ×
-button clears the queue and the count.
+button clears the queue and the count. A failed entry does not stay failed when its piece gets finished after all:
+when the connection comes back and the machine is still running the entry's job, the entry is the running one
+again and counts once the job has finished (the queue stays stopped until started again); and a resume at the line,
+or a start from a later tool, of the entry's file from the Job card is that entry's run. A job counts as finished
+when at most five seconds of cutting (as estimated) were left after the last line the machine reported: the line
+is only read with every status report.
 
 **Stop queue** leaves the machine in a known state: once the running job has ended (its entry is marked "Stopped"),
 the machine is reset (Ctrl-X: it drops the moves and commands it still held and locks itself in an alarm), unlocked
@@ -345,6 +377,19 @@ another computer, the setting explains that it is unavailable.
   program's lines before that one; waiting for the probe to be inserted counts as paused. It is stored in
   `operation_runs` under `prep:` + a hash of the queued commands and steps, so the same probing (e.g. a saved
   program) gets its measured time the next time. Jobs started elsewhere show no probing part.
+
+## Appearance
+
+The dashboard has two themes. **Light** is blue on beige, with orange for what matters now (the primary button,
+what is loaded or connected, the time that is left); what stands on orange is beige. **Dark** is beige on blue
+and nothing else: there the primary button and the marks are beige. Orange and blue are never put together: the
+navigation, the tool rail and what stands behind pictures and code (camera, 3D views, console, G-code) are blue
+in both themes and carry only beige and sand. The theme follows the system's setting; **Settings → Appearance**
+picks light or dark for this browser instead (kept in the browser's local storage, key `tinkercnc.theme`). Green,
+amber and red say what state the machine is in; red is a tint with a line or, for an alarm, an area with white on
+it. The typeface is Outfit, shipped with the app (`wwwroot/fonts`, SIL Open Font License), so nothing is
+loaded from the internet. All colours are variables at the top of `wwwroot/app.css`; the 3D views (`wwwroot/js`)
+and the tool colours (`ToolPalette`) name theirs to match.
 
 ## Language
 

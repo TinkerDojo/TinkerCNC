@@ -13,6 +13,9 @@ public sealed record Setup(
     DateTime? LastStartedUtc, int RunCount, DateTime? DeletedUtc)
 {
     public bool IsDeleted => DeletedUtc is not null;
+
+    /// <summary>When it was last started or changed, whichever is later: lists put the latest first.</summary>
+    public DateTime LastUsedUtc => LastStartedUtc is { } started && started > UpdatedUtc ? started : UpdatedUtc;
 }
 
 /// <summary>A G-code file of a <see cref="Setup"/>, with its own copy in the setup files folder.</summary>

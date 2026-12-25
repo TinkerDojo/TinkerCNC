@@ -10,6 +10,7 @@ const CLOSE_UP = 2.5;        // double-click zoom
 
 /** <labelSelector> finds the zoom level text near the stage; it is looked up each time, as it comes and goes. */
 export function createZoomView(stage, labelSelector) {
+    if (!stage) return null; // the page was left before this script had loaded
     return new ZoomView(stage, labelSelector);
 }
 

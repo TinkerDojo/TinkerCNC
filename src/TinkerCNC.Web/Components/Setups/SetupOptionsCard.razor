@@ -1,0 +1,47 @@
+@* A setup's start options, every one in words. They are edited on a machine's Job card, with a program and the
+   machine in view; the button takes one of the setup's files there. *@
+@using TinkerCNC.Programs
+
+<section class="card">
+    <div class="card-head">
+        <h2><Icon Name="settings" /> @T["Setups.StartOptions"]</h2>
+        @if (OnEdit.HasDelegate)
+        {
+            <div class="head-tools">
+                <button class="btn btn-sm btn-ghost" disabled="@(!CanEdit)" title="@T["Setups.Options.EditHint"]" @onclick="OnEdit">
+                    <Icon Name="pencil" /> <span class="btn-text">@(Machine is null ? T["Setups.Options.Edit"] : T["Setups.Options.EditOn", Machine])</span>
+                </button>
+            </div>
+        }
+    </div>
+    <dl class="option-readout">
+        @foreach (var line in StartOptionsText.Lines(Setup.Options))
+        {
+            <div class="@(line.On ? "" : "off")">
+                <dt>@T[line.Label]</dt>
+                <dd>@T[line.Value]</dd>
+            </div>
+        }
+    </dl>
+    @if (FileCount > 0)
+    {
+        <p class="hint muted">@T.Count("Setups.Options.AppliesTo", FileCount)</p>
+    }
+    <p class="hint muted">@T["Setups.Options.EditedWhere"]</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public Setup Setup { get; set; } = default!;
+
+    /// <summary>How many files run with these options.</summary>
+    [Parameter] public int FileCount { get; set; }
+
+    /// <summary>The machine the options would be edited on; null without a connected one.</summary>
+    [Parameter] public string? Machine { get; set; }
+
+    /// <summary>Whether a file can be taken to that machine right now.</summary>
+    [Parameter] public bool CanEdit { get; set; }
+
+    /// <summary>Editing was asked for; without it there is no button (a deleted setup).</summary>
+    [Parameter] public EventCallback OnEdit { get; set; }
+}

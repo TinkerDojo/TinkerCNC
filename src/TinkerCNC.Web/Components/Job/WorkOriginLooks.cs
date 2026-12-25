@@ -20,4 +20,13 @@ public static class WorkOriginLooks
     };
 
     public static WorkOriginLook For(WorkOriginChoice choice) => All[choice];
+
+    /// <summary>The choice with the values it takes, in words.</summary>
+    public static Text Describe(JobStartOptions options)
+    {
+        var look = For(options.WorkOrigin);
+        return look.Offset ? Texts.Of("Setups.Options.Origin.Offset", look.Label, StartOptionsText.Exact(options.OriginOffsetX), StartOptionsText.Exact(options.OriginOffsetY))
+            : look.ProbeBlock ? Texts.Of("Setups.Options.Origin.Block", look.Label, StartOptionsText.Exact(options.XyzProbeHeight), StartOptionsText.Exact(options.XyzProbeToolDiameter))
+            : look.Label;
+    }
 }

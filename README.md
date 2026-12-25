@@ -15,14 +15,24 @@
   <a href="https://github.com/TinkerDojo/TinkerCNC/releases/latest"><img src="https://img.shields.io/github/v/release/tinkerdojo/tinkercnc?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
-  <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux%20(server)-lightgrey" alt="Windows, macOS, Linux (server)">
+  <img src="https://img.shields.io/badge/tested-Windows%20%2B%20Makera%20Z1-2ea44f" alt="Tested: Windows with a Makera Z1">
+  <img src="https://img.shields.io/badge/untested-macOS%20%7C%20Linux%20%7C%20Docker-lightgrey" alt="Untested: macOS, Linux, Docker">
 </p>
 
 > \* TinkerCNC is an independent community project. It is not affiliated with, endorsed by or supported by
 > Makera. "Makera" and "Z1" are trademarks of their owner and appear in this README only to say which machine
 > TinkerCNC is made for. See [Compatibility](#compatibility) and [License and trademarks](#license-and-trademarks).
 
-![TinkerCNC in 40 seconds, against the simulated machine: open the machine, start the camera, load a file from a setup, choose the work origin, start the job and watch it in the 3D toolpath and on the tool timeline, queue two more files, open the controls, collapse the navigation and end on the Setups page](docs/images/demo.gif)
+> [!WARNING]
+> **You use TinkerCNC at your own risk.** It moves a machine tool. It comes as it is, without any warranty, and
+> neither its author nor its contributors are liable for any damage or injury from using it: to the machine, to
+> tools and workpieces, to anything around them, or to you. See [Safety and liability](#safety-and-liability).
+>
+> **Only the Windows app has been tested with a real machine, a Makera Z1.** That is the Windows installer and the
+> portable Windows build. The macOS installer, running from source on macOS or Linux, the container image (Docker)
+> and the Z1 Pro are untested. See [What is tested](#what-is-tested).
+
+![TinkerCNC in 45 seconds, against the simulated machine: connect, start the camera, open a setup and one of its files on the machine, choose the work origin and save it to the setup, go on to the setup's next file, start the job and watch it in the 3D toolpath and on the tool timeline, queue two more files from the setup's page, open the controls, and switch to the dark theme](docs/images/demo.gif)
 
 <p align="center"><sub>Recorded against the bundled machine simulator, sped up. Every screen is the current dashboard.</sub></p>
 
@@ -49,13 +59,13 @@ also as system notifications when no tab is open. A job started on the machine i
 
 ### Run batches without walking back to the computer
 
-![The Setups page: a setup with its files, each with Load and Queue for the connected machine](docs/images/setups.png)
+![A setup's page: its files, each opened or queued on the connected machine, and its start options in words](docs/images/setups.png)
 
-A setup keeps the start options once and any number of G-code files, one per piece. Load or queue them from the
-Setups page or the machine's page. The **queue** runs them one after the other; every job you start is its first
-entry, and each further one waits for the go at the machine's own button (or **Resume** here) before anything
-moves, so the piece can be swapped. A job that fails stops the queue and can be retried from the tool operation it
-was in.
+A setup keeps the start options once and any number of G-code files, one per piece. Open or queue them from the
+setup's page, and go from one piece to the next on the machine's Job card. The **queue** runs them one after the
+other; every job you start is its first entry, and each further one waits for the go at the machine's own button
+(or **Resume** here) before anything moves, so the piece can be swapped. A job that fails stops the queue and can
+be retried from the tool operation it was in.
 
 ### Pick up where it stopped
 
@@ -74,10 +84,12 @@ collapses to icons when you want the room.
 
 ### And the rest
 
-- **Runs where you are.** Windows and macOS installers with automatic updates, a container image for a Linux box
-  or Raspberry Pi next to the machine, or `dotnet run`; open the dashboard from any browser, tablet or phone on your
-  network.
+- **A Windows app, and more to try.** The Windows installer (with automatic updates) and the portable build are
+  what is tested. A macOS installer, a container image for a Linux box or Raspberry Pi next to the machine, and
+  `dotnet run` exist too, [untested](#what-is-tested). The dashboard can be opened from any browser, tablet or
+  phone on your network.
 - **Speaks your language.** English, German, French and Italian, following the browser or the system.
+- **Light or dark.** Two themes from one palette, following the system or chosen under Settings.
 - **Camera.** Live picture shared by every viewer, snapshots, MP4 recordings, and a time-lapse of every job you ask
   for.
 - **Familiar if you have used a G-code sender** such as UGS, Candle or bCNC: TinkerCNC plays that role for the Z1,
@@ -85,12 +97,30 @@ collapses to icons when you want the room.
 - **Made to be hacked on.** A C# protocol library (also on NuGet), host services without any UI, a CLI, a full
   machine simulator and a test suite: everything can be developed and tested without hardware.
 
-## Where it stands
+## What is tested
 
-TinkerCNC is young and moves quickly; version numbers are 0.x for a reason.
+TinkerCNC is young and moves quickly; version numbers are 0.x for a reason. One person develops it and uses it on
+one machine, so "tested" means exactly this:
 
-- **Used on a real Z1** for everyday jobs: connecting, jogging, starting jobs with the Z probe and auto leveling,
-  the queue with the go at the machine's button, restarts from a tool operation and resumes after a stop.
+| What | Status |
+|---|---|
+| **Windows installer** (`TinkerCNC-win-x64-Setup.exe`) with a **Makera Z1** | **Tested**: in everyday use on a real machine |
+| **Windows portable build** (`TinkerCNC-win-x64-Portable.zip`) with a **Makera Z1** | **Tested** on a real machine |
+| macOS installer (`.pkg`, Apple silicon and Intel) | **Untested.** Built by the release workflow, never run with a machine |
+| From source with `dotnet run` (Windows, macOS, Linux) | **Untested with a real machine.** Used for development, against the simulator |
+| Container image (Docker; `linux/amd64`, `linux/arm64`) | **Untested.** Built by the release workflow, never run with a machine |
+| Makera Z1 Pro | **Untested.** Expected to work like the Z1 |
+
+Take anything that is not in the table as untested too. CI builds the app and runs the test suite against the
+bundled simulator on Windows, macOS and Linux, so the untested builds are expected to start. Whether they drive a
+real machine correctly, nobody has checked yet. If you try one, please send a
+[machine test report](../../issues/new?template=machine_report.yml) and say how you ran it; what works and what
+does not are equally useful.
+
+From the use on the Z1, with the Windows app:
+
+- **In everyday use:** connecting, jogging, starting jobs with the Z probe and auto leveling, the queue with the go
+  at the machine's button, restarts from a tool operation and resumes after a stop.
 - **Fixed from that use in 0.3.3:** a queued job probes Z exactly where its setup says; the height map of an
   earlier leveled job is cleared before a start that measures the stock anew; a resumed job waits four seconds
   for the spindle instead of over an hour. The [changelog](CHANGELOG.md) has the details.
@@ -103,10 +133,8 @@ TinkerCNC is young and moves quickly; version numbers are 0.x for a reason.
   lines, and Stop queue leaves the machine reset, unlocked and homed.
 - **Fixed from that use in 0.3.6:** a leveled job whose program takes the tool into the cut along upright arcs
   (`G18`, `G19`) can be resumed on its height map.
-- **Not yet tried:** a Z1 Pro. A [machine test report](../../issues/new?template=machine_report.yml) would be very
-  welcome.
 
-It controls a machine tool, so read the [safety note](#compatibility) before the first job.
+It controls a machine tool, so read [Safety and liability](#safety-and-liability) before the first job.
 
 ## Features
 
@@ -118,7 +146,7 @@ It controls a machine tool, so read the [safety note](#compatibility) before the
 | Toolpath | 3D toolpath coloured by tool, drawn in the machine at the work origin with the stock under it; Live (cut so far) and Preview (the whole job) |
 | Air | The Z1's spindle blower on/off, and bed cleaning in 1–3 passes that pauses and resumes a running job |
 | Start a job | Programs from this computer (drag and drop), the machine's SD card or a setup's files; work origin, XYZ probe block, auto Z probe, auto leveling, scan margin, job modes, time-lapse recording; a step-by-step summary and the commands before starting; an earlier job's height map cleared when the stock is measured anew |
-| Setups | Named start options with notes and any number of G-code files; a Setups page to manage them and to load or queue a file on a connected machine; replacing files, soft delete and restore, run counts |
+| Setups | Named start options with notes and any number of G-code files; a searchable list and a page per setup to manage its files, read its options and open or queue files on a connected machine; on the Job card the setup with Save options and Revert, and its other files one click away; replacing files, soft delete and restore, run counts |
 | Job queue | Files queued per machine with a setup's options and repeat counts; a job started on the Job card is the queue's first entry, its repeats can be raised while it runs; every further job waits for the go (the machine's button or Resume) before it moves; failures stop the queue with a retry from the interrupted tool operation; unchanged files are not uploaded again (MD5) |
 | Restart and resume | Start from any tool operation; where a running job is gets stored per machine (every 30 s, and at once when it ends early), so after an E-stop, alarm or power cut it resumes at that line, also after reopening the app; a leveled job resumes on its height map, the tool is measured again and goes back into the cut at the program's own way-down feed |
 | Running job | Running file detection (also for jobs started on the machine), download cache by MD5, per-line time estimate, progress and remaining time scaled by the feed override |
@@ -126,25 +154,33 @@ It controls a machine tool, so read the [safety note](#compatibility) before the
 | Notifications | Manual tool changes to confirm (`M490.2`), alarms and the queue's go, collected server-side; optionally as the system's own notifications |
 | Feedback | Loading states instead of a frozen page, a short confirmation after every save, load and queue, a second click before anything is emptied or stopped, dialogs that work from the keyboard |
 | Layout | Collapsible navigation, panels that slide in from a tool rail, a start bar that stays in reach on tablets and phones |
+| Appearance | A light and a dark theme from one palette, following the system or chosen under Settings; the typeface is shipped with the app |
 | Languages | English, German, French and Italian, from the browser's or system's language or chosen under Settings |
 | Camera | Live MJPEG from the machine's camera, snapshots, MP4 recordings (H.264 encoded in-process, no ffmpeg), one-frame-a-second time-lapses of jobs that play 30× faster, time-lapse playback with seek |
-| Desktop app | Own window (WebView2 / WebKit), per-user install without admin rights, in-app updates via Velopack |
-| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 323 tests |
+| Desktop app | Own window (WebView2 on Windows; WebKit on macOS, untested), per-user install without admin rights, in-app updates via Velopack |
+| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 352 tests |
 
 The complete feature reference is in [`docs/features.md`](docs/features.md).
 
 ## Quick start
 
-### Installer (Windows, macOS)
+### Windows (tested)
 
-Download `TinkerCNC-win-x64-Setup.exe` or the macOS `.pkg` from the
-[latest release](https://github.com/TinkerDojo/TinkerCNC/releases/latest) and run it. The app installs per user,
-opens in its own window and updates itself from later releases. Unsigned builds make Windows SmartScreen warn once
-and make macOS ask you to allow the app in System Settings (see [`docs/releases.md`](docs/releases.md)).
+Download `TinkerCNC-win-x64-Setup.exe` from the
+[latest release](https://github.com/TinkerDojo/TinkerCNC/releases/latest) and run it. The app installs per user
+without admin rights, opens in its own window and updates itself from later releases. Or take
+`TinkerCNC-win-x64-Portable.zip`, unpack it anywhere and start `TinkerCNC.exe`: nothing is installed. The builds
+are not signed, so Windows SmartScreen warns the first time ("More info", then "Run anyway").
 
-### From source (Windows, macOS, Linux)
+### macOS (untested)
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download), then:
+The same release has a `.pkg` for Apple silicon and one for Intel Macs. They are built automatically and have never
+been run with a machine. macOS asks you to allow the unsigned app in System Settings
+(see [`docs/releases.md`](docs/releases.md)).
+
+### From source (untested with a real machine)
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download), then, on Windows, macOS or Linux:
 
 ```sh
 git clone https://github.com/TinkerDojo/TinkerCNC.git
@@ -155,15 +191,16 @@ dotnet run --project src/TinkerCNC.Web          # dashboard at http://localhost:
 To reach the dashboard from other devices on your network, start it with `--urls http://0.0.0.0:5185`. It has no
 login and can move the machine, so do that only on a network you trust.
 
-### Container (Linux server, Raspberry Pi)
+### Container for a Linux server or Raspberry Pi (untested)
 
 ```sh
 docker run -d --name tinkercnc --network host -v tinkercnc-data:/data ghcr.io/tinkerdojo/tinkercnc:latest
 ```
 
 Images for `linux/amd64` and `linux/arm64` are published with every release; [`compose.yaml`](compose.yaml) holds
-the same setup. Host networking lets the container hear the machines' discovery broadcasts; with `-p 5185:5185`
-instead, add machines by address. The dashboard then serves the whole network, and it has no login.
+the same setup. They have never been run with a machine. Host networking lets the container hear the machines'
+discovery broadcasts; with `-p 5185:5185` instead, add machines by address. The dashboard then serves the whole
+network, and it has no login.
 
 ### Command line and library
 
@@ -189,15 +226,31 @@ open-source firmware the Z1 shares its command set with and what the machine its
 
 | Machine | Status |
 |---|---|
-| Makera Z1 | Developed against and used on it: connecting, status, console, jog, the air output, jobs started with the Z probe and auto leveling, the queue, restarts and resumes. |
+| Makera Z1 | Developed against and used on it, with the Windows app: connecting, status, console, jog, the air output, jobs started with the Z probe and auto leveling, the queue, restarts and resumes. |
 | Makera Z1 Pro | Expected to work like the Z1 (same firmware line and protocol); not yet tried on one. A [machine test report](../../issues/new?template=machine_report.yml) from a Z1 Pro would be very welcome. |
+
+Which builds have been run with a machine is listed under [What is tested](#what-is-tested).
 
 Not implemented yet: the native USB transport and compressed (`.lz`) uploads. Open points are listed in
 [`docs/protocol.md`](docs/protocol.md#limitations-and-open-questions).
 
-**Safety.** TinkerCNC controls machine tools. Check every program, origin and setting before running it, keep the
-emergency stop within reach, and expect the time estimates to differ from the machine. The software comes with no
-warranty; you use it at your own risk.
+## Safety and liability
+
+TinkerCNC controls a machine tool. A wrong origin, a wrong option or a bug can break a tool, ruin a workpiece,
+damage the machine or hurt someone.
+
+- Check every program, work origin and start option before you start a job. The dashboard says what starting will
+  do; it cannot know whether that is right for what is on the bed.
+- Keep the emergency stop within reach and stay with the machine while it runs, also when a queue or a resumed job
+  moves it.
+- Take the time estimates, the drawn toolpath and the machine views as aids. They can differ from what the machine
+  does.
+- Open the dashboard to your network only if you trust everyone on it: it has no login and can move the machine.
+
+**No warranty and no liability.** TinkerCNC is provided as it is, without warranty of any kind. You use it entirely
+at your own risk. Neither the author nor the contributors are liable for any damage, loss or injury that comes from
+using it or from not being able to use it, including damage to the machine, to tools, workpieces and other
+property. The full terms are sections 7 and 8 of the [Apache License 2.0](LICENSE).
 
 ## How it is built
 
@@ -236,7 +289,7 @@ are typed records dispatched through visitors, so adding a packet type never tou
 
 Ideas rather than promises; pick one up if you like:
 
-- confirmation from Z1 Pro owners that everything behaves the same
+- test reports from macOS, Linux and container users, and from Z1 Pro owners
 - the height map on screen: whether auto leveling is active, and a button to clear it
 - native USB transport and compressed (`.lz`) uploads
 - a login for the dashboard, so it can safely be opened to a whole network

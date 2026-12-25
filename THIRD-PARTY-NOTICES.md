@@ -17,6 +17,7 @@ permits redistribution together with this Apache-2.0 licensed software.
 | [Velopack](https://velopack.io) | installer and updates | MIT | © Velopack Ltd. |
 | [Photino.NET](https://www.tryphotino.io) / Photino.Native | the app window | Apache-2.0 | © TryPhotino |
 | [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) loader (Windows) | web view in the window | BSD-3-Clause (loader); the runtime is part of Windows | © Microsoft Corporation |
+| [Outfit](https://github.com/Outfitio/Outfit-Fonts) typeface (`src/TinkerCNC.Web/wwwroot/fonts`) | the dashboard's type | SIL Open Font License 1.1, see `wwwroot/fonts/OFL.txt` | © 2021 The Outfit Project Authors |
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (with Skia) | decoding camera frames for MP4 recordings | MIT (SkiaSharp); BSD-3-Clause (Skia) | © Microsoft Corporation (SkiaSharp); © Google LLC (Skia) |
 
 ## Models

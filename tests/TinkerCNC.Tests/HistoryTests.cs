@@ -194,6 +194,19 @@ public class MachineLineTests
         Assert.Equal((0, false), (started.Line, started.FirmwareMove));
     }
 
+    [Theory]
+    [InlineData(3, false)] // the last move, 0.5 mm in half a second, ran between two status reports
+    [InlineData(4, false)]
+    [InlineData(2, true)]  // a minute of cutting was still to come
+    [InlineData(1, true)]
+    public void A_job_ended_early_only_when_more_than_a_moment_of_cutting_was_left(int lastLineSeen, bool endedEarly)
+    {
+        var analysis = GCodeEstimator.Analyze("M6 T1\nG1 X60 F600\nG1 Y600 F600\nG1 X60.5 F60\nG0 Z10\nM5");
+        Assert.Equal(4, analysis.Segments[^1].LastFeedLine);
+
+        Assert.Equal(endedEarly, Host.JobTracker.EndedEarly(analysis, lastLineSeen));
+    }
+
     [Fact]
     public void Operations_know_their_last_feed_move()
     {

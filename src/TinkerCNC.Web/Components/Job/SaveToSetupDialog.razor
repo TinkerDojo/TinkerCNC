@@ -1,52 +1,71 @@
-@* Saving the chosen program: as a file of an existing setup (optionally with the options as set now), or as a new setup. *@
+@* Saving the chosen program to a setup: as a file of an existing one (which then gives it its options, or takes the
+   options as set here), or as the first file of a new one. Afterwards the program's options and its setup's agree. *@
 @using TinkerCNC.Programs
 @inherits JobControlComponent
 @inject SetupLibrary Library
 
 @{
-    var program = Control.Program!;
-    var setups = Library.List(includeDeleted: false).Select(e => e.Setup).ToList();
+    // The whole file is what is saved, also while a later tool or a resume is chosen.
+    if (Control.WholeFileName is not { } fileName) return; // forgotten meanwhile
+    var others = Others();
+    var chosen = others.FirstOrDefault(e => e.Setup.Id == _setupId) ?? others.FirstOrDefault();
 }
-<Dialog Title="@T["Setups.SaveTo.Title"]" Icon="save" OnClose="OnClose">
+<Dialog Title="@T["Setups.SaveTo.Title"]" Icon="library" OnClose="OnClose">
     <Tools>
         <div class="seg seg-sm">
-            <button class="@(_existing ? "active" : "")" disabled="@(setups.Count == 0)" @onclick="() => _existing = true">@T["Setups.SaveTo.Existing"]</button>
+            <button class="@(_existing ? "active" : "")" disabled="@(others.Count == 0)" @onclick="() => _existing = true">@T["Setups.SaveTo.Existing"]</button>
             <button class="@(_existing ? "" : "active")" @onclick="() => _existing = false">@T["Setups.NewSetup"]</button>
         </div>
     </Tools>
     <ChildContent>
-        @if (_existing && setups.Count > 0)
+        @if (_existing && chosen is not null)
         {
             <div class="save-form">
-                <label class="field">@T["Setups.SaveTo.Setup"]
-                    <select class="input" @bind="_setupId" @bind:after="SetupChosen">
-                        @foreach (var setup in setups)
+                <label class="field save-form-extra">@T["Setups.SaveTo.Setup"]
+                    <select class="input" value="@chosen.Setup.Id" @onchange="e => _setupId = long.Parse((string)e.Value!, CultureInfo.InvariantCulture)">
+                        @foreach (var entry in others)
                         {
-                            <option value="@setup.Id">@setup.Name</option>
+                            <option value="@entry.Setup.Id">@entry.Setup.Name</option>
                         }
                     </select>
                 </label>
-                <div class="field">
+                <div class="field save-form-extra">
                     <span>@T["Setups.SaveTo.WhatIsSaved"]</span>
-                    <p class="hint muted">@FileText(program.Source.FileName)</p>
-                    <label class="check"><input type="checkbox" @bind="_updateOptions" /> @T["Setups.SaveTo.StoreOptions"]</label>
+                    <p class="hint muted">@T.Html("Setups.SaveTo.Added", fileName)</p>
                 </div>
+                <fieldset class="field save-form-extra choice-list">
+                    <legend>@T["Setups.StartOptions"]</legend>
+                    <label class="choice">
+                        <input type="radio" name="save-options" checked="@(!_storeOptions)" @onchange="() => _storeOptions = false" />
+                        <span>
+                            <b>@T["Setups.SaveTo.UseSetupOptions"]</b>
+                            <small>@T["Setups.SaveTo.UseSetupOptions.Hint", SetupTexts.Options(T, chosen.Setup.Options)]</small>
+                        </span>
+                    </label>
+                    <label class="choice">
+                        <input type="radio" name="save-options" checked="@_storeOptions" @onchange="() => _storeOptions = true" />
+                        <span>
+                            <b>@T["Setups.SaveTo.StoreOptions"]</b>
+                            <small>@T["Setups.SaveTo.StoreOptions.Hint"]</small>
+                        </span>
+                    </label>
+                </fieldset>
                 <div class="save-form-foot">
                     @if (_error is not null)
                     {
                         <span class="hint err">@T[_error]</span>
                     }
                     <span class="spacer"></span>
-                    <button class="btn btn-sm btn-primary" data-default disabled="@Control.IsBusy" @onclick="SaveAsync">@T["Common.Save"]</button>
+                    <button class="btn btn-sm btn-primary" data-default disabled="@Control.IsBusy" @onclick="() => SaveAsync(chosen.Setup)">@T["Common.Save"]</button>
                     <button class="btn btn-sm btn-ghost" @onclick="OnClose">@T["Common.Cancel"]</button>
                 </div>
             </div>
         }
         else
         {
-            <p class="muted small">@T.Html("Setups.SaveTo.NewHint", program.Source.FileName)</p>
-            <SetupNameForm Name="@Path.GetFileNameWithoutExtension(program.Source.FileName)" SaveLabel="@(Texts.Of("Setups.Create"))" Busy="Control.IsBusy"
-                           Save="(name, notes, replace) => Control.SaveAsNewSetup(name, notes, replace)" OnSaved="CreatedAsync" OnCancel="OnClose" />
+            <p class="muted small">@T.Html("Setups.SaveTo.NewHint", fileName)</p>
+            <SetupNameForm Name="@Path.GetFileNameWithoutExtension(fileName)" SaveLabel="@(Texts.Of("Setups.Create"))" Busy="Control.IsBusy"
+                           Save="(name, notes) => Control.SaveAsNewSetup(name, notes)" OnSaved="CreatedAsync" OnCancel="OnClose" />
         }
     </ChildContent>
 </Dialog>
@@ -54,12 +73,18 @@
 @code {
     private bool _existing;
     private long _setupId;
-    private bool _updateOptions;
+    private bool _storeOptions;
     private Text? _error;
 
     [Parameter] public EventCallback OnClose { get; set; }
 
     [Inject] private Toasts Toasts { get; set; } = default!;
+
+    protected override void OnInitialized() => _existing = Others().Count > 0;
+
+    /// <summary>The setups it can be added to: every one but the loaded one, which it belongs to or is kept in from the card.</summary>
+    private IReadOnlyList<SetupEntry> Others() =>
+        Library.List(includeDeleted: false).Where(e => e.Setup.Id != Control.Setup?.Id).ToList();
 
     private Task CreatedAsync(string name)
     {
@@ -67,34 +92,19 @@
         return OnClose.InvokeAsync();
     }
 
-    protected override void OnInitialized()
-    {
-        var first = Library.List(includeDeleted: false).FirstOrDefault()?.Setup;
-        _existing = first is not null;
-        _setupId = Control.Setup?.Id ?? first?.Id ?? 0;
-        SetupChosen();
-    }
-
-    /// <summary>Storing the options is the point when saving to the loaded setup; for another one the file alone is the default.</summary>
-    private void SetupChosen() => _updateOptions = _setupId == Control.Setup?.Id;
-
-    private string FileText(string fileName) => Control.SetupFile?.SetupId == _setupId
-        ? T["Setups.SaveTo.AlreadyIn", fileName]
-        : T["Setups.SaveTo.Added", fileName];
-
-    private async Task SaveAsync()
+    private async Task SaveAsync(Setup setup)
     {
         _error = null;
         try
         {
-            Control.SaveToSetup(_setupId, _updateOptions);
+            Control.SaveToSetup(setup.Id, _storeOptions);
         }
         catch (Exception ex)
         {
             _error = Text.Of(ex);
             return;
         }
-        if (Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.SavedTo", setup.Name));
+        Toasts.Done(Texts.Of("Setups.Toast.SavedTo", setup.Name));
         await OnClose.InvokeAsync();
     }
 }

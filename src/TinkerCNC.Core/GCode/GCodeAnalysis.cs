@@ -76,6 +76,10 @@ public sealed class GCodeAnalysis
 
     public int LineCount => Lines.Count;
 
+    /// <summary>Whether it is the same program line by line, whatever file it came from (line ends are not part of the lines).</summary>
+    public bool HasLinesOf(GCodeAnalysis other) =>
+        ReferenceEquals(this, other) || (LineCount == other.LineCount && Lines.SequenceEqual(other.Lines));
+
     public ToolSegment? SegmentAt(int line) => Segments.FirstOrDefault(s => s.Contains(line));
 
     /// <summary>Where the program is just before the 1-based <paramref name="line"/> runs (see <see cref="ProgramPoint"/>).</summary>

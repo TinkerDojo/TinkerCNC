@@ -6,7 +6,7 @@
     var look = Looks.First(l => l.Applies(this)).Look;
     var loading = Control.Phase == JobControlPhase.Loading ? Control.LoadingFileName : null;
 }
-<section class="card job-card" aria-busy="@(loading is not null ? "true" : "false")">
+<section class="card job-card" id="@MachineTarget.JobAnchor" aria-busy="@(loading is not null ? "true" : "false")">
     <div class="card-head">
         <h2><Icon Name="film" /> @T["Job.Card.Title"]</h2>
         <div class="head-tools">
@@ -29,7 +29,8 @@
                         @onclick="() => _runner.RunAsync(Job.RefreshAsync)">
                     <Icon Name="refresh" />
                 </button>
-                <JobRunButtons Session="Session" />
+                @* Pause and stop stay side by side when the tools wrap. *@
+                <span class="run-buttons"><JobRunButtons Session="Session" /></span>
             }
             else if (Control.Program is not null)
             {
@@ -58,11 +59,11 @@
                     T[TimeFormat.Ago(stopped.RecordedUtc)]]
                 @if (program?.SegmentAt(stopped.Line) is { } operation)
                 {
-                    <span class="muted">· @T[operation.DisplayLabel]</span>
+                    @(" ")<span class="muted">· @T[operation.DisplayLabel]</span>
                 }
                 @if (program is null)
                 {
-                    <span class="muted">· @T["Job.Resume.ProgramGone"]</span>
+                    @(" ")<span class="muted">· @T["Job.Resume.ProgramGone"]</span>
                 }
             </span>
             <span class="resume-actions">
@@ -132,10 +133,15 @@
     private static readonly (Func<JobCard, bool> Applies, Look Look)[] Looks =
     [
         (c => c.Playing && c.Queue.WaitingForGo, new("chip-warn", Texts.Of("Job.State.WaitingForGo"))),
-        (c => c.Playing && c.Job.Preparing, new("chip-warn", Texts.Of("Job.State.Probing"))),
+        // Paused comes first: a job held before its first line would otherwise read "Probing" beside a Resume button.
         (c => c.Playing && c.Control.CanResume, new("chip-warn", Texts.Of("Job.State.Paused"))),
+        // What waits for someone comes before what merely goes on: a tool to change is one also before the first line.
         (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Hold"), new("chip-warn", Texts.Of("Job.State.Hold"))),
         (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Tool"), new("chip-warn", Texts.Of("Job.State.ToolChange"))),
+        // Before the program's first line: probing when the job has any (as on the timeline), otherwise just starting
+        // (the first tool change is still line 0).
+        (c => c.Playing && c.Job.Preparing && c.Job.Timeline?.Preparation is not null, new("chip-warn", Texts.Of("Job.State.Probing"))),
+        (c => c.Playing && c.Job.Preparing, new("chip-warn", Texts.Of("Job.State.Starting"))),
         (c => c.Playing, new("chip-info", Texts.Of("Job.State.Running"))),
         (c => c.Control.Phase == JobControlPhase.Loading, new("chip-warn", Texts.Of("Job.State.Loading"))),
         (c => c.Control.Phase == JobControlPhase.Uploading, new("chip-warn", Texts.Of("Job.State.Uploading"))),

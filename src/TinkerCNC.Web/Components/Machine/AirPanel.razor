@@ -54,7 +54,8 @@
             @T.Html("Machine.Air.CleanHint", JobSuspension.SuspendCommand, JobSuspension.ResumeCommand)
             @if (Air.Output is { } output)
             {
-                <span>@T.Html("Machine.Air.OutputHint", output.Description, output.OnCommand, output.OffCommand)</span>
+                @* a space of its own: the one in the markup before a block is dropped *@
+                @(" ")<span>@T.Html("Machine.Air.OutputHint", output.Description, output.OnCommand, output.OffCommand)</span>
             }
         </p>
     </ChildContent>

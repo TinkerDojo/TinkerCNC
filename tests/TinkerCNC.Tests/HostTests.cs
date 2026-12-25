@@ -54,6 +54,40 @@ public class NotificationTests
     }
 }
 
+/// <summary>What may be done by hand depends on more than the state the machine names.</summary>
+public class MachineFreeTests
+{
+    private static readonly StatusReport Idle = StatusReport.Parse("<Idle|MPos:0,0,0>");
+    private static readonly StatusReport Dwelling = StatusReport.Parse("<Idle|MPos:0,0,0|P:42,10,5>"); // idle for a moment, in a program
+    private static readonly StatusReport Running = StatusReport.Parse("<Run|MPos:0,0,0|P:42,10,5>");
+    private static readonly StatusReport Paused = StatusReport.Parse("<Pause|MPos:0,0,0|P:42,10,5>");
+
+    [Fact]
+    public void A_machine_that_reports_idle_in_the_middle_of_a_program_is_not_moved_by_hand()
+    {
+        Assert.True(MachineSession.IsFree(Idle));
+        Assert.False(MachineSession.IsFree(Dwelling));
+        Assert.True(MachineSession.CanJogIn(Idle));
+        Assert.True(MachineSession.CanJogIn(StatusReport.Parse("<Jog|MPos:0,0,0>")));
+        Assert.False(MachineSession.CanJogIn(Dwelling));
+        Assert.False(MachineSession.CanJogIn(Running));
+        Assert.False(MachineSession.IsFree(null));
+    }
+
+    [Fact]
+    public void The_air_stays_off_and_a_bed_cleaning_pauses_the_program_then()
+    {
+        Assert.True(AirControl.CanSwitchOnIn(Idle));
+        Assert.True(AirControl.CanSwitchOnIn(Paused));
+        Assert.False(AirControl.CanSwitchOnIn(Dwelling));
+
+        Assert.False(BedCleaning.PausesJobIn(Idle));
+        Assert.False(BedCleaning.PausesJobIn(Paused));
+        Assert.True(BedCleaning.PausesJobIn(Running));
+        Assert.True(BedCleaning.PausesJobIn(Dwelling));
+    }
+}
+
 public class AppPathsTests
 {
     private sealed class Env(string root) : IHostEnvironment

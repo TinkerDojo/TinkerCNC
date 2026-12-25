@@ -206,12 +206,12 @@ public sealed class SetupLibraryTests : IDisposable
         Modes = { ["blow"] = true, ["bedclean"] = true, ["vacuum"] = false },
     };
 
-    private Setup Coaster(string name = "Coaster") => _library.Create(name, "", new JobStartOptions(), replace: false);
+    private Setup Coaster(string name = "Coaster") => _library.Create(name, "", new JobStartOptions());
 
     [Fact]
     public void A_setup_keeps_every_option_and_its_files_keep_their_own_copies()
     {
-        var setup = _library.Create("  Coaster  ", "oak, 3 mm bit", Options(), replace: false);
+        var setup = _library.Create("  Coaster  ", "oak, 3 mm bit", Options());
         var file = _library.AddFile(setup.Id, "my part.nc", Part);
 
         Assert.Equal("Coaster", setup.Name);
@@ -247,18 +247,44 @@ public sealed class SetupLibraryTests : IDisposable
     }
 
     [Fact]
-    public void A_taken_name_is_refused_unless_replacing_which_moves_the_old_one_to_the_deleted()
+    public void A_taken_name_is_refused_and_the_setup_that_has_it_stays()
     {
         var first = Coaster();
         _library.AddFile(first.Id, "a.nc", Part);
 
-        var taken = Assert.Throws<SetupNameTakenException>(() => _library.Create("COASTER", "", new JobStartOptions(), replace: false));
-        Assert.Equal("Coaster", taken.Name);
+        var taken = Assert.Throws<SetupNameTakenException>(() => _library.Create("COASTER", "", new JobStartOptions()));
 
-        var second = _library.Create("COASTER", "", new JobStartOptions(), replace: true);
-        Assert.Equal([second.Id], _library.List(includeDeleted: false).Select(e => e.Setup.Id));
-        Assert.True(_library.Get(first.Id).IsDeleted);
-        Assert.Equal(Part, _library.ReadFile(_library.FilesOf(first.Id, includeDeleted: true).Single().File)); // kept so it can be restored
+        Assert.Equal("Coaster", taken.Name);
+        Assert.Equal([first.Id], _library.List(includeDeleted: true).Select(e => e.Setup.Id));
+        Assert.False(_library.Get(first.Id).IsDeleted);
+    }
+
+    [Fact]
+    public void Setups_are_listed_by_their_last_use_a_start_or_a_change()
+    {
+        var coaster = Coaster();
+        var sign = Coaster("Sign");
+        var tag = Coaster("Tag");
+        Assert.Equal([tag.Id, sign.Id, coaster.Id], _library.List(includeDeleted: false).Select(e => e.Setup.Id));
+
+        _library.RecordStart(coaster.Id, fileId: null);
+        Assert.Equal([coaster.Id, tag.Id, sign.Id], _library.List(includeDeleted: false).Select(e => e.Setup.Id));
+
+        _library.UpdateOptions(sign.Id, Options());
+        Assert.Equal([sign.Id, coaster.Id, tag.Id], _library.List(includeDeleted: false).Select(e => e.Setup.Id));
+    }
+
+    [Fact]
+    public void One_setup_is_found_with_its_files()
+    {
+        var setup = Coaster();
+        _library.AddFile(setup.Id, "a.nc", Part);
+        var deleted = _library.AddFile(setup.Id, "b.nc", PartV2);
+        _library.DeleteFile(deleted.Id);
+
+        Assert.Equal("a.nc", Assert.Single(_library.FindEntry(setup.Id, includeDeletedFiles: false)!.Files).File.OriginalFileName);
+        Assert.Equal(2, _library.FindEntry(setup.Id, includeDeletedFiles: true)!.Files.Count);
+        Assert.Null(_library.FindEntry(setup.Id + 1, includeDeletedFiles: true));
     }
 
     [Fact]
@@ -280,7 +306,7 @@ public sealed class SetupLibraryTests : IDisposable
     [Fact]
     public void Replacing_a_file_keeps_the_setup_and_deletes_the_old_copy()
     {
-        var setup = _library.Create("Coaster", "", Options(), replace: false);
+        var setup = _library.Create("Coaster", "", Options());
         var file = _library.AddFile(setup.Id, "a.nc", Part);
         var oldPath = _library.PathOf(file);
 
@@ -475,19 +501,23 @@ public sealed class JobSnapshotRepositoryTests : IDisposable
     }
 }
 
-/// <summary>A program loaded for a queued job (<see cref="JobControl.LoadQueued"/>).</summary>
-public sealed class QueuedProgramTests : IAsyncDisposable
+/// <summary>A job control for a machine that is not connected, with a setup library in a data folder of its own.</summary>
+public sealed class OfflineJobControl : IAsyncDisposable
 {
-    // Cuts from X10 Y20 to X110 Y80.
-    private const string Piece = "G21 G90\nG0 X10 Y20 Z5\nG1 Z-1 F300\nG1 X110 Y20\nG1 X110 Y80\nG1 X10 Y80\nG1 X10 Y20\nG0 Z5\n";
+    /// <summary>A program that cuts from X10 Y20 to X110 Y80.</summary>
+    public static readonly byte[] Piece =
+        Encoding.UTF8.GetBytes("G21 G90\nG0 X10 Y20 Z5\nG1 Z-1 F300\nG1 X110 Y20\nG1 X110 Y80\nG1 X10 Y80\nG1 X10 Y20\nG0 Z5\n");
+
+    /// <summary>A program with two tool operations, to begin at the second.</summary>
+    public static readonly byte[] TwoTools =
+        Encoding.UTF8.GetBytes("G21 G90\nM6 T1\nG0 X10 Y20 Z5\nG1 Z-1 F300\nG1 X110 Y20\nG0 Z5\nM6 T2\nG0 X10 Y80\nG1 Z-1 F300\nG1 X110 Y80\nG0 Z5\n");
 
     private readonly TempDataFolder _data = new();
     private readonly MachineSessionManager _sessions = new();
     private readonly CameraService _camera;
     private readonly JobTracker _tracker;
-    private readonly JobControl _control;
 
-    public QueuedProgramTests()
+    public OfflineJobControl()
     {
         var database = new AppDatabase(_data.Paths.HistoryDatabase);
         var session = _sessions.GetOrCreate("127.0.0.1:2222", "Test");
@@ -495,9 +525,12 @@ public sealed class QueuedProgramTests : IAsyncDisposable
         _camera = new CameraService(new FrameHub(), new RecordingStore(_data.Paths, new SkiaFrameDecoder(), NullLogger<RecordingStore>.Instance),
             NullLogger<CameraService>.Instance);
         _tracker = new JobTracker(session, cache, new History.OperationHistory(database), NullLogger.Instance);
-        _control = new JobControl(session, _tracker, cache, new JobOptionsStore(_data.Paths, NullLogger<JobOptionsStore>.Instance),
-            new SetupLibrary(new SetupRepository(database), _data.Paths), _camera);
+        Library = new SetupLibrary(new SetupRepository(database), _data.Paths);
+        Control = new JobControl(session, _tracker, cache, new JobOptionsStore(_data.Paths, NullLogger<JobOptionsStore>.Instance), Library, _camera);
     }
+
+    public SetupLibrary Library { get; }
+    public JobControl Control { get; }
 
     public async ValueTask DisposeAsync()
     {
@@ -506,19 +539,309 @@ public sealed class QueuedProgramTests : IAsyncDisposable
         await _sessions.DisposeAsync();
         _data.Dispose();
     }
+}
+
+/// <summary>A program loaded for a queued job (<see cref="JobControl.LoadQueued"/>).</summary>
+public sealed class QueuedProgramTests : IAsyncDisposable
+{
+    private readonly OfflineJobControl _job = new();
+
+    public ValueTask DisposeAsync() => _job.DisposeAsync();
 
     [Theory]
     [InlineData(true, 0, 0, "M495 X10 Y20 O-10 F-20")]   // the work origin itself, beside the cutting area
     [InlineData(false, -5, 70, "M495 X10 Y20 O-5 F70")] // beside and beyond the cutting area, counted from its corner
     public void A_queued_job_probes_z_where_its_options_say_also_outside_the_cutting_area(bool fromWorkOrigin, double x, double y, string automation)
     {
+        var control = _job.Control;
         var options = new JobStartOptions { ZProbe = true, ZProbeFromWorkOrigin = fromWorkOrigin, ZProbeOffsetX = x, ZProbeOffsetY = y };
 
-        _control.LoadQueued(null, null, "piece.nc", Encoding.UTF8.GetBytes(Piece), options, null);
+        control.LoadQueued(null, null, "piece.nc", OfflineJobControl.Piece, options, null);
 
-        var bounds = _control.Program!.Bounds!;
-        Assert.False(_control.Options.ZProbeWithin(bounds));
-        Assert.Equal((fromWorkOrigin, x, y), (_control.Options.ZProbeFromWorkOrigin, _control.Options.ZProbeOffsetX, _control.Options.ZProbeOffsetY));
-        Assert.Equal(automation, JobStartPlan.Automation(_control.Options, bounds));
+        var bounds = control.Program!.Bounds!;
+        Assert.False(control.Options.ZProbeWithin(bounds));
+        Assert.Equal((fromWorkOrigin, x, y), (control.Options.ZProbeFromWorkOrigin, control.Options.ZProbeOffsetX, control.Options.ZProbeOffsetY));
+        Assert.Equal(automation, JobStartPlan.Automation(control.Options, bounds));
+    }
+}
+
+/// <summary>A setup's file on the Job card: whose options it runs with, and what saving does to them.</summary>
+public sealed class LoadedSetupTests : IAsyncDisposable
+{
+    private readonly OfflineJobControl _job = new();
+
+    private JobControl Control => _job.Control;
+    private SetupLibrary Library => _job.Library;
+
+    public ValueTask DisposeAsync() => _job.DisposeAsync();
+
+    private Setup Coasters() => Library.Create("Coasters", "", new JobStartOptions());
+    private Setup Signs() => Library.Create("Signs", "", new JobStartOptions { Leveling = true });
+    private SetupFile File(Setup setup, string name) => Library.AddFile(setup.Id, name, OfflineJobControl.Piece);
+
+    [Fact]
+    public async Task Another_file_of_the_loaded_setup_keeps_the_options_as_set_here()
+    {
+        var coasters = Coasters();
+        var (first, next) = (File(coasters, "a.nc"), File(coasters, "b.nc"));
+        await Control.LoadSetupFileAsync(first.Id);
+        Control.Options.ScanMargin = true;
+        Assert.True(Control.SetupChanged);
+        Assert.False(Control.LosesChanges(next));
+
+        await Control.LoadSetupFileAsync(next.Id);
+
+        Assert.Equal(next.Id, Control.SetupFile!.Id);
+        Assert.True(Control.Options.ScanMargin);
+        Assert.True(Control.SetupChanged);
+    }
+
+    [Fact]
+    public async Task A_file_of_another_setup_comes_with_that_setups_options()
+    {
+        await Control.LoadSetupFileAsync(File(Coasters(), "a.nc").Id);
+        Control.Options.ScanMargin = true;
+        var sign = File(Signs(), "sign.nc");
+        Assert.True(Control.LosesChanges(sign));
+
+        await Control.LoadSetupFileAsync(sign.Id);
+
+        Assert.Equal("Signs", Control.Setup!.Name);
+        Assert.Equal((false, true), (Control.Options.ScanMargin, Control.Options.Leveling));
+        Assert.False(Control.SetupChanged);
+    }
+
+    [Fact]
+    public async Task Changed_options_are_reverted_or_saved_to_the_setup()
+    {
+        var coasters = Coasters();
+        await Control.LoadSetupFileAsync(File(coasters, "a.nc").Id);
+
+        Control.Options.ScanMargin = true;
+        Control.RevertChanges();
+        Assert.False(Control.Options.ScanMargin);
+        Assert.False(Control.SetupChanged);
+
+        Control.Options.ScanMargin = true;
+        Control.SaveChanges();
+        Assert.True(Library.Get(coasters.Id).Options.ScanMargin);
+        Assert.False(Control.SetupChanged);
+    }
+
+    [Fact]
+    public async Task A_program_saved_to_another_setup_agrees_with_it_either_way()
+    {
+        await Control.LoadLocalAsync("piece.nc", OfflineJobControl.Piece);
+        Control.Options.ScanMargin = true;
+        var signs = Signs();
+
+        Control.SaveToSetup(signs.Id, storeOptions: false); // the program takes the setup's options
+        Assert.Equal(signs.Id, Control.SetupFile!.SetupId);
+        Assert.Equal((false, true), (Control.Options.ScanMargin, Control.Options.Leveling));
+        Assert.False(Control.SetupChanged);
+
+        Control.Options.ScanMargin = true;
+        var coasters = Coasters();
+        Control.SaveToSetup(coasters.Id, storeOptions: true); // the setup takes the options as set here
+        Assert.Equal(coasters.Id, Control.SetupFile!.SetupId);
+        Assert.True(Library.Get(coasters.Id).Options is { ScanMargin: true, Leveling: true });
+        Assert.False(Control.SetupChanged);
+        Assert.Single(Library.FilesOf(signs.Id, includeDeleted: false)); // the copy saved there before stays
+    }
+
+    private Setup Probed() => Library.Create("Probed", "", new JobStartOptions
+    {
+        WorkOrigin = WorkOriginChoice.BedCorner, ScanMargin = true, ZProbe = true, Leveling = true,
+    });
+
+    private static (WorkOriginChoice, bool, bool, bool) Probing(JobStartOptions o) => (o.WorkOrigin, o.ScanMargin, o.ZProbe, o.Leveling);
+
+    private static readonly (WorkOriginChoice, bool, bool, bool) AsSetUp = (WorkOriginChoice.BedCorner, true, true, true);
+    private static readonly (WorkOriginChoice, bool, bool, bool) SwitchedOff = (WorkOriginChoice.Keep, false, false, false);
+
+    private int LastOperation => Control.Operations.Count - 1;
+
+    [Fact]
+    public async Task Back_at_the_whole_file_the_options_are_what_they_were_before_a_later_tool_was_chosen()
+    {
+        var probed = Probed();
+        await Control.LoadSetupFileAsync(Library.AddFile(probed.Id, "two.nc", OfflineJobControl.TwoTools).Id);
+        Assert.True(LastOperation > 0);
+
+        await Control.StartFromAsync(LastOperation);
+        Assert.NotNull(Control.StartSegment);
+        Assert.Equal(SwitchedOff, Probing(Control.Options)); // the piece is where it was: nothing is probed
+        Assert.Equal(AsSetUp, Probing(Control.WholeRunOptions));
+        Assert.False(Control.SetupChanged); // and that is no change to the setup
+
+        await Control.StartFromAsync(0);
+
+        Assert.Null(Control.StartSegment);
+        Assert.Equal(AsSetUp, Probing(Control.Options));
+        Assert.False(Control.SetupChanged);
+    }
+
+    [Fact]
+    public async Task Saving_while_a_later_tool_is_chosen_keeps_the_setups_probing()
+    {
+        var probed = Probed();
+        await Control.LoadSetupFileAsync(Library.AddFile(probed.Id, "two.nc", OfflineJobControl.TwoTools).Id);
+        await Control.StartFromAsync(LastOperation);
+        Control.Options.Timelapse = true;
+        Assert.True(Control.SetupChanged);
+
+        Control.SaveChanges();
+
+        var stored = Library.Get(probed.Id).Options;
+        Assert.Equal(AsSetUp, Probing(stored));
+        Assert.True(stored.Timelapse);
+        Assert.False(Control.SetupChanged);
+        Assert.Equal(SwitchedOff, Probing(Control.Options)); // the restart is still chosen
+    }
+
+    [Fact]
+    public async Task Reverting_while_a_later_tool_is_chosen_keeps_its_probing_off()
+    {
+        var probed = Probed();
+        await Control.LoadSetupFileAsync(Library.AddFile(probed.Id, "two.nc", OfflineJobControl.TwoTools).Id);
+        await Control.StartFromAsync(LastOperation);
+        Control.Options.Timelapse = true;
+
+        Control.RevertChanges();
+
+        Assert.False(Control.Options.Timelapse);
+        Assert.Equal(SwitchedOff, Probing(Control.Options));
+        await Control.StartFromAsync(0);
+        Assert.Equal(AsSetUp, Probing(Control.Options));
+    }
+
+    [Fact]
+    public async Task The_next_file_after_a_later_tool_was_chosen_is_a_whole_run_with_the_options_as_before()
+    {
+        var probed = Probed();
+        var (first, next) = (Library.AddFile(probed.Id, "a.nc", OfflineJobControl.TwoTools), Library.AddFile(probed.Id, "b.nc", OfflineJobControl.TwoTools));
+        await Control.LoadSetupFileAsync(first.Id);
+        await Control.StartFromAsync(LastOperation);
+
+        await Control.LoadSetupFileAsync(next.Id);
+
+        Assert.Null(Control.StartSegment);
+        Assert.Equal(AsSetUp, Probing(Control.Options));
+        Assert.False(Control.SetupChanged);
+    }
+
+    [Fact]
+    public async Task A_program_without_a_setup_gets_its_options_back_too()
+    {
+        await Control.LoadLocalAsync("two.nc", OfflineJobControl.TwoTools);
+        (Control.Options.WorkOrigin, Control.Options.ScanMargin, Control.Options.Leveling) = (WorkOriginChoice.BedCorner, true, true);
+        Control.SetZProbe(true);
+
+        await Control.StartFromAsync(LastOperation);
+        Assert.Equal(SwitchedOff, Probing(Control.Options));
+        await Control.StartFromAsync(0);
+
+        Assert.Equal(AsSetUp, Probing(Control.Options));
+    }
+
+    [Fact]
+    public async Task The_z_probe_point_stays_for_the_same_program_and_goes_to_the_middle_of_another()
+    {
+        await Control.LoadLocalAsync("piece.nc", OfflineJobControl.Piece);
+        Control.SetZProbe(true); // the middle of 100 x 60: X50 Y30 from the program's corner
+        (Control.Options.ZProbeOffsetX, Control.Options.ZProbeOffsetY) = (5, 7);
+
+        Control.Clear();
+        await Control.LoadLocalAsync("piece again.nc", OfflineJobControl.Piece); // as "Run again" chooses it
+        Assert.Equal((5.0, 7.0), (Control.Options.ZProbeOffsetX, Control.Options.ZProbeOffsetY));
+
+        await Control.LoadLocalAsync("two.nc", OfflineJobControl.TwoTools); // another program: 100 x 60 as well, cut differently
+        Assert.Equal((50.0, 30.0), (Control.Options.ZProbeOffsetX, Control.Options.ZProbeOffsetY));
+    }
+
+    [Fact]
+    public async Task A_setups_file_chosen_again_is_that_setups_file_with_the_options_as_they_are()
+    {
+        var probed = Probed();
+        var file = File(probed, "a.nc");
+        await Control.LoadSetupFileAsync(file.Id);
+        Control.Options.ScanMargin = false;
+        (Control.Options.ZProbeOffsetX, Control.Options.ZProbeOffsetY) = (5, 7);
+
+        Control.Clear();
+        await Control.LoadLocalAsync("a.nc", OfflineJobControl.Piece); // as "Run again" and a resume choose it: by its lines
+
+        Assert.Equal((probed.Id, file.Id), (Control.Setup!.Id, Control.SetupFile!.Id));
+        Assert.Equal((WorkOriginChoice.BedCorner, false, true, true), Probing(Control.Options));
+        Assert.Equal((5.0, 7.0), (Control.Options.ZProbeOffsetX, Control.Options.ZProbeOffsetY));
+        Assert.True(Control.SetupChanged);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // forgotten first: the options left behind are still the setup's
+    public async Task Another_program_without_a_setup_gets_the_machines_options_not_the_setups(bool forgetFirst)
+    {
+        await Control.LoadSetupFileAsync(File(Probed(), "a.nc").Id);
+        if (forgetFirst) Control.Clear();
+
+        await Control.LoadLocalAsync("two.nc", OfflineJobControl.TwoTools);
+
+        Assert.Null(Control.Setup);
+        Assert.Equal(SwitchedOff, Probing(Control.Options)); // nothing was started on this machine yet: the defaults
+    }
+
+    [Fact]
+    public async Task A_setup_that_was_deleted_is_not_the_programs_again()
+    {
+        var probed = Probed();
+        await Control.LoadSetupFileAsync(File(probed, "a.nc").Id);
+        Control.Clear();
+        Library.Delete(probed.Id);
+
+        await Control.LoadLocalAsync("a.nc", OfflineJobControl.Piece);
+
+        Assert.Null(Control.Setup);
+        Assert.Equal(AsSetUp, Probing(Control.Options)); // the same program still: its options stay
+    }
+
+    [Fact]
+    public async Task Saved_to_a_setup_with_a_later_tool_chosen_it_is_the_whole_file_that_is_saved()
+    {
+        await Control.LoadLocalAsync("two.nc", OfflineJobControl.TwoTools);
+        (Control.Options.WorkOrigin, Control.Options.ScanMargin, Control.Options.Leveling) = (WorkOriginChoice.BedCorner, true, true);
+        Control.SetZProbe(true);
+        await Control.StartFromAsync(LastOperation);
+        var restart = Control.Program!.Source.FileName;
+
+        Control.SaveAsNewSetup("Two tools", "");
+
+        var saved = Assert.Single(Library.FilesOf(Control.Setup!.Id, includeDeleted: false));
+        Assert.Equal("two.nc", saved.File.OriginalFileName);
+        Assert.Equal(OfflineJobControl.TwoTools, Library.ReadFile(saved.File));
+        Assert.Equal(saved.File.Id, Control.SetupFile!.Id);
+        Assert.Equal(AsSetUp, Probing(Control.Setup.Options));
+        Assert.Equal((restart, LastOperation), (Control.Program.Source.FileName, Control.StartSegment!.Index)); // the restart stays chosen
+        Assert.False(Control.SetupChanged);
+
+        await Control.StartFromAsync(0);
+
+        Assert.Equal(("two.nc", OfflineJobControl.TwoTools), (Control.Program!.Source.FileName, Control.Program.Content));
+        Assert.Equal(AsSetUp, Probing(Control.Options));
+    }
+
+    [Fact]
+    public void A_one_off_file_joins_the_loaded_setup_and_what_was_changed_stays_to_be_saved()
+    {
+        var coasters = Coasters();
+        Control.LoadQueued(coasters, null, "piece.nc", OfflineJobControl.Piece, coasters.Options, null);
+        Control.Options.ScanMargin = true;
+
+        Control.SaveToSetup(coasters.Id, storeOptions: false);
+
+        Assert.Equal("piece.nc", Assert.Single(Library.FilesOf(coasters.Id, includeDeleted: false)).File.OriginalFileName);
+        Assert.NotNull(Control.SetupFile);
+        Assert.True(Control.Options.ScanMargin);
+        Assert.True(Control.SetupChanged);
     }
 }

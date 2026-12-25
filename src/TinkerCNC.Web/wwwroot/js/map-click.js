@@ -4,7 +4,7 @@
 // machine coordinates under the pointer without a server round trip; a click asks .NET to move there.
 
 export function attachMapClick(wrapper, dotnet) {
-    if (wrapper.dataset.mapClickAttached) return; // one click must never send a move twice
+    if (!wrapper || wrapper.dataset.mapClickAttached) return; // one click must never send a move twice
     wrapper.dataset.mapClickAttached = 'true';
     const svg = () => wrapper.querySelector('svg.mview-top');
     const label = () => wrapper.parentElement?.querySelector('.mview-hover');

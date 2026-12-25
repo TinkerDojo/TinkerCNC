@@ -19,6 +19,9 @@
   "Job": {
     "Busy": "Richiesta precedente ancora in corso."
   },
+  "Jog": {
+    "RunningProgram": "La macchina sta eseguendo un programma: lo spostamento manuale non è possibile ora."
+  },
   "Limits": {
     "NoSoftLimits": "La configurazione della macchina non definisce limiti software (soft_endstop.x_min/y_min/z_min).",
     "ReadFailed": "Impossibile leggere i limiti di corsa: {0}",
@@ -95,7 +98,6 @@
     "HeadPositionOrigin": "«{0}» prende l'origine pezzo dalla posizione della testa, che in una coda è dove è terminato il lavoro precedente. Imposta l'origine a mano una volta e lascia che la configurazione la mantenga, oppure usa l'angolo del piano o il tastatore XYZ.",
     "HeadPositionRepeat": "Questo lavoro prende l'origine pezzo dalla posizione della testa, il che vale solo per l'esecuzione avviata a mano: per le successive la testa si trova dove è finita la precedente. Per esecuzioni ripetute usa l'angolo del piano o il tastatore XYZ, oppure mantieni l'origine.",
     "Job": "lavoro",
-    "NoAlarmMessage": "nessun messaggio",
     "NoSetup": "Questo file non appartiene a nessuna configurazione. Salvalo in una configurazione dalla scheda del lavoro per conservarlo.",
     "NotReady": "Per avviare la coda la macchina deve essere pronta o eseguire un lavoro (stato: {0}).",
     "OnlyFailedRetried": "Si può riprovare solo una voce non riuscita.",
@@ -139,7 +141,9 @@
     "Transferring": "La macchina è occupata con un trasferimento di file."
   },
   "State": {
+    "NoAlarmMessage": "nessun messaggio",
     "NotReporting": "nessuno stato segnalato",
+    "RunningProgram": "un programma è in esecuzione",
     "Unknown": "sconosciuto"
   },
   "Text": {

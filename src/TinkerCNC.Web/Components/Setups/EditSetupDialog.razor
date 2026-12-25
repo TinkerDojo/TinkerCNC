@@ -1,0 +1,19 @@
+@* Renaming a setup and changing its notes. *@
+@using TinkerCNC.Programs
+@inject SetupLibrary Library
+@inject Toasts Toasts
+
+<Dialog Title="@T["Setups.Edit.Title"]" Icon="pencil" OnClose="OnClose">
+    <SetupNameForm Name="@Setup.Name" Notes="@Setup.Notes" Save="(name, notes) => Library.Edit(Setup.Id, name, notes)" OnSaved="SavedAsync" OnCancel="OnClose" />
+</Dialog>
+
+@code {
+    [Parameter, EditorRequired] public Setup Setup { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private Task SavedAsync(string name)
+    {
+        Toasts.Done(Texts.Of("Setups.Toast.DetailsSaved", name));
+        return OnClose.InvokeAsync();
+    }
+}

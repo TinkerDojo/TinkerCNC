@@ -48,7 +48,7 @@
                     <Icon Name="right" /> @T["Machine.GoTo.Go"]
                 </button>
             </div>
-            @if (Connected && !MachineSession.IsIdle(status))
+            @if (Connected && !MachineSession.IsFree(status))
             {
                 <p class="hint warn">@T["Machine.GoTo.IdleOnly"]</p>
             }
@@ -85,7 +85,7 @@
     private MachineTravel? Travel => Session.Limits.Travel;
     private GoToRequest Request => new(_values.GetValueOrDefault(Axis.X), _values.GetValueOrDefault(Axis.Y), _values.GetValueOrDefault(Axis.Z), _frame, _liftFirst);
     private bool HasInput => _values.Values.Any(v => v is not null);
-    private bool CanGo => Connected && HasInput && _plan is { IsValid: true } && MachineSession.IsIdle(Status);
+    private bool CanGo => Connected && HasInput && _plan is { IsValid: true } && MachineSession.IsFree(Status);
     private string GoTitle => _plan is { IsValid: true } plan
         ? T["Machine.GoTo.Sends", string.Join("\n", plan.Commands)]
         : T["Machine.GoTo.EnterPosition"];

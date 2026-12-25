@@ -36,13 +36,13 @@
         }
         @foreach (var s in Sessions.Connected)
         {
-            <NavLink class="nav-item" href="@MachineLink(s.Address)" title="@(s.Status is { } now ? $"{s.Name} · {now.State}" : s.Name)">
+            <NavLink class="nav-item" href="@MachineLink(s.Address)" title="@(s.LiveStatus is { } now ? $"{s.Name} · {now.State}" : s.Name)">
                 <span class="nav-machine">
                     <Icon Name="cnc" Size="18" />
                     <span class="dot @(s.State == SessionState.Connected ? "dot-on" : "dot-wait")"></span>
                 </span>
                 <span class="nav-text">@s.Name</span>
-                @if (s.Status is { } st)
+                @if (s.LiveStatus is { } st)
                 {
                     <StateBadge State="@st.State" Small="true" />
                 }

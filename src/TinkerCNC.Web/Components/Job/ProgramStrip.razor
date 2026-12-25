@@ -1,53 +1,62 @@
-@* The program chosen to start: what it is, where it comes from, its size, and saving it with its options to a setup. *@
+@* The program chosen to start: the setup it runs with (and that setup's other files, to go on to the next piece),
+   where it comes from, its size, and saving it to a setup. *@
+@using TinkerCNC.Programs
 @inherits JobControlComponent
+@inject SetupLibrary Library
+@inject Toasts Toasts
 
-@{ var program = Control.Program!; }
-<div class="program-strip">
-    <div class="program-id">
-        <Icon Name="file" Size="20" />
-        <div class="program-text">
-            <div class="program-name">
-                <span>@(Control.Setup?.Name ?? program.Source.FileName)</span>
-                @if (Control.Setup is not null)
+@{
+    if (Control.Program is not { } program) return; // forgotten meanwhile (here or in another window); the card takes this away next
+    var setup = Control.Setup;
+    var files = setup is null ? [] : FilesOf(setup);
+}
+<div class="program-box">
+    @if (setup is not null)
+    {
+        <SetupBar Session="Session" FileCount="files.Count" />
+    }
+    <div class="program-strip">
+        <div class="program-id">
+            @if (setup is null)
+            {
+                <Icon Name="file" Size="20" />
+            }
+            <div class="program-text">
+                @if (setup is null)
                 {
-                    <span class="mono small muted">@program.Source.FileName</span>
-                    @if (Control.SetupFile is null)
-                    {
-                        <span class="tag" title="@T["Setups.Program.OneOffHint"]">@T["Setups.Program.OneOff"]</span>
-                    }
-                    @if (Control.SetupChanged)
-                    {
-                        <span class="tag tag-warn" title="@T["Setups.Program.ChangedHint"]">@T["Setups.Program.Changed"]</span>
-                    }
+                    <div class="program-name">@program.Source.FileName</div>
                 }
+                else
+                {
+                    <SetupFileSwitcher Files="files" Current="Control.SetupFile" FileName="@program.Source.FileName" Busy="Control.IsBusy" OnPick="SwitchAsync" />
+                }
+                <div class="muted small">@T[program.Source.Describe()]</div>
             </div>
-            <div class="muted small">@T[program.Source.Describe()]</div>
         </div>
-    </div>
-    <div class="program-facts">
-        @if (program.Bounds is { } b)
-        {
-            <span class="tag mono" title="@T["Setups.Program.SizeHint"]">@Mm(b.Width) × @Mm(b.Depth) × @Mm(b.MaxZ - b.MinZ) mm</span>
-            <span class="tag mono" title="@T["Setups.Program.CornerHint"]">@T["Setups.Program.Corner", Mm(b.MinX), Mm(b.MinY)]</span>
-        }
-        <span class="tag">@T.Count("Setups.Program.Operations", program.Analysis.Segments.Count)</span>
-        @if (Job.Timeline is { } timeline)
-        {
-            <span class="tag" title="@T["Setups.Program.TimeHint"]"><Icon Name="stopwatch" Size="12" /> @TimeFormat.Duration(timeline.TotalSeconds)</span>
-        }
-    </div>
-    <div class="program-save">
-        @if (Control.Setup is not null)
-        {
-            <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Program.SaveHint"]"
-                    @onclick="SaveChanges">
-                <Icon Name="save" /> @T["Common.Save"]
+        <div class="program-facts">
+            @if (program.Bounds is { } b)
+            {
+                <span class="tag mono" title="@T["Setups.Program.SizeHint"]">@Mm(b.Width) × @Mm(b.Depth) × @Mm(b.MaxZ - b.MinZ) mm</span>
+                <span class="tag mono" title="@T["Setups.Program.CornerHint"]">@T["Setups.Program.Corner", Mm(b.MinX), Mm(b.MinY)]</span>
+            }
+            <span class="tag">@T.Count("Setups.Program.Operations", program.Analysis.Segments.Count)</span>
+            @if (Job.Timeline is { } timeline)
+            {
+                <span class="tag" title="@T["Setups.Program.TimeHint"]"><Icon Name="stopwatch" Size="12" /> @TimeFormat.Duration(timeline.TotalSeconds)</span>
+            }
+        </div>
+        <div class="program-save">
+            @if (setup is not null && Control.SetupFile is null)
+            {
+                <span class="tag" title="@T["Setups.Program.OneOffHint"]">@T["Setups.Program.OneOff"]</span>
+                <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Program.KeepHint"]" @onclick="() => Keep(setup)">
+                    <Icon Name="plus" /> @T["Setups.Program.Keep"]
+                </button>
+            }
+            <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Program.SaveToHint"]" @onclick="() => _dialog = true">
+                <Icon Name="library" /> @(setup is null ? T["Setups.Program.SaveTo"] : T["Setups.Program.SaveToOther"])
             </button>
-        }
-        <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Program.SaveToHint"]"
-                @onclick="() => _dialog = true">
-            <Icon Name="save" /> @T["Setups.Program.SaveTo"]
-        </button>
+        </div>
     </div>
 </div>
 @if (_dialog)
@@ -61,13 +70,40 @@
 
 @code {
     private readonly ActionRunner _runner = new();
+    private (long SetupId, IReadOnlyList<SetupFileEntry> Files)? _files;
     private bool _dialog;
 
-    [Inject] private Toasts Toasts { get; set; } = default!;
+    protected override void OnInitialized() => Library.Changed += Forget;
 
-    private void SaveChanges()
+    protected override void OnDispose()
     {
-        if (_runner.Run(Control.SaveChanges) && Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.OptionsSaved", setup.Name));
+        Library.Changed -= Forget;
+        base.OnDispose();
+    }
+
+    /// <summary>The setup's files, listed once and again after the library changed (the card renders with every status).</summary>
+    private IReadOnlyList<SetupFileEntry> FilesOf(Setup setup)
+    {
+        if (_files?.SetupId != setup.Id) _files = (setup.Id, Library.FilesOf(setup.Id, includeDeleted: false));
+        return _files.Value.Files;
+    }
+
+    private void Forget()
+    {
+        _files = null;
+        RequestRender();
+    }
+
+    /// <summary>Another file of the same setup: the options stay as they are set here.</summary>
+    private async Task SwitchAsync(SetupFile file)
+    {
+        if (await _runner.RunAsync(() => Control.LoadSetupFileAsync(file.Id))) Toasts.Done(Texts.Of("Job.Loaded", file.OriginalFileName));
+    }
+
+    /// <summary>The program, run with the setup's options without being one of its files, becomes one.</summary>
+    private void Keep(Setup setup)
+    {
+        if (_runner.Run(() => Control.SaveToSetup(setup.Id, storeOptions: false))) Toasts.Done(Texts.Of("Setups.Toast.SavedTo", setup.Name));
     }
 
     private static string Mm(double value) => StartOptionsText.Mm(value);

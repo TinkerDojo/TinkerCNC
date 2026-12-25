@@ -79,6 +79,15 @@ public class ProtocolTests
         Assert.Equal(port, t.Port);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("not an address")]
+    [InlineData("10.0.0.5:port")]
+    [InlineData("10.0.0.5:70000")]
+    [InlineData("http://10.0.0.5")]
+    public void What_is_no_host_name_or_address_is_refused(string input) =>
+        Assert.Throws<InvalidAddressException>(() => TcpTransport.Parse(input));
+
     [Fact]
     public void Discovery_datagram_is_parsed()
     {

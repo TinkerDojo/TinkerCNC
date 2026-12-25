@@ -53,9 +53,12 @@ public sealed class BedCleaning(MachineSession session)
 
     public static bool CanStartIn(StatusReport? status) => StartStates.Keys.Any(s => JobSuspension.HasState(status, s));
 
-    /// <summary>Whether a cleaning in this state pauses and resumes the running program.</summary>
+    /// <summary>
+    /// Whether a cleaning in this state pauses and resumes the running program: also one that reports Idle for the
+    /// moment (a dwell, between two moves), which would otherwise go on under the sweep.
+    /// </summary>
     public static bool PausesJobIn(StatusReport? status) =>
-        StartStates.FirstOrDefault(s => JobSuspension.HasState(status, s.Key)).Value;
+        StartStates.FirstOrDefault(s => JobSuspension.HasState(status, s.Key)).Value || MachineSession.IsIdleInProgram(status);
 
     /// <summary>Starts cleaning the bed <paramref name="passes"/> times in a row.</summary>
     public void Start(int passes)

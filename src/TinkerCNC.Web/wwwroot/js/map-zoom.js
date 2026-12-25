@@ -7,7 +7,7 @@ const WHEEL_STEP = 1.0015;  // zoom factor per wheel delta unit
 const REPORT_DELAY = 120;   // ms after the last wheel step before .NET is told
 
 export function attachMapZoom(wrapper, dotnet) {
-    if (wrapper.dataset.mapZoomAttached) return;
+    if (!wrapper || wrapper.dataset.mapZoomAttached) return;
     wrapper.dataset.mapZoomAttached = 'true';
     let report = 0;
 

@@ -7,7 +7,8 @@ import { MachineScene, StockBlock } from './machine-scene.js';
 import { createHead } from './toolpath-view.js';
 import { uiText } from './ui-texts.js';
 
-const COLORS = { background: 0x0b0e12, job: 0x3fa7ff, target: 0x3ccf8e };
+// As in app.css: the stage, and its dark theme's blue (--info) and green (--ok).
+const COLORS = { background: 0x171a30, job: 0x8fb3ff, target: 0x46d39a };
 
 export function createMachineView(container) {
     try {

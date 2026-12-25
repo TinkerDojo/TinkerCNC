@@ -56,6 +56,8 @@ public sealed class JobQueue : IDisposable
     private bool _gateRaised;
     private bool _afterRunningJob;
     private DateTime _startedUtc;
+    private (long Id, string? File)? _lost;  // the entry whose job ran when the connection dropped, and the file it played
+    private string? _metAgain;               // the file of the job that was met again after that, until it ends
 
     public JobQueue(MachineSession session, JobControl control, JobTracker tracker, QueueRepository repository, SetupLibrary library,
         MachineNotifications notifications, GCodeCache cache, string directory)
@@ -134,23 +136,27 @@ public sealed class JobQueue : IDisposable
     {
         if (_control.WhyNotStart is { } reason) throw new QueueException(reason);
         QueueEntry entry;
+        QueueEntry? failed;
         lock (_lock)
         {
             if (Current is not null) throw new QueueException(HostTexts.Of("Job.Busy"));
-            entry = InsertCardJob();
+            failed = FailedEntryOfCardJob();
+            entry = failed ?? InsertCardJob();
             Current = entry;
             Running = true;
             Error = null;
             _gateRaised = false;
             _afterRunningJob = false;
+            (_lost, _metAgain) = (null, null);
         }
-        SetState(entry, QueueEntryState.Running, 0, null, _control.StartSegment?.Index);
+        SetState(entry, QueueEntryState.Running, entry.Done, null, _control.StartSegment?.Index);
         _startedUtc = DateTime.UtcNow;
         _control.WaitForGo = false;
         await _control.StartAsync();
         if (_control.LastError is not null)
         {
-            Discard(entry);
+            if (failed is null) Discard(entry);
+            else FailAgain(failed);
             return;
         }
         lock (_lock) _wasPlaying = true;
@@ -302,18 +308,21 @@ public sealed class JobQueue : IDisposable
     /// </summary>
     public Task<IReadOnlyList<GCode.ToolSegment>> OperationsOfAsync(long id) => Task.Run(() => OperationsOf(id));
 
-    private IReadOnlyList<GCode.ToolSegment> OperationsOf(long id)
+    private IReadOnlyList<GCode.ToolSegment> OperationsOf(long id) =>
+        _repository.Get(id) is { } entry && AnalysisOf(entry) is { } program ? program.Segments : [];
+
+    /// <summary>The entry's file, analysed (once per file); null when it is gone.</summary>
+    private GCode.GCodeAnalysis? AnalysisOf(QueueEntry entry)
     {
         try
         {
-            var entry = Get(id);
             var content = entry.FileId is { } fileId ? _library.ReadFile(_library.GetFile(fileId))
                 : CopyPath(entry) is { } path ? File.ReadAllBytes(path) : null;
-            return content is null ? [] : _cache.AnalysisOf(content).Segments;
+            return content is null ? null : _cache.AnalysisOf(content);
         }
         catch (Exception ex) when (ex is SetupException or QueueException or IOException)
         {
-            return [];
+            return null;
         }
     }
 
@@ -342,6 +351,7 @@ public sealed class JobQueue : IDisposable
             Current = entry;
             _gateRaised = false;
             _afterRunningJob = false;
+            (_lost, _metAgain) = (null, null);
         }
         SetState(entry, QueueEntryState.Running, entry.Done, null, entry.RestartSegment);
         try
@@ -384,6 +394,7 @@ public sealed class JobQueue : IDisposable
     private void OnSessionChanged()
     {
         QueueEntry? ended = null;
+        (long Id, string? File)? metAgain = null;
         var awaitedJobEnded = false;
         lock (_lock)
         {
@@ -393,18 +404,19 @@ public sealed class JobQueue : IDisposable
             _wasPlaying = playing;
             if (Current is not { } current)
             {
-                if (!Running) return;
-                if (!connected)
+                metAgain = LostJobMetAgain(connected, playing);
+                if (metAgain is null && !Running) return;
+                if (metAgain is null && !connected)
                 {
                     Running = false;
                     _afterRunningJob = false;
                     Error = HostTexts.Of("Queue.ConnectionLost");
                 }
-                else if (_afterRunningJob && wasPlaying && !playing)
+                else if (metAgain is null && _afterRunningJob && wasPlaying && !playing)
                 {
                     awaitedJobEnded = true;
                 }
-                else
+                else if (metAgain is null)
                 {
                     return;
                 }
@@ -412,6 +424,7 @@ public sealed class JobQueue : IDisposable
             else if (wasPlaying && !playing)
             {
                 ended = current;
+                _lost = connected ? null : (current.Id, _tracker.File?.FileName);
             }
             else if (WaitingForGo && !_gateRaised)
             {
@@ -425,11 +438,55 @@ public sealed class JobQueue : IDisposable
         }
         if (ended is { } entry)
         {
-            if (EndReason() is { } reason) Fail(entry, reason);
+            if ((EndReason() ?? NotTheJobMetAgain()) is { } reason) Fail(entry, reason);
             else Succeed(entry);
         }
+        if (metAgain is { } lost) GoOnWith(lost.Id, lost.File);
         if (awaitedJobEnded) GoOnAfterRunningJob();
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The machine reports again after the connection dropped in the middle of an entry's job (caller holds the
+    /// lock): the entry, when the machine still plays; nothing when it does not, or says nothing yet.
+    /// </summary>
+    private (long Id, string? File)? LostJobMetAgain(bool connected, bool playing)
+    {
+        if (_lost is not { } lost || !connected || _session.Status is null) return null;
+        _lost = null;
+        return playing ? lost : null;
+    }
+
+    /// <summary>
+    /// The machine went on with an entry's job while the connection was gone: the entry is the one on the machine
+    /// again (not failed, with a retry that would cut the piece a second time), and how the job ends decides about
+    /// it as usual. The queue stays stopped; started again, it goes on after this job.
+    /// </summary>
+    private void GoOnWith(long id, string? file)
+    {
+        if (_repository.Get(id) is not { State: QueueEntryState.Failed or QueueEntryState.Pending } entry) return; // removed meanwhile
+        lock (_lock)
+        {
+            if (Current is not null) return;
+            Current = entry;
+            Error = null;
+            _gateRaised = true; // it is past its go
+            _metAgain = file;
+        }
+        SetState(entry, QueueEntryState.Running, entry.Done, null, _control.StartSegment?.Index);
+        _session.Note($"Queue: the machine went on with {Label(entry)} while the connection was gone; it counts once it has finished.");
+    }
+
+    /// <summary>
+    /// A job met again after the connection dropped counts for its entry only when it is the file the entry played:
+    /// the machine may have been started on another one meanwhile.
+    /// </summary>
+    private Text? NotTheJobMetAgain()
+    {
+        var expected = Interlocked.Exchange(ref _metAgain, null);
+        return expected is null || string.Equals(_tracker.LastRun?.FileName, expected, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : HostTexts.Of("Queue.ConnectionLost");
     }
 
     /// <summary>The job the queue waited for has ended: the queue begins, or stops when that job did not finish.</summary>
@@ -460,7 +517,7 @@ public sealed class JobQueue : IDisposable
     {
         if (_session.State != SessionState.Connected) return HostTexts.Of("Queue.ConnectionLost");
         if (JobSuspension.HasState(_session.Status, "Alarm"))
-            return HostTexts.Of("Queue.Alarm", _session.LastAlarm is { } alarm ? Text.Plain(alarm) : HostTexts.Of("Queue.NoAlarmMessage"));
+            return HostTexts.Of("Queue.Alarm", _session.AlarmText);
         if (_control.StopRequestedUtc > _startedUtc) return HostTexts.Of("Queue.Stopped");
         if (_tracker.LastRun is { EndedEarly: true } run && run.EndedUtc >= _startedUtc)
             return run.Interrupted is { } at ? HostTexts.Of("Queue.EndedEarlyAt", at.DisplayLabel) : HostTexts.Of("Queue.EndedEarly");
@@ -536,11 +593,39 @@ public sealed class JobQueue : IDisposable
         return setup;
     }
 
-    /// <summary>The Job card's program as an entry before every other: its setup's file, or a copy of the whole file.</summary>
+    /// <summary>
+    /// The failed entry the Job card's job goes on with: a resume, or a start from a later tool, of that entry's file
+    /// finishes the piece the entry failed at. It is that entry's run then, not a job of its own beside an entry that
+    /// still offers a retry.
+    /// </summary>
+    private QueueEntry? FailedEntryOfCardJob()
+    {
+        if ((_control.Resuming is null && _control.StartSegment is null) || _control.WholeProgram is not { } program) return null;
+        return Items.Select(i => i.Entry)
+            .FirstOrDefault(e => e.State == QueueEntryState.Failed && AnalysisOf(e)?.HasLinesOf(program.Analysis) == true);
+    }
+
+    /// <summary>The start from the Job card failed: the entry it went on with is failed as before, and the queue stops again.</summary>
+    private void FailAgain(QueueEntry failed)
+    {
+        lock (_lock)
+        {
+            Current = null;
+            Running = false;
+        }
+        _repository.UpdateState(failed.Id, QueueEntryState.Failed, failed.Done, failed.Error, failed.RestartSegment);
+        Reload();
+    }
+
+    /// <summary>
+    /// The Job card's program as an entry before every other: its setup's file, or a copy of the whole file. The
+    /// entry keeps the options of a whole run: a start from a later tool switches probing off for that one run only
+    /// (it is loaded as a restart again when retried from a tool), and further runs are whole files.
+    /// </summary>
     private QueueEntry InsertCardJob()
     {
         var program = _control.WholeProgram ?? throw new QueueException(HostTexts.Of("Program.ChooseFirst"));
-        var (setup, file, options) = (_control.Setup, _control.SetupFile, _control.Options.Clone());
+        var (setup, file, options) = (_control.Setup, _control.SetupFile, _control.WholeRunOptions.Clone());
         var first = Items.Count == 0 ? 1 : Items.Min(i => i.Entry.Position) - 1;
         return file is not null && file.SetupId == setup?.Id
             ? Insert(setup.Id, file.Id, null, null, null, 1, options, first)

@@ -1,0 +1,56 @@
+@* The files of the loaded setup, to go from one piece to the next: back, forth, or any of them by name. *@
+@using TinkerCNC.Programs
+
+@{
+    var at = Files.ToList().FindIndex(f => f.File.Id == Current?.Id);
+    var previous = at > 0 ? Files[at - 1] : null;
+    var next = at >= 0 && at < Files.Count - 1 ? Files[at + 1] : null;
+}
+<div class="file-switch">
+    <button class="btn btn-sm btn-icon" disabled="@(!CanPick(previous))" title="@T["Setups.Switch.Previous"]" aria-label="@T["Setups.Switch.Previous"]"
+            @onclick="() => OnPick.InvokeAsync(previous!.File)">
+        <Icon Name="left" />
+    </button>
+    <select class="input mono" value="@(Current?.Id ?? NoFile)" disabled="@Busy" title="@T["Setups.Switch.File"]" aria-label="@T["Setups.Switch.File"]"
+            @onchange="PickedAsync">
+        @if (at < 0)
+        {
+            <option value="@NoFile" disabled>@FileName</option>
+        }
+        @foreach (var file in Files)
+        {
+            <option value="@file.File.Id" disabled="@file.FileMissing">@file.File.OriginalFileName</option>
+        }
+    </select>
+    <button class="btn btn-sm btn-icon" disabled="@(!CanPick(next))" title="@T["Setups.Switch.Next"]" aria-label="@T["Setups.Switch.Next"]"
+            @onclick="() => OnPick.InvokeAsync(next!.File)">
+        <Icon Name="right" />
+    </button>
+    @if (at >= 0)
+    {
+        <span class="muted small file-switch-at">@T["Setups.Switch.Position", at + 1, Files.Count]</span>
+    }
+</div>
+
+@code {
+    private const long NoFile = 0;
+
+    /// <summary>The setup's files, in the order they are gone through.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SetupFileEntry> Files { get; set; } = [];
+
+    /// <summary>The file that is loaded, when it is one of them.</summary>
+    [Parameter] public SetupFile? Current { get; set; }
+
+    /// <summary>The loaded program's name, shown while it is none of the setup's files.</summary>
+    [Parameter] public string FileName { get; set; } = "";
+
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<SetupFile> OnPick { get; set; }
+
+    private bool CanPick(SetupFileEntry? file) => file is { FileMissing: false } && !Busy;
+
+    private Task PickedAsync(ChangeEventArgs e) =>
+        long.TryParse((string?)e.Value, CultureInfo.InvariantCulture, out var id) && Files.FirstOrDefault(f => f.File.Id == id) is { } file
+            ? OnPick.InvokeAsync(file.File)
+            : Task.CompletedTask;
+}

@@ -24,7 +24,9 @@
     "Start.NotIdle": "{0}: the state the machine reports, or 'not reporting'",
     "State.NotReporting": "the machine sends no status, in place of its state",
     "State.Unknown": "in place of the machine's state",
-    "Text.Sentences": "two sentences, one after the other"
+    "Text.Sentences": "two sentences, one after the other",
+    "State.NoAlarmMessage": "in place of what the machine said about its alarm",
+    "State.RunningProgram": "in place of the machine's state: it reports Idle in the middle of a program"
   },
   "Air": {
     "TypeUnknown": "The machine's type (read from its travel) is not known yet, so its air output isn't either."
@@ -45,6 +47,9 @@
   },
   "Job": {
     "Busy": "Busy with the previous request."
+  },
+  "Jog": {
+    "RunningProgram": "The machine is in the middle of a program: it can't be jogged now."
   },
   "Limits": {
     "NoSoftLimits": "The machine's configuration has no soft limits (soft_endstop.x_min/y_min/z_min).",
@@ -122,7 +127,6 @@
     "HeadPositionOrigin": "\"{0}\" takes the work origin from where the head is, which is wherever the previous job ended in a queue. Set the origin by hand once and let the setup keep it, or use the bed corner or the XYZ probe.",
     "HeadPositionRepeat": "This job takes its work origin from where the head is, which only works for the run started by hand: for further runs the head is wherever the previous one ended. Use the bed corner or the XYZ probe for repeated runs, or keep the origin.",
     "Job": "job",
-    "NoAlarmMessage": "no message",
     "NoSetup": "This file belongs to no setup. Save it to a setup on the Job card to keep it.",
     "NotReady": "The machine has to be Idle or running a job to start the queue (it is {0}).",
     "OnlyFailedRetried": "Only a failed entry is retried.",
@@ -166,7 +170,9 @@
     "Transferring": "The machine is busy with a file transfer."
   },
   "State": {
+    "NoAlarmMessage": "no message",
     "NotReporting": "not reporting",
+    "RunningProgram": "running a program",
     "Unknown": "unknown"
   },
   "Text": {

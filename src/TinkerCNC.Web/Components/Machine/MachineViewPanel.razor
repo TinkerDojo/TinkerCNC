@@ -151,8 +151,8 @@
 
     /// <summary>A program is chosen whose start probes Z zero, and no job runs yet: its height is not known before.</summary>
     private bool WorkZPending =>
-        JobBounds is not null && Session.Status?.IsPlaying != true && Controls.Get(Session) is { Program: not null, Options.ProbesWorkZ: true };
-    private bool CanMove => Connected && Travel is not null && MachineSession.IsIdle(Session.Status);
+        JobBounds is not null && Session.LiveStatus?.IsPlaying != true && Controls.Get(Session) is { Program: not null, Options.ProbesWorkZ: true };
+    private bool CanMove => Connected && Travel is not null && MachineSession.IsFree(Session.Status);
     private MachineModel? Model => Travel is { } t ? MachineModels.For(t) : null;
     private double[]? Machine => Session.Status?.MachinePosition is { Length: >= 3 } m ? m : null;
 

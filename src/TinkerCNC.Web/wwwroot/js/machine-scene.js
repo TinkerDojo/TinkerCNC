@@ -4,7 +4,8 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { loadMachineModel } from './machine-model.js';
 
-const COLORS = { travel: 0x5b6573, bed: 0x2f3946, clearance: 0xf5c04a, stock: 0xc8a06a, stockEdge: 0xe8c48a };
+// On the stage colour of app.css: greys of its dark theme, its amber for the clearance plane, sand and beige for the stock.
+const COLORS = { travel: 0x7a7f99, bed: 0x474c6e, clearance: 0xf2c14e, stock: 0xcfbe9e, stockEdge: 0xe6d5b7 };
 
 /** The drawn cutter + shank are 7 tool diameters long (see createHead in toolpath-view.js). */
 const STICK_OUT_DIAMETERS = 7;

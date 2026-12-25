@@ -1,0 +1,39 @@
+@* The connected machine that a setup's files are opened and queued on; with several, one is chosen here. *@
+
+<div class="send-to">
+    @if (Target is null)
+    {
+        <Icon Name="plug" />
+        <span class="muted small">@T.Html("Setups.Page.NoMachine")</span>
+    }
+    else
+    {
+        <Icon Name="cnc" />
+        <span class="small">@T["Setups.Page.SendTo"]</span>
+        @if (Machines.Count == 1)
+        {
+            <a class="chip chip-ok" href="@Target.JobLink" title="@Target.Name">@Target.Name</a>
+        }
+        else
+        {
+            <select class="input" value="@Target.Session.Address" aria-label="@T["Setups.Page.SendTo"]" @onchange="e => OnChosen.InvokeAsync((string?)e.Value)">
+                @foreach (var machine in Machines)
+                {
+                    <option value="@machine.Session.Address">@machine.Name</option>
+                }
+            </select>
+        }
+        @if (Target.Control.Setup is { } loaded)
+        {
+            <span class="muted small">@T["Setups.Page.SendTo.Loaded", loaded.Name]</span>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<MachineTarget> Machines { get; set; } = [];
+    [Parameter] public MachineTarget? Target { get; set; }
+
+    /// <summary>Another machine was chosen, by its address.</summary>
+    [Parameter] public EventCallback<string?> OnChosen { get; set; }
+}

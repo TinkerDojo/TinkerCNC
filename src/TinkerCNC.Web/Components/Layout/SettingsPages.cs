@@ -13,6 +13,7 @@ public static class SettingsPages
     [
         new(Texts.Of("Layout.Settings.Notifications"), "bell", "settings/notifications"),
         new(Texts.Of("Layout.Settings.Timelapse"), "film", "settings/timelapse"),
+        new(Texts.Of("Layout.Settings.Appearance"), "contrast", "settings/appearance"),
         new(Texts.Of("Layout.Settings.Language"), "globe", "settings/language"),
         new(Texts.Of("Layout.Settings.About"), "info", "settings/about"),
     ];

@@ -1,11 +1,8 @@
 @page "/setups"
-@using TinkerCNC.Programs
 @inherits LiveComponent
 @inject SetupLibrary Library
+@inject MachineTargets Machines
 @inject MachineSessionManager Sessions
-@inject JobControls Controls
-@inject JobQueues Queues
-@inject Toasts Toasts
 @inject NavigationManager Nav
 
 <PageTitle>@T["Setups.Page.PageTitle"]</PageTitle>
@@ -16,83 +13,90 @@
         <p class="muted">@T["Setups.Page.Intro"]</p>
     </div>
     <div class="head-actions">
-        <button class="btn btn-primary @(_adding ? "active" : "")" @onclick="() => _adding = !_adding"><Icon Name="plus" /> @T["Setups.NewSetup"]</button>
+        <button class="btn btn-primary" @onclick="() => _adding = true"><Icon Name="plus" /> @T["Setups.NewSetup"]</button>
     </div>
 </header>
 
-@if (_adding)
-{
-    <section class="card add-card">
-        <NewSetupForm OnDone="() => _adding = false" />
-    </section>
-}
-
 @{
-    var machines = Sessions.Connected;
-    var target = Target(machines);
+    var entries = Entries;
+    var shown = SetupOrder.All[_sort].Apply(entries.Where(e => SetupSearch.Matches(e, _filter))).ToList();
+    var machines = Machines.All;
 }
-<section class="card">
-    @* Where Load and Queue on the files below go: a connected machine. *@
-    <div class="send-to">
-        @if (target is null)
+<section class="card setup-area">
+    <div class="list-tools">
+        <input class="input list-search" type="search" placeholder="@T["Setups.List.Search"]" aria-label="@T["Setups.List.Search"]"
+               @bind="_filter" @bind:event="oninput" />
+        <label class="list-sort">
+            <span class="muted small">@T["Setups.List.Sort"]</span>
+            <select class="input" @bind="_sort">
+                @foreach (var (sort, order) in SetupOrder.All)
+                {
+                    <option value="@sort">@T[order.Label]</option>
+                }
+            </select>
+        </label>
+        <span class="muted small">@CountText(shown.Count, entries.Count)</span>
+        <span class="spacer"></span>
+        <label class="check small"><input type="checkbox" @bind="_showDeleted" @bind:after="Reload" /> @T["Setups.List.ShowDeleted"]</label>
+    </div>
+
+    <div class="setup-list">
+        @if (shown.Count == 0)
         {
-            <Icon Name="plug" />
-            <span class="muted small">@T.Html("Setups.Page.NoMachine")</span>
+            <p class="muted small pad">@(entries.Count == 0 ? T["Setups.List.Empty"] : T["Setups.List.NoMatch", _filter.Trim()])</p>
         }
-        else
+        @foreach (var entry in shown)
         {
-            <Icon Name="cnc" />
-            <span class="small">@T["Setups.Page.SendTo"]</span>
-            @if (machines.Count == 1)
+            @if (entry.Setup.IsDeleted)
             {
-                <a class="chip chip-ok" href="@NavSidebar.MachineLink(target.Address)">@target.Name</a>
+                <DeletedSetupRow Entry="entry" @key="entry.Setup.Id" />
             }
             else
             {
-                <select class="input" value="@target.Address" @onchange="e => _target = (string?)e.Value">
-                    @foreach (var machine in machines)
-                    {
-                        <option value="@machine.Address">@machine.Name</option>
-                    }
-                </select>
+                <SetupRow Entry="entry" Filter="@_filter" @key="entry.Setup.Id"
+                          LoadedOn="machines.Where(m => m.HasLoaded(entry.Setup)).Select(m => m.Name).ToList()" />
             }
-            <span class="muted small">@T["Setups.Page.SendTo.Hint"]</span>
         }
     </div>
-    <SetupsList OnPick="LoadAsync" OnQueue="Queue" Busy="@(target is null || Controls.Get(target).IsBusy)" />
 </section>
 
 <p class="hint muted">@T.Html("Setups.Page.Storage", Library.Directory)</p>
 
+@if (_adding)
+{
+    <NewSetupDialog OnCreated="setup => Nav.NavigateTo(SetupLinks.Of(setup.Id))" OnClose="() => _adding = false" />
+}
+
 @code {
+    private IReadOnlyList<SetupEntry>? _entries;
     private bool _adding;
-    private string? _target;
+    private bool _showDeleted;
+    private string _filter = "";
+    private SetupSort _sort;
 
-    protected override void OnInitialized() => Sessions.Changed += RequestRender;
+    private IReadOnlyList<SetupEntry> Entries => _entries ??= Library.List(_showDeleted);
 
-    protected override void OnDispose() => Sessions.Changed -= RequestRender;
-
-    /// <summary>The machine chosen for Load and Queue while it is connected, otherwise the first connected one.</summary>
-    private MachineSession? Target(IReadOnlyList<MachineSession> machines) =>
-        machines.FirstOrDefault(m => string.Equals(m.Address, _target, StringComparison.OrdinalIgnoreCase)) ?? machines.FirstOrDefault();
-
-    private MachineSession RequireTarget() =>
-        Target(Sessions.Connected) ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
-
-    /// <summary>The file becomes that machine's program, with the setup's options; its page is where the job is started.</summary>
-    private async Task LoadAsync(SetupFile file)
+    protected override void OnInitialized()
     {
-        var machine = RequireTarget();
-        await Controls.Get(machine).LoadSetupFileAsync(file.Id);
-        Toasts.Done(Texts.Of("Setups.Toast.LoadedOn", file.OriginalFileName, machine.Name));
-        Nav.NavigateTo(NavSidebar.MachineLink(machine.Address));
+        Library.Changed += Reload;
+        Sessions.Changed += RequestRender;
+        StartTicker(TimeSpan.FromSeconds(2)); // which machine has which setup loaded
     }
 
-    /// <summary>One run of the file at the end of that machine's queue; more files can follow from here.</summary>
-    private void Queue(SetupFile file)
+    protected override void OnDispose()
     {
-        var machine = RequireTarget();
-        Queues.Get(machine).AddSetupFile(file.Id, 1);
-        Toasts.Done(Texts.Of("Setups.Toast.QueuedOn", file.OriginalFileName, machine.Name));
+        Library.Changed -= Reload;
+        Sessions.Changed -= RequestRender;
+    }
+
+    private string CountText(int shown, int all) => shown == all
+        ? T.Count("Setups.List.Count", all)
+        : T.Count("Setups.List.CountOf", all, shown);
+
+    /// <summary>Lists again on the next render: the library changed (here, in another window or on a machine's page).</summary>
+    private void Reload()
+    {
+        _entries = null;
+        RequestRender();
     }
 }

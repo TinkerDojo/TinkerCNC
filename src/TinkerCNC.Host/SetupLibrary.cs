@@ -3,8 +3,12 @@ using TinkerCNC.Programs;
 
 namespace TinkerCNC.Host;
 
-/// <summary>A setup's file as listed, with where its copy is and whether it is still there.</summary>
-public sealed record SetupFileEntry(SetupFile File, string FilePath, bool FileMissing);
+/// <summary>A setup's file as listed, with where its copy is and how large it is.</summary>
+/// <param name="Size">The copy's size in bytes; null when the copy is gone.</param>
+public sealed record SetupFileEntry(SetupFile File, string FilePath, long? Size)
+{
+    public bool FileMissing => Size is null;
+}
 
 /// <summary>A setup as listed, with its files.</summary>
 public sealed record SetupEntry(Setup Setup, IReadOnlyList<SetupFileEntry> Files);
@@ -43,12 +47,21 @@ public sealed class SetupLibrary
     /// <summary>Raised after any change, from the thread that made it.</summary>
     public event Action? Changed;
 
-    /// <summary>The setups with their files; deleted setups and deleted files only when asked for.</summary>
+    /// <summary>
+    /// The setups with their files, the one used last first (<see cref="Setup.LastUsedUtc"/>); deleted setups and
+    /// deleted files only when asked for.
+    /// </summary>
     public IReadOnlyList<SetupEntry> List(bool includeDeleted)
     {
         var files = _repository.ListFiles(includeDeleted).ToLookup(f => f.SetupId);
-        return _repository.ListSetups(includeDeleted).Select(s => new SetupEntry(s, files[s.Id].Select(Entry).ToList())).ToList();
+        return _repository.ListSetups(includeDeleted)
+            .OrderByDescending(s => s.LastUsedUtc).ThenByDescending(s => s.Id)
+            .Select(s => new SetupEntry(s, files[s.Id].Select(Entry).ToList())).ToList();
     }
+
+    /// <summary>One setup with its files (deleted files only when asked for); null once it is deleted for good.</summary>
+    public SetupEntry? FindEntry(long id, bool includeDeletedFiles) =>
+        Find(id) is { } setup ? new SetupEntry(setup, FilesOf(id, includeDeletedFiles)) : null;
 
     public Setup Get(long id) => Find(id) ?? throw new SetupException(HostTexts.Of("Setup.Gone"));
 
@@ -75,18 +88,13 @@ public sealed class SetupLibrary
     }
 
     /// <summary>Creates a setup with these options and no file yet.</summary>
-    /// <param name="replace">Whether a setup of that name is deleted to make room; otherwise the name must be free.</param>
-    /// <exception cref="SetupNameTakenException">The name is taken and <paramref name="replace"/> is false.</exception>
-    public Setup Create(string name, string notes, JobStartOptions options, bool replace)
+    /// <exception cref="SetupNameTakenException">Another setup has that name.</exception>
+    public Setup Create(string name, string notes, JobStartOptions options)
     {
         name = ValidName(name);
         var id = Change(() =>
         {
-            if (FindActive(name) is { } existing)
-            {
-                if (!replace) throw new SetupNameTakenException(existing.Name);
-                _repository.SetSetupDeleted(existing.Id, existing.Name, DateTime.UtcNow);
-            }
+            if (FindActive(name) is { } existing) throw new SetupNameTakenException(existing.Name);
             return _repository.InsertSetup(name, notes.Trim(), options, DateTime.UtcNow);
         });
         return Get(id);
@@ -230,7 +238,8 @@ public sealed class SetupLibrary
     private SetupFileEntry Entry(SetupFile file)
     {
         var path = PathOf(file);
-        return new SetupFileEntry(file, path, !File.Exists(path));
+        var copy = new FileInfo(path);
+        return new SetupFileEntry(file, path, copy.Exists ? copy.Length : null);
     }
 
     private Setup? FindActive(string name) =>

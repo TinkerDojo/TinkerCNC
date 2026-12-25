@@ -1,0 +1,96 @@
+@* A setup's files on its page: each with its actions, adding more, and queueing all of them at once. *@
+@using TinkerCNC.Programs
+@inject SetupLibrary Library
+@inject Toasts Toasts
+
+@{
+    var locked = Entry.Setup.IsDeleted;
+    var files = Entry.Files.Where(f => _showDeleted || !f.File.IsDeleted).ToList();
+    var queueable = Entry.Files.Where(f => !f.File.IsDeleted && !f.FileMissing).ToList();
+}
+<section class="card">
+    <div class="card-head">
+        <h2><Icon Name="file" /> @T["Setups.Files"] <span class="count">@Entry.Files.Count(f => !f.File.IsDeleted)</span></h2>
+        <div class="head-tools">
+            @if (Entry.Files.Any(f => f.File.IsDeleted))
+            {
+                <label class="check small"><input type="checkbox" @bind="_showDeleted" /> @T["Setups.List.ShowDeleted"]</label>
+            }
+            @if (!locked)
+            {
+                <label class="btn btn-sm file-btn @(_runner.Busy ? "disabled" : "")" title="@T["Setups.Item.AddFilesHint"]">
+                    <BusyIcon Name="plus" Busy="_runner.Busy" /> @(_runner.Busy ? T["Setups.Local.Reading"] : T["Setups.Item.AddFiles"])
+                    <InputFile OnChange="AddFilesAsync" accept="@ProgramFiles.Accept" multiple disabled="@_runner.Busy" />
+                </label>
+            }
+        </div>
+    </div>
+
+    @if (files.Count == 0)
+    {
+        <p class="muted small">@(locked ? T["Setups.Item.NoFiles"] : T["Setups.Item.NoFilesHint"])</p>
+    }
+    else
+    {
+        <div class="file-list">
+            @foreach (var file in files)
+            {
+                <SetupFileRow Entry="file" Target="Target" Locked="locked" OnOpen="OnOpen" @key="file.File.Id" />
+            }
+        </div>
+    }
+
+    @if (!locked && queueable.Count > 1)
+    {
+        <div class="queue-all">
+            <span class="small">@T.Count("Setups.Files.QueueAll", queueable.Count)</span>
+            <label class="inline-field">@T["Job.QueueAdd.Runs"] <input class="input mono" type="number" min="1" max="@JobQueue.MaxRepeat" @bind="_repeat" /></label>
+            <button class="btn btn-sm" disabled="@(Target is null)" title="@(Target is null ? T["Setups.Page.NoMachine.Short"] : T["Setups.Files.QueueAll.Hint"])"
+                    @onclick="() => _runner.Run(() => QueueAll(queueable))">
+                <Icon Name="queue" /> @T["Setups.Files.QueueAll.Button"]
+            </button>
+        </div>
+    }
+    @if (_runner.Error is { } error)
+    {
+        <p class="hint err">@T[error]</p>
+    }
+</section>
+
+@code {
+    private readonly ActionRunner _runner = new();
+    private bool _showDeleted;
+    private int _repeat = 1;
+
+    /// <summary>The setup with all its files, deleted ones included (shown when asked for).</summary>
+    [Parameter, EditorRequired] public SetupEntry Entry { get; set; } = default!;
+
+    /// <summary>The machine the files are opened and queued on; null without a connected one.</summary>
+    [Parameter] public MachineTarget? Target { get; set; }
+
+    /// <summary>Opening a file on the machine was asked for.</summary>
+    [Parameter] public EventCallback<SetupFile> OnOpen { get; set; }
+
+    private async Task AddFilesAsync(InputFileChangeEventArgs e)
+    {
+        var added = 0;
+        var done = await _runner.RunAsync(async () =>
+        {
+            foreach (var file in await ProgramFiles.ReadAllAsync(e))
+            {
+                Library.AddFile(Entry.Setup.Id, file.Name, file.Content);
+                added++;
+            }
+        });
+        if (done && added > 0) Toasts.Done(Texts.OfCount("Setups.Toast.FilesAdded", added, Entry.Setup.Name));
+    }
+
+    /// <summary>Every file at the end of the machine's queue, in the order shown, each with the same number of runs.</summary>
+    private void QueueAll(IReadOnlyList<SetupFileEntry> files)
+    {
+        var machine = Target ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
+        var repeat = Math.Clamp(_repeat, 1, JobQueue.MaxRepeat);
+        foreach (var file in files) machine.Queue.AddSetupFile(file.File.Id, repeat);
+        Toasts.Done(Texts.OfCount("Setups.Toast.AllQueuedOn", files.Count * repeat, machine.Name));
+    }
+}

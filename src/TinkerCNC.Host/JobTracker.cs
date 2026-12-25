@@ -122,7 +122,11 @@ public sealed class JobTracker : IDisposable
         return ToolChangeSchedule.Create(timeline, Position, nowUtc, reached);
     }
 
-    public bool IsPlaying => _session.Status?.IsPlaying == true;
+    /// <summary>
+    /// Whether the machine plays a program, as far as it says so now: a machine whose connection dropped is not
+    /// known to (its last status stays), so the job counts as over here until it is met again.
+    /// </summary>
+    public bool IsPlaying => _session.LiveStatus?.IsPlaying == true;
 
     /// <summary>The job that ended last, until the next one starts; null before any ended.</summary>
     public JobRun? LastRun { get; private set; }
@@ -230,9 +234,19 @@ public sealed class JobTracker : IDisposable
     {
         var analysis = _timeline?.Analysis;
         int? line = _lastSample is { Playing: true } sample ? (_lines is { } map ? sample.InFileLines(map).Line : sample.Line) : null;
-        var endedEarly = analysis?.Segments.LastOrDefault() is { } last && line is { } l && l < last.LastFeedLine;
+        var endedEarly = analysis is not null && line is { } l && EndedEarly(analysis, l);
         LastRun = new JobRun(File?.FileName, File?.Path, analysis, line, endedEarly, JobSuspension.HasState(_session.Status, "Alarm"), DateTime.UtcNow);
     }
+
+    /// <summary>
+    /// Whether a job last seen at that line stopped before the last feed move of its last operation. The line is
+    /// only sampled with every status report, so the last moves of a job that ran to its end are often never seen:
+    /// what is left after the line counts only when it takes longer than <see cref="OperationRecorder.EndTolerance"/>
+    /// (as estimated; the same allowance the timing of operations makes).
+    /// </summary>
+    public static bool EndedEarly(GCodeAnalysis analysis, int lastLine) =>
+        analysis.Segments.LastOrDefault() is { } last && lastLine < last.LastFeedLine
+        && analysis.Times.Between(lastLine + 1, last.LastFeedLine) > OperationRecorder.EndTolerance.TotalSeconds;
 
     /// <summary>One sample per status report (other session events would only repeat the last status).</summary>
     private void RecordSample()

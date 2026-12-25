@@ -21,7 +21,11 @@
             <span class="jog-center mono">@_step.ToString(CultureInfo.InvariantCulture)<small>mm</small></span>
         </div>
 
-        @if (Connected && !CanJog)
+        @if (Connected && MachineSession.IsIdleInProgram(Session.Status))
+        {
+            <p class="hint warn">@T[MachineSession.JogRefusedInProgram]</p>
+        }
+        else if (Connected && !CanJog)
         {
             <p class="hint warn">@T.Html("Machine.Jog.DisabledInState", Session.Status?.State ?? T["Common.Unknown"])</p>
         }
@@ -35,13 +39,11 @@
 
 @code {
     private static readonly double[] Steps = { 0.1, 1, 10, 50 };
-    private static readonly string[] JoggableStates = { "Idle", "Jog" };
 
     private readonly ActionRunner _runner = new();
     private double _step = 1;
 
-    private bool CanJog => Session.Status?.State is { } state
-                           && JoggableStates.Any(s => state.StartsWith(s, StringComparison.OrdinalIgnoreCase));
+    private bool CanJog => MachineSession.CanJogIn(Session.Status);
 
     private bool Disabled => !Connected || !CanJog;
 

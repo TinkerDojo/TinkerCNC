@@ -1,0 +1,182 @@
+@page "/setups/{Id:long}"
+@using TinkerCNC.Programs
+@inherits LiveComponent
+@inject SetupLibrary Library
+@inject MachineTargets Machines
+@inject MachineSessionManager Sessions
+@inject Toasts Toasts
+@inject NavigationManager Nav
+
+@* One setup: its name and notes, its files (opened or queued on a connected machine from here) and its start
+   options in words. *@
+@if (Entry is not { } entry)
+{
+    <PageTitle>@T["Setups.Page.PageTitle"]</PageTitle>
+    <header class="page-head machine-head">
+        <div class="head-left">
+            <a class="btn btn-icon" href="@SetupLinks.List" title="@T["Setups.Detail.Back"]"><Icon Name="back" Size="18" /></a>
+            <h1>@T["Setups.Detail.Gone"]</h1>
+        </div>
+    </header>
+}
+else
+{
+    var s = entry.Setup;
+    var machines = Machines.All;
+    var target = Machines.Pick(_target);
+    var files = entry.Files.Where(f => !f.File.IsDeleted).ToList();
+    var editFile = EditFile(files);
+    <PageTitle>@s.Name · TinkerCNC</PageTitle>
+    <header class="page-head setup-page-head">
+        <div class="head-left">
+            <a class="btn btn-icon" href="@SetupLinks.List" title="@T["Setups.Detail.Back"]"><Icon Name="back" Size="18" /></a>
+            <div class="setup-head">
+                <h1>@s.Name</h1>
+                @if (s.Notes.Length > 0)
+                {
+                    <p class="setup-head-notes">@s.Notes</p>
+                }
+                <div class="head-meta small">
+                    @if (s.IsDeleted)
+                    {
+                        <span class="tag">@T["Setups.Item.Deleted", SetupTexts.Local(T, s.DeletedUtc!.Value)]</span>
+                    }
+                    <span>@SetupTexts.Runs(T, s.RunCount, s.LastStartedUtc)</span>
+                    <span>@T["Setups.Item.Saved", SetupTexts.Local(T, s.UpdatedUtc)]</span>
+                </div>
+            </div>
+        </div>
+        <div class="head-actions">
+            @if (s.IsDeleted)
+            {
+                <SetupRestore Setup="s" OnDeletedForever="@(() => Nav.NavigateTo(SetupLinks.List))" />
+            }
+            else
+            {
+                <button class="btn btn-ghost" @onclick="() => _editing = true"><Icon Name="pencil" /> @T["Setups.Detail.Edit"]</button>
+                @if (_confirm.IsAsking(s.Id))
+                {
+                    <button class="btn btn-danger btn-danger-solid" title="@T["Setups.Item.DeleteHint"]" @onclick="Delete">@T["Setups.Item.ConfirmDelete"]</button>
+                }
+                else
+                {
+                    <button class="btn btn-ghost btn-danger" title="@T["Setups.Item.DeleteHint"]" @onclick="() => _confirm.AskAsync(s.Id)"><Icon Name="trash" /> @T["Setups.DeleteAsk"]</button>
+                }
+            }
+        </div>
+    </header>
+
+    @if (_runner.Error is { } error)
+    {
+        <div class="notice notice-err dismissable" @onclick="_runner.Clear">@T[error] <Icon Name="x" /></div>
+    }
+
+    <div class="setup-area">
+        @if (!s.IsDeleted)
+        {
+            <MachineTargetBar Machines="machines" Target="target" OnChosen="address => _target = address" />
+        }
+        <div class="setup-detail">
+            <SetupFilesCard Entry="entry" Target="target" OnOpen="OpenAsync" />
+            @if (s.IsDeleted)
+            {
+                <SetupOptionsCard Setup="s" FileCount="files.Count" />
+            }
+            else
+            {
+                <SetupOptionsCard Setup="s" FileCount="files.Count" Machine="@target?.Name"
+                                  CanEdit="@(target is { Control.IsBusy: false } && editFile is not null)"
+                                  OnEdit="@(() => _runner.RunAsync(() => editFile is null ? Task.CompletedTask : OpenAsync(editFile)))" />
+            }
+        </div>
+    </div>
+
+    @if (_editing)
+    {
+        <EditSetupDialog Setup="s" OnClose="() => _editing = false" />
+    }
+    @if (_pending is { } pending && target is not null)
+    {
+        <Dialog Title="@T["Setups.Unsaved.Title"]" Icon="alert" OnClose="() => _pending = null">
+            <UnsavedOptionsPrompt Control="target.Control" FileName="@pending.OriginalFileName"
+                                  OnProceed="@(() => _runner.RunAsync(() => LoadAsync(pending)))" OnCancel="() => _pending = null" />
+        </Dialog>
+    }
+}
+
+@code {
+    private readonly ActionRunner _runner = new();
+    private readonly ConfirmClick _confirm = new();
+    private SetupEntry? _entry;
+    private bool _listed;
+    private bool _editing;
+    private string? _target;
+    private SetupFile? _pending; // waits for the answer about unsaved options on the machine
+
+    [Parameter] public long Id { get; set; }
+
+    /// <summary>The setup with all its files, deleted ones included; null once it is deleted for good.</summary>
+    private SetupEntry? Entry
+    {
+        get
+        {
+            if (!_listed) (_entry, _listed) = (Library.FindEntry(Id, includeDeletedFiles: true), true);
+            return _entry;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        Library.Changed += Reload;
+        Sessions.Changed += RequestRender;
+        StartTicker(TimeSpan.FromSeconds(1)); // what the machine has loaded, and whether it is busy
+    }
+
+    protected override void OnParametersSet() => _listed = false;
+
+    protected override void OnDispose()
+    {
+        Library.Changed -= Reload;
+        Sessions.Changed -= RequestRender;
+    }
+
+    private void Reload()
+    {
+        _listed = false;
+        RequestRender();
+    }
+
+    /// <summary>The file that goes to the machine to edit the options there: the one started last, else the first.</summary>
+    private static SetupFile? EditFile(IReadOnlyList<SetupFileEntry> files) =>
+        files.Where(f => !f.FileMissing).OrderByDescending(f => f.File.LastStartedUtc ?? DateTime.MinValue).FirstOrDefault()?.File;
+
+    /// <summary>
+    /// The file becomes the machine's program and its page opens at the Job card; when that would replace options
+    /// changed there and not saved, the question comes first.
+    /// </summary>
+    private Task OpenAsync(SetupFile file)
+    {
+        var machine = Machines.Pick(_target) ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
+        if (!machine.Control.LosesChanges(file)) return LoadAsync(file);
+        _pending = file;
+        return Task.CompletedTask;
+    }
+
+    private async Task LoadAsync(SetupFile file)
+    {
+        _pending = null;
+        var machine = Machines.Pick(_target) ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
+        await machine.Control.LoadSetupFileAsync(file.Id);
+        Toasts.Done(Texts.Of("Setups.Toast.LoadedOn", file.OriginalFileName, machine.Name));
+        Nav.NavigateTo(machine.JobLink);
+    }
+
+    private void Delete()
+    {
+        _confirm.Clear();
+        var name = Entry?.Setup.Name;
+        if (!_runner.Run(() => Library.Delete(Id))) return;
+        Toasts.Done(Texts.Of("Setups.Toast.Deleted", name));
+        Nav.NavigateTo(SetupLinks.List);
+    }
+}

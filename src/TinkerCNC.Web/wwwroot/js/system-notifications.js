@@ -19,6 +19,7 @@ export async function requestPermission() {
  * server would have ended. The box stays ticked only when permission was given; .NET learns the outcome.
  */
 export function watchToggle(input, dotnet) {
+    if (!input) return; // the settings page was left before this script had loaded
     input.addEventListener('change', async () => {
         const wanted = input.checked;
         const before = permission();

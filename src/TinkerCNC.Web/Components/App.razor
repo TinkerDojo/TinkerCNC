@@ -10,6 +10,22 @@
     <script>
         // The navigation is collapsed, or not, before the first paint; tinkercnc.toggleNav (below) keeps the choice.
         try { if (localStorage.getItem('tinkercnc.nav') === 'collapsed') document.documentElement.classList.add('nav-collapsed'); } catch { }
+        // The theme too: "light" or "dark" as chosen under Settings → Appearance, otherwise the system's
+        // (data-theme on the page, read by app.css); tinkercnc.setTheme (below) keeps the choice.
+        window.tinkercncTheme = (() => {
+            const system = matchMedia('(prefers-color-scheme: dark)');
+            const chosen = () => {
+                try { const theme = localStorage.getItem('tinkercnc.theme'); return theme === 'light' || theme === 'dark' ? theme : 'system'; }
+                catch { return 'system'; }
+            };
+            const apply = () => {
+                const theme = chosen();
+                document.documentElement.dataset.theme = theme === 'system' ? (system.matches ? 'dark' : 'light') : theme;
+            };
+            apply();
+            system.addEventListener('change', apply);
+            return { chosen, apply };
+        })();
     </script>
     <link rel="icon" type="image/png" href="@Assets["favicon.png"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
@@ -31,6 +47,12 @@
                 const collapsed = document.documentElement.classList.toggle('nav-collapsed');
                 try { localStorage.setItem('tinkercnc.nav', collapsed ? 'collapsed' : 'expanded'); } catch { }
                 window.dispatchEvent(new Event('resize')); // the 3D views fit their new width
+            },
+            // The theme of this browser: "light", "dark" or "system".
+            theme: () => window.tinkercncTheme.chosen(),
+            setTheme: theme => {
+                try { localStorage.setItem('tinkercnc.theme', theme); } catch { }
+                window.tinkercncTheme.apply();
             }
         };
     </script>

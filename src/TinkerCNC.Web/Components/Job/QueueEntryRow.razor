@@ -62,8 +62,9 @@
         {
             @* The running entry too: more runs of the job on the machine follow it, each waiting for the go. *@
             <label class="inline-field" title="@(e.State == QueueEntryState.Running ? T["Job.QueueEntry.Repeat.RunningTitle"] : T["Job.QueueEntry.Repeat.Title"])">×
-                <input class="input mono" type="number" min="@LeastRepeat(e)" max="@JobQueue.MaxRepeat" value="@e.Repeat"
-                       @onchange="ev => _runner.Run(() => Queue.SetRepeat(e.Id, int.TryParse((string?)ev.Value, out var n) ? n : e.Repeat))" />
+                @* The key changes with every entry made: the field is written anew, so it never keeps a number that was not taken. *@
+                <input @key="_repeatEntries" class="input mono" type="number" min="@LeastRepeat(e)" max="@JobQueue.MaxRepeat" value="@e.Repeat"
+                       @onchange="ev => SetRepeat(e, (string?)ev.Value)" />
             </label>
         }
         @if (e.State == QueueEntryState.Pending)
@@ -94,6 +95,15 @@
     private int _from;
 
     [Inject] private Toasts Toasts { get; set; } = default!;
+
+    private int _repeatEntries;
+
+    /// <summary>Takes the number of runs typed; anything that is no whole number leaves it as it is.</summary>
+    private void SetRepeat(QueueEntry entry, string? typed)
+    {
+        _repeatEntries++;
+        _runner.Run(() => Queue.SetRepeat(entry.Id, int.TryParse(typed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var runs) ? runs : entry.Repeat));
+    }
 
     private void Keep()
     {

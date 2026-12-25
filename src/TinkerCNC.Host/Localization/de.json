@@ -19,6 +19,9 @@
   "Job": {
     "Busy": "Die vorherige Anfrage wird noch bearbeitet."
   },
+  "Jog": {
+    "RunningProgram": "Die Maschine führt gerade ein Programm aus: Verfahren ist jetzt nicht möglich."
+  },
   "Limits": {
     "NoSoftLimits": "Die Konfiguration der Maschine enthält keine Software-Endschalter (soft_endstop.x_min/y_min/z_min).",
     "ReadFailed": "Die Verfahrgrenzen konnten nicht gelesen werden: {0}",
@@ -95,7 +98,6 @@
     "HeadPositionOrigin": "„{0}“ übernimmt den Werkstücknullpunkt von der Kopfposition, und die ist in einer Warteschlange dort, wo der vorherige Job geendet hat. Setzen Sie den Nullpunkt einmal von Hand und lassen Sie ihn vom Setup beibehalten, oder verwenden Sie die Bettecke oder den XYZ-Taster.",
     "HeadPositionRepeat": "Dieser Job nimmt den Werkstücknullpunkt von der Position des Kopfes. Das geht nur beim von Hand gestarteten Lauf: Bei weiteren Läufen steht der Kopf dort, wo der vorige endete. Verwenden Sie für wiederholte Läufe die Bettecke oder den XYZ-Taster, oder behalten Sie den Nullpunkt bei.",
     "Job": "Job",
-    "NoAlarmMessage": "keine Meldung",
     "NoSetup": "Diese Datei gehört zu keinem Setup. Speichern Sie sie auf der Job-Karte in einem Setup, um sie zu behalten.",
     "NotReady": "Die Maschine muss bereit sein oder einen Job ausführen, um die Warteschlange zu starten (Zustand: {0}).",
     "OnlyFailedRetried": "Nur ein fehlgeschlagener Eintrag kann wiederholt werden.",
@@ -139,7 +141,9 @@
     "Transferring": "Die Maschine ist mit einer Dateiübertragung beschäftigt."
   },
   "State": {
+    "NoAlarmMessage": "keine Meldung",
     "NotReporting": "keine Statusmeldung",
+    "RunningProgram": "ein Programm läuft",
     "Unknown": "unbekannt"
   },
   "Text": {

@@ -1,5 +1,6 @@
 using TinkerCNC.Host;
 using TinkerCNC.Web.Components;
+using TinkerCNC.Web.Components.Setups;
 using TinkerCNC.Web.Localization;
 using TinkerCNC.Web.Services;
 
@@ -27,6 +28,7 @@ public static class Program
         builder.Services.AddScoped<Texts>();
         builder.Services.AddScoped<SystemNotifications>();
         builder.Services.AddScoped<Toasts>();
+        builder.Services.AddSingleton<MachineTargets>();
         builder.Services.AddSingleton<AppUpdates>();
         builder.Services.AddSingleton<AppInfo>();
         builder.Services.AddSingleton<DesktopWindow>();

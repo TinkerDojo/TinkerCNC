@@ -1,0 +1,38 @@
+@* A setup at a glance, for a row of a list: name, notes, how many files, its options in a few words, and the files
+   that match what is being searched for. *@
+@using TinkerCNC.Programs
+
+@{ var s = Entry.Setup; }
+<span class="setup-info">
+    <span class="setup-title">
+        <Icon Name="library" Size="16" />
+        <span>@s.Name</span>
+        @Tags
+    </span>
+    @if (s.Notes.Length > 0)
+    {
+        <span class="setup-notes">@s.Notes</span>
+    }
+    <span class="setup-meta">
+        <span>@T.Count("Setups.Item.FileCount", Entry.Files.Count)</span>
+        <span>@SetupTexts.Options(T, s.Options)</span>
+        <span>@SetupTexts.Runs(T, s.RunCount, s.LastStartedUtc)</span>
+    </span>
+    @if (SetupSearch.MatchingFiles(Entry, Filter).ToList() is { Count: > 0 } matching)
+    {
+        <span class="setup-meta setup-matches">
+            <Icon Name="file" Size="13" />
+            <span class="mono">@string.Join(", ", matching.Select(f => f.File.OriginalFileName))</span>
+        </span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public SetupEntry Entry { get; set; } = default!;
+
+    /// <summary>What is being searched for: files whose names hold it are named.</summary>
+    [Parameter] public string Filter { get; set; } = "";
+
+    /// <summary>Tags after the name (where it is loaded).</summary>
+    [Parameter] public RenderFragment? Tags { get; set; }
+}
