@@ -133,6 +133,9 @@ From the use on the Z1, with the Windows app:
   lines, and Stop queue leaves the machine reset, unlocked and homed.
 - **Fixed from that use in 0.3.6:** a leveled job whose program takes the tool into the cut along upright arcs
   (`G18`, `G19`) can be resumed on its height map.
+- **New in 0.4.0:** setups with a page each and their place on the Job card, a new look in a light and a dark
+  theme, and a round of fixes to restarts, resumes, the queue and what the dashboard shows when the connection
+  drops. The [changelog](CHANGELOG.md) has the details.
 
 It controls a machine tool, so read [Safety and liability](#safety-and-liability) before the first job.
 

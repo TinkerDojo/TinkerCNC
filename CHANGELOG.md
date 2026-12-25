@@ -6,6 +6,8 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-25
+
 ### Changed
 - **A new look, in a light and a dark theme.** The dashboard now wears the TinkerDojo colours. Light is blue on
   beige, with orange (and beige on it) for what matters now; dark is beige on blue only. Orange and blue are never
