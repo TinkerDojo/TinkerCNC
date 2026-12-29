@@ -6,6 +6,8 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-29
+
 ### Changed
 - **Five looks instead of two themes.** The dashboard comes in five looks, each in light and dark: **Indigo** (the
   one it starts with), **Studio**, **Primer**, **Sage** and **Ember**, chosen under **Settings → Appearance**

@@ -137,6 +137,9 @@ From the use on the Z1, with the Windows app:
 - **New in 0.4.0:** setups with a page each and their place on the Job card, a new look in a light and a dark
   theme, and a round of fixes to restarts, resumes, the queue and what the dashboard shows when the connection
   drops. The [changelog](CHANGELOG.md) has the details.
+- **New in 0.4.1:** the dashboard in five looks, each light and dark, built from ready-made components, with a
+  top bar for a machine's panels and the settings as a dialog, and a round of fixes. The
+  [changelog](CHANGELOG.md) has the details.
 
 It controls a machine tool, so read [Safety and liability](#safety-and-liability) before the first job.
 
@@ -162,7 +165,7 @@ It controls a machine tool, so read [Safety and liability](#safety-and-liability
 | Languages | English, German, French and Italian, from the browser's or system's language or chosen under Settings |
 | Camera | Live MJPEG from the machine's camera, snapshots, MP4 recordings (H.264 encoded in-process, no ffmpeg), one-frame-a-second time-lapses of jobs that play 30× faster, time-lapse playback with seek |
 | Desktop app | Own window (WebView2 on Windows; WebKit on macOS, untested), per-user install without admin rights, in-app updates via Velopack |
-| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 352 tests |
+| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 367 tests |
 
 The complete feature reference is in [`docs/features.md`](docs/features.md).
 
