@@ -30,7 +30,7 @@
         else if (Queue.AfterRunningJob)
         {
             <MudTooltip Text="@T["Job.Queue.StopAfter.Title"]">
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Stop" OnClick="@(() => _runner.RunAsync(Queue.StopAsync, StopKey))">@T["Job.Queue.Stop"]</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Stop" OnClick="StopAsync">@T["Job.Queue.Stop"]</MudButton>
             </MudTooltip>
         }
         else if (Queue.Running)
@@ -52,7 +52,7 @@
         {
             <MudTooltip Text="@(Playing ? T["Job.Queue.Start.AfterTitle"] : T["Job.Queue.Start.Title"])">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Outlined.PlayArrow"
-                           Disabled="@(!Connected || !listed.Any(i => i.Entry.State == QueueEntryState.Pending))" OnClick="@(() => _runner.Run(Queue.Start))">@T["Job.Queue.Start"]</MudButton>
+                           Disabled="@(!Connected || !listed.Any(i => i.Entry.State == QueueEntryState.Pending))" OnClick="StartAsync">@T["Job.Queue.Start"]</MudButton>
             </MudTooltip>
         }
         @if (!Queue.Running && (listed.Count > 0 || Queue.JobsDone > 0))
@@ -60,7 +60,7 @@
             @* Emptying the queue can't be undone: it takes a second click, like stopping. *@
             @if (_confirm.IsAsking(ClearKey))
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="Clear">@T["Job.Queue.Clear.Confirm"]</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="ClearAsync">@T["Job.Queue.Clear.Confirm"]</MudButton>
             }
             else
             {
@@ -77,7 +77,7 @@
                 <div class="queue-gate">
                     <span>@T.Html("Job.Queue.Gate", waiting.Label)</span>
                     <BusyButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Icon="@Icons.Material.Outlined.PlayArrow" Disabled="@(!Connected)" Busy="_runner.IsBusy(GoKey)"
-                                OnClick="@(() => _runner.RunAsync(Queue.ResumeAsync, GoKey))">@T["Common.Resume"]</BusyButton>
+                                OnClick="ResumeAsync">@T["Common.Resume"]</BusyButton>
                 </div>
             </MudAlert>
         }
@@ -152,15 +152,28 @@
         <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Add" OnClick="@(() => _adding = true)">@T["Job.Queue.Add"]</MudButton>
     </MudTooltip>;
 
-    private void Clear()
+    // A tool refuses what is done already ("The queue is running already."). The second click of a double click, and one
+    // that comes just after the queue ended by itself, asks for just that: nothing is left to do, and no error to show.
+
+    private async Task StartAsync()
+    {
+        if (!Queue.Running) await _runner.RunAsync(() => Dashboard.Call("start_queue", new { machine = Session.Address }));
+    }
+
+    private async Task ResumeAsync()
+    {
+        if (Queue.WaitingForGo) await _runner.RunAsync(() => Dashboard.Call("resume_queue", new { machine = Session.Address }), GoKey);
+    }
+
+    private async Task ClearAsync()
     {
         _confirm.Clear();
-        _runner.Run(Queue.Clear);
+        if (Queue.Items.Count > 0) await _runner.RunAsync(() => Dashboard.Call("clear_queue", new { machine = Session.Address }));
     }
 
     private async Task StopAsync()
     {
         _confirm.Clear();
-        await _runner.RunAsync(Queue.StopAsync, StopKey);
+        if (Queue.Running) await _runner.RunAsync(() => Dashboard.Call("stop_queue", new { machine = Session.Address }), StopKey);
     }
 }

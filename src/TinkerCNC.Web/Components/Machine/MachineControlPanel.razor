@@ -9,7 +9,7 @@
         @foreach (var action in MachineActions.All)
         {
             <MudTooltip Text="@T[action.Title]" RootClass="machine-action" Disabled="@Frame.Touch">
-                <MudButton Variant="Variant.Outlined" Color="@ColorOf(action)" Class="tile" Disabled="@(!Connected)" OnClick="@(() => _runner.RunAsync(() => action.Execute(Session)))">
+                <MudButton Variant="Variant.Outlined" Color="@ColorOf(action)" Class="tile" Disabled="@(!Connected)" OnClick="@(() => _runner.RunAsync(() => action.Execute(Dashboard, Session)))">
                     <MudIcon Icon="@AppIcons.Named(action.Icon)" aria-hidden="true" />
                     <span>@T[action.Label]</span>
                 </MudButton>

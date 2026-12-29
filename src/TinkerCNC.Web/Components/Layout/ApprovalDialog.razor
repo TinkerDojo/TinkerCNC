@@ -1,0 +1,107 @@
+@* A step that is the user's to allow: everything that makes a machine move, cut or forget an alarm, and what cannot
+   be taken back. When an AI asks for one, the question stands over everything until it is answered or withdrawn. It
+   cannot be answered by accident: no button has the focus, Escape and a click beside it do nothing, and the buttons
+   take a moment before they work, so a click meant for the page does not land on them. *@
+@using TinkerCNC.Host.Together
+@inherits LiveComponent
+@inject Approvals Approvals
+@inject Presence Presence
+@inject MachineSessionManager Sessions
+
+@{
+    var open = Approvals.Open;
+    var question = open.FirstOrDefault();
+}
+<MudDialog Class="ask-user" AriaLabelledBy="ask-user-title">
+    <TitleContent>
+        @if (question is not null)
+        {
+            <div class="ask-user-who">
+                <PersonMark Color="@ColorOf(question)" Size="Size.Medium" />
+                <span>@T.Html("Together.Ask.Who", question.Actor)</span>
+                @if (open.Count > 1)
+                {
+                    <span class="ask-user-more">@T.Count("Together.Ask.More", open.Count - 1)</span>
+                }
+            </div>
+            <h2 class="ask-user-what" id="ask-user-title">@T[question.What]</h2>
+            @if (question.Machine is { } machine)
+            {
+                <p class="ask-user-where"><Icon Name="cnc" /> @(Sessions.Find(machine)?.Name ?? machine)</p>
+            }
+        }
+    </TitleContent>
+    <DialogContent>
+        @if (question is not null)
+        {
+            @if (question.Wording is { Count: > 0 } wording)
+            {
+                // What the yes is for: what would run, or what would be lost.
+                <div class="ask-user-wording" tabindex="0" role="group" aria-label="@T["Together.Ask.About"]">
+                    @foreach (var line in wording)
+                    {
+                        <p class="ask-user-line">@T[line]</p>
+                    }
+                </div>
+            }
+            @if (question.ForGood)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Text" Class="mt-3">@T["Together.Ask.ForGood"]</MudAlert>
+            }
+            <p class="ask-user-until muted">@T["Together.Ask.Until", (question.At + Approvals.Patience).ToLocalTime().ToString("t", T.Culture)]</p>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Disabled="@Resting" Variant="Variant.Outlined" OnClick="@(() => Answer(false))">@T["Together.Ask.Decline"]</MudButton>
+        <MudButton Disabled="@Resting" Variant="Variant.Filled" DropShadow="false" Color="@(question?.ForGood == true ? Color.Error : Color.Primary)" OnClick="@(() => Answer(true))">@T["Together.Ask.Allow"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>How long the buttons rest after a question appeared.</summary>
+    private static readonly TimeSpan Rest = TimeSpan.FromMilliseconds(800);
+
+    [CascadingParameter] private IMudDialogInstance Box { get; set; } = default!;
+
+    private string? _asked;
+    private DateTime _since;
+
+    private bool Resting => DateTime.UtcNow - _since < Rest;
+
+    protected override void OnInitialized()
+    {
+        Approvals.Changed += Changed;
+        Look();
+    }
+
+    private void Changed() => _ = InvokeAsync(() =>
+    {
+        Look();
+        StateHasChanged();
+    });
+
+    // Each question rests anew; when all are answered or withdrawn, the dialog goes.
+    private void Look()
+    {
+        var first = Approvals.Open.FirstOrDefault();
+        if (first is null)
+        {
+            Box.Close();
+            return;
+        }
+        if (first.Id == _asked) return;
+        _asked = first.Id;
+        _since = DateTime.UtcNow;
+        _ = Task.Delay(Rest + TimeSpan.FromMilliseconds(30)).ContinueWith(_ => InvokeAsync(StateHasChanged));
+    }
+
+    private void Answer(bool allow)
+    {
+        if (_asked is { } id && !Resting) Approvals.Answer(id, allow);
+    }
+
+    private string ColorOf(Approval question) =>
+        Presence.Participants.FirstOrDefault(p => p.Id == question.ActorId)?.Color ?? "var(--mud-palette-text-secondary)";
+
+    protected override void OnDispose() => Approvals.Changed -= Changed;
+}

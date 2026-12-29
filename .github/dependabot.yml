@@ -16,6 +16,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "System.*"
         update-types: ["version-update:semver-major"]
+      # From 2.5 on the MCP library asks for the .NET 11 builds of those packages, so it waits with them.
+      - dependency-name: "ModelContextProtocol*"
+        versions: [">= 2.5"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

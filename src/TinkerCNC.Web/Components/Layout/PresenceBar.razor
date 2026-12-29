@@ -1,0 +1,87 @@
+@* Who works here beside the user: the AI that is connected through the app's MCP server. Its mark says what it is
+   doing; from it the user goes to where it works, or sends it away. Nothing is shown while no AI is here. *@
+@using TinkerCNC.Host.Together
+@inherits LiveComponent
+@inject Presence Presence
+@inject MachineSessionManager Sessions
+@inject NavigationManager Navigation
+
+@foreach (var person in Presence.Participants.Where(p => p.Ai))
+{
+    var doing = person.Doing is { } activity ? T[activity.Text] : T["Together.Idle"];
+    var place = Place(person);
+    var label = T["Together.Label", person.Name, doing];
+    <MudTooltip @key="person.Id" Placement="Placement.Bottom" Arrow="true">
+        <TooltipContent>
+            <div class="who-card">
+                <b>@T["Together.Name", person.Name]</b>
+                <div>@doing</div>
+                @if (place?.Name is { } where)
+                {
+                    <div class="who-card-more">@where</div>
+                }
+                <div class="who-card-more">@T["Together.Since", person.Since.ToLocalTime().ToString("t", T.Culture)]</div>
+            </div>
+        </TooltipContent>
+        <ChildContent>
+            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Dense="true" AriaLabel="@label">
+                <ActivatorContent Context="menu">
+                    <button type="button" class="who @(Working(person) ? "working" : null)" aria-label="@label" aria-haspopup="menu" @onclick="@menu.ToggleAsync">
+                        <PersonMark Color="@person.Color" />
+                        <span class="who-name">@person.Name</span>
+                        <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
+                    </button>
+                </ActivatorContent>
+                <ChildContent>
+                    <MenuAction Icon="@Icons.Material.Outlined.NearMe" Disabled="@(place is null)" OnClick="@(() => Navigation.NavigateTo(place?.Link ?? ""))">@T["Together.GoThere"]</MenuAction>
+                    <MudDivider />
+                    <MenuAction Icon="@Icons.Material.Outlined.Logout" IconColor="Color.Error" OnClick="@(() => _leaving = person)">@T["Together.SendAway"]</MenuAction>
+                </ChildContent>
+            </MudMenu>
+        </ChildContent>
+    </MudTooltip>
+}
+
+@if (_leaving is { } leaving)
+{
+    <Dialog Title="@T["Together.SendAway.Title", leaving.Name]" Icon="alert" OnClose="@(() => _leaving = null)">
+        <ChildContent>
+            <p>@T["Together.SendAway.Text"]</p>
+            <p class="muted">@T["Together.SendAway.Back"]</p>
+        </ChildContent>
+        <Footer>
+            <MudButton Variant="Variant.Text" OnClick="@(() => _leaving = null)">@T["Common.Cancel"]</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" DropShadow="false" OnClick="SendAway" data-default>@T["Together.SendAway.Ok"]</MudButton>
+        </Footer>
+    </Dialog>
+}
+
+@code {
+    /// <summary>How long after its last sign of life an AI still counts as working.</summary>
+    private static readonly TimeSpan WorkingFor = TimeSpan.FromSeconds(6);
+
+    private Participant? _leaving;
+
+    protected override void OnInitialized()
+    {
+        Presence.Changed += RequestRender;
+        // An AI's mark moves while it works and comes to rest when nothing was heard from it for a while.
+        StartTicker(TimeSpan.FromSeconds(3));
+    }
+
+    private static bool Working(Participant person) => DateTime.UtcNow - person.Seen < WorkingFor;
+
+    // Where the AI works: the page of the machine or of the setup it named last.
+    private (string Link, string? Name)? Place(Participant person) =>
+        person.Doing?.Machine is { } machine ? (MachineLinks.Of(machine), Sessions.Find(machine)?.Name ?? machine)
+        : person.Doing?.Setup is { } setup ? (SetupLinks.Of(setup), null)
+        : null;
+
+    private void SendAway()
+    {
+        if (_leaving is { } person) Presence.SendAway(person.Id);
+        _leaving = null;
+    }
+
+    protected override void OnDispose() => Presence.Changed -= RequestRender;
+}

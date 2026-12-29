@@ -1,0 +1,7 @@
+@* The round mark of an AI that works here, in its colour: the same in the top bar and in a question it asks. *@
+<MudAvatar Size="@Size" Class="who-mark" Style="@($"background:{Color};color:#fff")" aria-hidden="true">@T["Together.Mark"]</MudAvatar>
+
+@code {
+    [Parameter, EditorRequired] public string Color { get; set; } = "";
+    [Parameter] public Size Size { get; set; } = Size.Small;
+}

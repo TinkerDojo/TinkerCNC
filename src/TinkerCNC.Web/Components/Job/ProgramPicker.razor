@@ -66,12 +66,12 @@
     private async Task LoadAsync(SetupFile file)
     {
         _pending = null;
-        if (await _runner.RunAsync(() => Control.LoadSetupFileAsync(file.Id))) await LoadedAsync(file.OriginalFileName);
+        if (await _runner.RunAsync(() => Dashboard.Call("load_setup_file", new { machine = Session.Address, file = file.Id }))) await LoadedAsync(file.OriginalFileName);
     }
 
     private async Task PickLocalAsync(ChosenFile file)
     {
-        if (await _runner.RunAsync(() => Control.LoadLocalAsync(file.Name, file.Content))) await LoadedAsync(file.Name);
+        if (await _runner.RunAsync(() => Dashboard.CallWithFile("load_program_file", file.Content, path => new { machine = Session.Address, path, name = file.Name }))) await LoadedAsync(file.Name);
     }
 
     private Task PickedOnMachineAsync(string fileName) => LoadedAsync(fileName);

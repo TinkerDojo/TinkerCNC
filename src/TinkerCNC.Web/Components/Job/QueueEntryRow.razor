@@ -42,7 +42,7 @@
         {
             @* The running entry too: more runs of the job on the machine follow it, each waiting for the go. *@
             <MudTooltip Text="@(e.State == QueueEntryState.Running ? T["Job.QueueEntry.Repeat.RunningTitle"] : T["Job.QueueEntry.Repeat.Title"])">
-                <NumberField Value="_runs" ValueChanged="@((int runs) => SetRepeat(e, runs))" Step="1" Min="@LeastRepeat(e)" Max="JobQueue.MaxRepeat"
+                <NumberField Value="_runs" ValueChanged="@((int runs) => SetRepeatAsync(e, runs))" Step="1" Min="@LeastRepeat(e)" Max="JobQueue.MaxRepeat"
                              Spin="true" Before="×" AriaLabel="@T["Job.QueueEntry.Repeat.Title"]" />
             </MudTooltip>
         }
@@ -51,10 +51,10 @@
         @if (e.State == QueueEntryState.Pending && Count > 1)
         {
             <MudTooltip Text="@T["Job.QueueEntry.Earlier"]">
-                <MudIconButton Icon="@AppIcons.Named("up")" Size="Size.Small" Disabled="@(Index == 0)" OnClick="@(() => _runner.Run(() => Queue.Move(e.Id, -1)))" aria-label="@T["Job.QueueEntry.Earlier"]" />
+                <MudIconButton Icon="@AppIcons.Named("up")" Size="Size.Small" Disabled="@(Index == 0)" OnClick="@(() => MoveAsync("up"))" aria-label="@T["Job.QueueEntry.Earlier"]" />
             </MudTooltip>
             <MudTooltip Text="@T["Job.QueueEntry.Later"]">
-                <MudIconButton Icon="@AppIcons.Named("down")" Size="Size.Small" Disabled="@(Index == Count - 1)" OnClick="@(() => _runner.Run(() => Queue.Move(e.Id, 1)))" aria-label="@T["Job.QueueEntry.Later"]" />
+                <MudIconButton Icon="@AppIcons.Named("down")" Size="Size.Small" Disabled="@(Index == Count - 1)" OnClick="@(() => MoveAsync("down"))" aria-label="@T["Job.QueueEntry.Later"]" />
             </MudTooltip>
         }
         @if (e.State != QueueEntryState.Running)
@@ -62,15 +62,15 @@
             <MoreMenu What="@Item.FileName">
                 @if (e.IsQueuedCopy && e.SetupId is not null)
                 {
-                    <MenuAction Icon="@Icons.Material.Outlined.Save" OnClick="Keep">@T["Job.QueueEntry.Keep"]</MenuAction>
+                    <MenuAction Icon="@Icons.Material.Outlined.Save" OnClick="KeepAsync">@T["Job.QueueEntry.Keep"]</MenuAction>
                 }
-                <MenuAction Icon="@Icons.Material.Outlined.Close" OnClick="@(() => _runner.Run(() => Queue.Remove(e.Id)))">@T["Job.QueueEntry.Remove.Title"]</MenuAction>
+                <MenuAction Icon="@Icons.Material.Outlined.Close" OnClick="RemoveAsync">@T["Job.QueueEntry.Remove.Title"]</MenuAction>
             </MoreMenu>
         }
     </div>
     @if (e.State == QueueEntryState.Failed)
     {
-        <QueueRetry Why="@T[Item.Error]" Operations="_operations" Interrupted="e.RestartSegment" @bind-From="_from" OnRetry="@(() => _runner.Run(() => Queue.Retry(e.Id, _from)))" />
+        <QueueRetry Why="@T[Item.Error]" Operations="_operations" Interrupted="e.RestartSegment" @bind-From="_from" OnRetry="RetryAsync" />
     }
     @if (_runner.Error is { } error)
     {
@@ -100,16 +100,24 @@
     private int _runs;  // as typed: outside the limits it stays in the field, which says so, and the queue keeps its own
     private int _repeat; // the queue's
 
-    private void SetRepeat(QueueEntry entry, int runs)
+    private async Task SetRepeatAsync(QueueEntry entry, int runs)
     {
         _runs = runs;
         if (runs < LeastRepeat(entry) || runs > JobQueue.MaxRepeat) return;
-        if (!_runner.Run(() => Queue.SetRepeat(entry.Id, runs))) _runs = entry.Repeat;
+        if (!await _runner.RunAsync(() => Dashboard.Call("set_queue_repeat", new { machine = Session.Address, entry = entry.Id, repeat = runs }))) _runs = entry.Repeat;
     }
 
-    private void Keep()
+    private Task MoveAsync(string direction) =>
+        _runner.RunAsync(() => Dashboard.Call("move_queue_entry", new { machine = Session.Address, entry = Item.Entry.Id, direction }));
+
+    private Task RemoveAsync() => _runner.RunAsync(() => Dashboard.Call("remove_queue_entry", new { machine = Session.Address, entry = Item.Entry.Id }));
+
+    private Task RetryAsync() =>
+        _runner.RunAsync(() => Dashboard.Call("retry_queue_entry", new { machine = Session.Address, entry = Item.Entry.Id, from_operation = _from }));
+
+    private async Task KeepAsync()
     {
-        if (_runner.Run(() => Queue.KeepInSetup(Item.Entry.Id))) Toasts.Done(Texts.Of("Job.Toast.KeptInSetup", Item.FileName, Item.SetupName ?? ""));
+        if (await _runner.RunAsync(() => Dashboard.Call("keep_queue_entry", new { machine = Session.Address, entry = Item.Entry.Id }))) Toasts.Done(Texts.Of("Job.Toast.KeptInSetup", Item.FileName, Item.SetupName ?? ""));
     }
 
     [Parameter, EditorRequired] public QueueItem Item { get; set; } = default!;

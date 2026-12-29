@@ -2,6 +2,7 @@
    save them to their setup first, let them go, or stay. *@
 @using TinkerCNC.Programs
 @using TinkerCNC.Web.Components.Job.Card
+@inject Dashboard Dashboard
 
 <div class="unsaved-prompt" role="alertdialog" aria-label="@T["Setups.Unsaved.Title"]">
     <AskNotice>
@@ -32,6 +33,6 @@
 
     private async Task SaveAsync()
     {
-        if (_runner.Run(Control.SaveChanges)) await OnProceed.InvokeAsync();
+        if (await _runner.RunAsync(() => Dashboard.Call("save_job_changes", new { machine = Control.Machine }))) await OnProceed.InvokeAsync();
     }
 }

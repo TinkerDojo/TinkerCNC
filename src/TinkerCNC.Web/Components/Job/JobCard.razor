@@ -22,7 +22,7 @@
         {
             <MudTooltip Text="@T["Job.Card.Refetch.Title"]">
                 <MudIconButton Icon="@AppIcons.Named("refresh")" Size="Size.Small" Disabled="@(!Connected || _runner.IsBusy(Refetch))" aria-label="@T["Job.Card.Refetch.Title"]"
-                               OnClick="() => _runner.RunAsync(Job.RefreshAsync, Refetch)" />
+                               OnClick="() => _runner.RunAsync(RefetchAsync, Refetch)" />
             </MudTooltip>
             @* Pause and stop stay side by side when the head wraps. *@
             <span class="run-buttons"><JobRunButtons Session="Session" /></span>
@@ -32,7 +32,7 @@
             <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Named("folder")" Disabled="@Control.IsBusy" title="@T["Job.Card.ChangeProgram.Title"]"
                        OnClick="() => OpenPicker(PickerTab.Setups)">@T["Job.Card.ChangeProgram"]</MudButton>
             <MudTooltip Text="@T["Job.Card.Forget.Title"]">
-                <MudIconButton Icon="@AppIcons.Named("x")" Size="Size.Small" Disabled="@Control.IsBusy" aria-label="@T["Job.Card.Forget.Title"]" OnClick="() => _runner.Run(Control.Clear)" />
+                <MudIconButton Icon="@AppIcons.Named("x")" Size="Size.Small" Disabled="@Control.IsBusy" aria-label="@T["Job.Card.Forget.Title"]" OnClick="() => _runner.RunAsync(ForgetAsync)" />
             </MudTooltip>
         }
     </Actions>
@@ -44,7 +44,7 @@
             {
                 var program = Recovery.SnapshotProgram;
                 <ResumeOffer Stopped="stopped" Program="program" Main="@(!chosen)" Busy="_runner.IsBusy(stopped)" Disabled="@(Control.IsBusy || Session.Limits.Travel is null)"
-                             OnResume="() => _runner.RunAsync(() => Control.LoadResumeAsync(stopped, program!), stopped)" OnDismiss="Recovery.Discard" />
+                             OnResume="() => _runner.RunAsync(ResumeStoppedAsync, stopped)" OnDismiss="() => _runner.RunAsync(DismissStoppedAsync)" />
             }
 
             @if (Playing)
@@ -118,6 +118,14 @@
 
     /// <summary>Clicking an operation on the timeline shows its code in the G-code panel.</summary>
     [Parameter, EditorRequired] public GCodeFocus Focus { get; set; } = default!;
+
+    private Task RefetchAsync() => Dashboard.Call("refetch_program", new { machine = Session.Address });
+
+    private Task ForgetAsync() => Dashboard.Call("clear_program", new { machine = Session.Address });
+
+    private Task ResumeStoppedAsync() => Dashboard.Call("load_lost_job", new { machine = Session.Address });
+
+    private Task DismissStoppedAsync() => Dashboard.Call("discard_lost_job", new { machine = Session.Address });
 
     private void OpenPicker(PickerTab tab) => _picker = tab;
 

@@ -4,6 +4,7 @@
 @inject MachineDirectory Directory
 @inject MachineSessionManager Sessions
 @inject NavigationManager Nav
+@inject Dashboard Dashboard
 @inject Toasts Toasts
 
 <PageTitle>@T["Pages.Machines.PageTitle"]</PageTitle>
@@ -65,7 +66,7 @@
             {
                 var session = m.Address is null ? null : Sessions.Find(m.Address);
                 <MachineCard @key="m.Key" Machine="m" Session="session" Connecting="_connecting.Contains(m.Key)" Disconnecting="_disconnecting.Contains(m.Key)"
-                             Error="_cardError.GetValueOrDefault(m.Key)" OnConnect="() => ConnectAsync(m)" OnDisconnect="() => DisconnectAsync(m, session!)" OnOpen="() => Open(m)" OnRemove="() => Remove(m)" />
+                             Error="_cardError.GetValueOrDefault(m.Key)" OnConnect="() => ConnectAsync(m)" OnDisconnect="() => DisconnectAsync(m, session!)" OnOpen="() => Open(m)" OnRemove="() => RemoveAsync(m)" />
             }
         </div>
     }
@@ -116,6 +117,11 @@
         StartTicker(TimeSpan.FromSeconds(2));
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Dashboard.Announce();
+    }
+
     private void OnDirectoryChanged()
     {
         _entries = Directory.All;
@@ -132,8 +138,8 @@
         _cardError.Remove(m.Key);
         try
         {
-            var session = Sessions.GetOrCreate(m.Address!, m.Name);
-            await session.ConnectAsync();
+            Sessions.GetOrCreate(m.Address!, m.Name);
+            await Dashboard.Call("connect_machine", new { machine = m.Address });
             Open(m);
         }
         catch (Exception ex)
@@ -153,7 +159,7 @@
         _cardError.Remove(m.Key);
         try
         {
-            await session.DisconnectAsync();
+            await Dashboard.Call("disconnect_machine", new { machine = session.Address });
         }
         catch (Exception ex)
         {
@@ -172,9 +178,17 @@
     }
 
     // A machine that announces itself as well stays in the list: that is said, or the step would seem to have done nothing.
-    private void Remove(MachineEntry m)
+    private async Task RemoveAsync(MachineEntry m)
     {
-        Directory.Remove(m);
+        try
+        {
+            await Dashboard.Call("remove_machine", new { machine = m.Key }); // its key: two entries can share an address
+        }
+        catch (Exception ex)
+        {
+            _cardError[m.Key] = Text.Of(ex);
+            return;
+        }
         Toasts.Done(m.Discovered ? Texts.Of("Pages.Machines.Toast.StillFound", m.Name) : Texts.Of("Pages.Machines.Toast.Removed", m.Name));
     }
 

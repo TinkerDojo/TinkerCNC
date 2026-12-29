@@ -1,6 +1,7 @@
 @page "/setups"
 @inherits LiveComponent
 @inject SetupLibrary Library
+@inject Dashboard Dashboard
 @inject MachineTargets Machines
 @inject MachineSessionManager Sessions
 @inject NavigationManager Nav
@@ -74,7 +75,7 @@
 
 @if (_adding)
 {
-    <NewSetupDialog OnCreated="setup => Nav.NavigateTo(SetupLinks.Of(setup.Id))" OnClose="() => _adding = false" />
+    <NewSetupDialog OnCreated="setup => Nav.NavigateTo(SetupLinks.Of(setup))" OnClose="() => _adding = false" />
 }
 
 @code {
@@ -98,6 +99,11 @@
         Library.Changed += Reload;
         Sessions.Changed += RequestRender;
         StartTicker(TimeSpan.FromSeconds(2)); // which machine has which setup loaded
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Dashboard.Announce();
     }
 
     protected override void OnDispose()

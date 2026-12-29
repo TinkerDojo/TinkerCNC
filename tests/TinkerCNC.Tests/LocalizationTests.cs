@@ -60,12 +60,14 @@ public class TranslationTests
     private static Catalog Project(string name, string project, string keyUse) =>
         new(name, Path.Combine(Root, "src", project, "Localization"), Path.Combine(Root, "src", project), new Regex(keyUse));
 
+    // The tools name the texts a person reads through McpTexts (what an AI asks for, what somebody is doing).
     // The dashboard names its keys T["Job.Queue.Title"], T.Count("…"), T.Html("…"), and Texts.Of("…") for texts handed
     // around (settings pages, option lists) before they are shown; the host and the core library through their catalogs.
     public static TheoryData<Catalog> Catalogs() => new()
     {
         Project("Core", "TinkerCNC.Core", @"CoreTexts\.(?:Of|Count)\(\s*""([^""]+)"""),
         Project("Host", "TinkerCNC.Host", @"HostTexts\.(?:Of|Count)\(\s*""([^""]+)"""),
+        Project("MCP", "TinkerCNC.MCP", @"McpTexts\.(?:Of|Count)\(\s*""([^""]+)"""),
         Project("Web", "TinkerCNC.Web", @"(?:\bT\[|\bT\.(?:Count|Html)\(|\bTexts\.(?:Of|OfCount)\()\s*""([A-Za-z0-9_.]+)"""),
     };
 

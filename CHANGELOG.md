@@ -6,10 +6,60 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **An AI can work in TinkerCNC, and you watch it.** The app has an MCP server at `/mcp` of the dashboard's address
+  (`http://localhost:5185/mcp`): a program that speaks MCP, an AI such as Claude, reads what the machines are
+  doing, prepares setups, start options and the queue, loads programs, watches a job and stops things. **Settings →
+  AI** shows the address, the line that connects Claude Code, and what an AI may do. [`docs/mcp.md`](docs/mcp.md)
+  has the whole picture and the list of the 100 tools.
+- **The steps that move a machine stay yours.** Everything that makes a machine move, cut, switch something on or
+  forget an alarm (start, resume, the go, home, unlock, jog, go to, a console command, air, bed cleaning, answering
+  a tool change, stopping the queue), and everything that is lost for good, waits for your click when an AI asks: a
+  dialog in every open dashboard names who asks, the step, the machine and what will happen, with **Allow** and
+  **Don't allow**. Before a start it says where the work origin goes, what is probed, the tools the program asks
+  for, the area it cuts and the time. Without an answer in two minutes the step is not done, and with no dashboard
+  open it is refused at once. Reading, preparing and stopping (hold, pause, stop, reset) an AI does on its own.
+- **Working together.** A connected AI stands in the top bar with its name and what it is doing; its menu leads to
+  the machine or setup it works at, and **Send away…** ends its work at once. One AI works at a time. With each
+  answer it is told what you did meanwhile and what the machines reported; what it did at a machine is written
+  into that machine's console with its name, and shows in every open dashboard at once.
+- **The camera's picture for an AI**, so it can look at the work area before it proposes a move, and guides it
+  reads before it works: working together, safety at the machine, running a job, setups and the queue, watching a
+  job, and what to do when something goes wrong.
+
 ### Changed
 - **A new logo.** The app's mark is an end mill plunged into a pocket, beige on the brand's orange, in place of the
   "T": in the window and its icon, the browser tab, the installers and the packages. It is also there as a vector,
   `build/icons/TinkerCNC.svg`.
+- **Every button of the dashboard is a tool.** The dashboard changes nothing on a machine or in the app's data on
+  its own any more: each action goes through the same tool an AI calls (`src/TinkerCNC.MCP`), so both can do the
+  same things and what a step needs is checked in one place. The pages look and work as before.
+- Only programs on the computer TinkerCNC runs on reach the MCP server, also when the dashboard is opened to the
+  network; a web page is refused. A door for scripts (`POST /api/tools/<name>`), which act as you without a
+  click, is closed unless `ScriptApi` opens it.
+- Checks that only the buttons made (a button that was greyed out) are now made where the step is done, so they
+  hold for an AI and for a second window too, and say why:
+  - A jog is refused in every state in which the jog buttons are off, and while it would go nowhere.
+  - **While the bed is being cleaned, the head is not jogged, sent to a position or homed, and no file is listed
+    or loaded from the machine.** Between two of its sweeps the machine reports Idle, so these got through before.
+  - A command typed into the console is one line without hidden characters, and short enough for one packet.
+  - The air is not switched by hand while a program moves the head or the bed is being cleaned; a bed cleaning
+    does not start during a file transfer.
+  - The machine's files are not listed or loaded while a job runs: during a transfer the machine takes no hold.
+  - The queue says why when there is nothing to start, to give the go to or to clear. An entry whose runs are done
+    is no longer removed, kept or given more runs; only waiting entries move; a setup's file whose stored copy is
+    missing is refused when it is queued, not when its turn comes.
+  - A notification is answered once: a second answer to the same tool change is refused.
+  - Only a machine that was added by address can be removed from the list.
+- The leveling height field also marks a value above 50 mm; the start refused it already.
+- Closing the page while it connects to a machine ends that attempt.
+
+### Fixed
+- **One machine's queue could change an entry of another machine's queue**, a running one too: entry numbers count
+  over all machines and were not checked against the queue they were used in.
+- Deleting a setup for good while a queue still named it failed with a database error and could leave the setup
+  without its files' entries. It is refused in words now: take it out of the queue first.
+- The snapshot button did nothing when the camera had no picture yet; it says so now.
 
 ## [0.4.1] - 2026-12-29
 

@@ -26,10 +26,29 @@
     "State.Unknown": "in place of the machine's state",
     "Text.Sentences": "two sentences, one after the other",
     "State.NoAlarmMessage": "in place of what the machine said about its alarm",
-    "State.RunningProgram": "in place of the machine's state: it reports Idle in the middle of a program"
+    "State.RunningProgram": "in place of the machine's state: it reports Idle in the middle of a program",
+    "Jog.NotInState": "{0}: the state the machine reports (Run, Alarm…) or 'not reporting'",
+    "Air.NotInState": "{0}: the state the machine reports, 'running a program' or 'unknown'",
+    "Machine.NotAddedByHand": "{0}: the machine's name",
+    "Notice.NotOpen": "{0}: the notification's title; {1}: how it was resolved (Confirmed, Dismissed, Done on the machine)",
+    "Queue.NoSuchPlace": "{0}: the place asked for; {1}: the number of entries",
+    "Start.Step.ModesAllOff": "{0} lists the options",
+    "Start.Step.ModesOn": "{0} lists the options",
+    "Start.Step.ModesOnAndOff": "{0} lists the options switched on, {1} those switched off",
+    "Start.Step.Run": "{0} is a file name, {1} the operations, {2} the tools",
+    "Start.Step.Upload": "{0} is a file name, {1} the folder on the machine",
+    "Text.List": "joins two texts of an enumeration",
+    "Program.TooLarge": "{0}: the file's name",
+    "Program.NotInFolder": "{0}: a folder on the machine",
+    "Pause.NotCutting": "{0}: the state as the machine reports it",
+    "Pause.NothingToResume": "{0}: the state as the machine reports it"
   },
   "Air": {
-    "TypeUnknown": "The machine's type (read from its travel) is not known yet, so its air output isn't either."
+    "TypeUnknown": "The machine's type (read from its travel) is not known yet, so its air output isn't either.",
+    "OnAlready": "The air is on already. If it does not blow, switch it off first.",
+    "OffAlready": "The air was not switched on here, so there is nothing to switch off.",
+    "Cleaning": "The bed is being cleaned, which switches the air on and off by itself. Stop the cleaning instead.",
+    "NotInState": "The air is switched on by hand only while the machine is idle or its program is paused (it is: {0})."
   },
   "Bed": {
     "Alarm": "The machine raised an alarm while moving ({0}).",
@@ -37,19 +56,29 @@
     "FinishFailed": "Could not finish the bed cleaning: {0}",
     "NoPosition": "The machine has not reported its position.",
     "NotBack": "The head is not back where the program stopped ({0}, machine), so the job stays paused. Bring the head back there, at that height, before resuming: resuming moves straight to that point.",
-    "Running": "The bed is being cleaned already."
+    "Running": "The bed is being cleaned already.",
+    "Passes": "The bed can be cleaned 1 to {0} times in a row.",
+    "NotRunning": "The bed is not being cleaned.",
+    "MovesHead": "The bed is being cleaned: the head moves by itself until it is back. Wait for it, or stop the cleaning first."
   },
   "Camera": {
-    "RecordingFailed": "Recording failed: {0}"
+    "RecordingFailed": "Recording failed: {0}",
+    "Off": "The camera is off. Start it first.",
+    "NoFrame": "The camera has not sent a picture yet. Try again in a moment."
   },
   "GoTo": {
-    "NotIdle": "Moves to a position are only possible while the machine is idle, not {0}."
+    "NotIdle": "Moves to a position are only possible while the machine is idle, not {0}.",
+    "NoTarget": "Say where to go: a position for at least one axis."
   },
   "Job": {
-    "Busy": "Busy with the previous request."
+    "Busy": "Busy with the previous request.",
+    "NoneRunning": "No program is running on the machine.",
+    "Running": "A job is running on the machine. The program and its start options can be changed once it has ended."
   },
   "Jog": {
-    "RunningProgram": "The machine is in the middle of a program: it can't be jogged now."
+    "RunningProgram": "The machine is in the middle of a program: it can't be jogged now.",
+    "NoDistance": "Say how far to jog: at least 0.001 on one axis.",
+    "NotInState": "The head can't be jogged while the machine is {0}."
   },
   "Limits": {
     "NoSoftLimits": "The machine's configuration has no soft limits (soft_endstop.x_min/y_min/z_min).",
@@ -58,7 +87,8 @@
   },
   "Machine": {
     "NotConnected": "The machine is not connected.",
-    "StillLocked": "The machine stayed locked after the reset and the unlock ({0}), so it was not homed."
+    "StillLocked": "The machine stayed locked after the reset and the unlock ({0}), so it was not homed.",
+    "NotAddedByHand": "{0} was not added by hand: it is listed because it announces itself on the network."
   },
   "Notice": {
     "Alarm.Message": "The machine reported an alarm.",
@@ -85,14 +115,17 @@
     "ToolMeasured.Message": "The resume measured T{0} again: its length offset is {1} mm, against {2} mm when the job stopped ({3} mm). The rest of the job is cut with the new length.",
     "ToolMeasured.LargeTitle": "Tool length changed",
     "ToolMeasured.LargeMessage": "The resume measured T{0} again: its length offset is {1} mm, against {2} mm when the job stopped ({3} mm), more than homing or warming up explains. The rest of the job is cut with the new length; if the tool slipped in the collet, what was cut before the stop is off by as much.",
-    "ToolMeasured.NotComparedMessage": "The resume measured T{0} again: its length offset is {1} mm. The length it had when the job stopped is not known, so it can't be compared."
+    "ToolMeasured.NotComparedMessage": "The resume measured T{0} again: its length offset is {1} mm. The length it had when the job stopped is not known, so it can't be compared.",
+    "NotOpen": "\"{0}\" no longer waits for an answer: {1}."
   },
   "Pause": {
     "CurrentPosition": "the current position",
     "HeadMoved": "The machine moved the head after pausing (from {0} to {1}), probably a pause routine in its configuration.",
     "NoRest": "The head did not come to rest after pausing.",
     "NotPaused": "The program could not be paused (machine is {0}).",
-    "Routine": "The machine runs \"{0}\" after pausing ({1} in its config.txt), which may move the head, so the job was not paused. Pause the job yourself to use the machine where the head ends up."
+    "Routine": "The machine runs \"{0}\" after pausing ({1} in its config.txt), which may move the head, so the job was not paused. Pause the job yourself to use the machine where the head ends up.",
+    "NotCutting": "A program can be paused only while it runs (the machine is {0}).",
+    "NothingToResume": "Nothing is paused or held on the machine (it is {0})."
   },
   "Program": {
     "ChooseFirst": "Choose a program first.",
@@ -103,7 +136,11 @@
     "Local": "{0}, uploaded to {1} when started",
     "OnMachine": "on the machine, {0}",
     "Queued": "from the queue",
-    "Stopped": "the job that stopped"
+    "Stopped": "the job that stopped",
+    "TooLarge": "{0} is larger than {1} MB, the most a program can have.",
+    "BadName": "That is no name for a program file.",
+    "NotInFolder": "Programs are taken from the machine's folder {0} only.",
+    "FilesWhileRunning": "A job is running. During a file transfer the machine would take no hold and no stop, so its files are read once the job has ended."
   },
   "Queue": {
     "Alarm": "The machine raised an alarm: {0}.",
@@ -132,7 +169,17 @@
     "OnlyFailedRetried": "Only a failed entry is retried.",
     "SetupGone": "Its setup no longer exists.",
     "Stopped": "Stopped.",
-    "Stopped.Title": "Queue stopped"
+    "Stopped.Title": "Queue stopped",
+    "AlreadyRunning": "The queue is running already.",
+    "NotRunning": "The queue is not running.",
+    "NothingWaits": "Nothing in the queue waits to run. Add a file, or retry the entry that failed.",
+    "NotWaiting": "No job of the queue is waiting for the go.",
+    "ClearRunning": "The queue is running. Stop it before you clear it.",
+    "Empty": "The queue is empty.",
+    "EntryDone": "Every run of that entry is done.",
+    "OnlyWaitingMoved": "Only an entry that waits can be moved.",
+    "NoSuchPlace": "There is no place {0} in the queue: its places go from 1 to {1}.",
+    "RetryFirst": "That entry failed. Retry it first, then set how often it runs."
   },
   "Restart": {
     "LastProgramUnknown": "The last job's program is not known.",
@@ -158,7 +205,11 @@
     "OnlyDeletedSetups": "Only deleted setups can be deleted for good."
   },
   "Resume": {
-    "MachineMapStillOn": "The machine still follows a height map after {0}, so the resume, which has the job's map worked in, would correct every height twice; it was not started. Reset or switch the machine off and on, then try again."
+    "MachineMapStillOn": "The machine still follows a height map after {0}, so the resume, which has the job's map worked in, would correct every height twice; it was not started. Reset or switch the machine off and on, then try again.",
+    "ProgramGone": "Its program is no longer in the cache, so it can't be resumed.",
+    "At": "Resumes at line {0} of {1}",
+    "HomeFirst": "If the machine was switched off, home it first.",
+    "NoneKept": "There is no stopped job to resume."
   },
   "Start": {
     "Alarm": "The machine raised an alarm instead of starting: {0}",
@@ -167,7 +218,18 @@
     "NotIdle": "Programs start only while the machine is Idle (it is {0}).",
     "NotStarted": "The machine did not start the program. The commands queued for the start (probing, tool) stay queued until a program starts or the machine is reset, so reset it before trying again.",
     "NotStartedAnswer": "The machine did not start the program (its last answer: \"{0}\"). The commands queued for the start (probing, tool) stay queued until a program starts or the machine is reset, so reset it before trying again.",
-    "Transferring": "The machine is busy with a file transfer."
+    "Transferring": "The machine is busy with a file transfer.",
+    "Step.ModesAllOff": "Switch off every job option ({0})",
+    "Step.ModesOn": "Switch on {0}",
+    "Step.ModesOnAndOff": "Switch on {0}; off: {1}",
+    "Step.Operations.One": "{0} operation",
+    "Step.Operations.Other": "{0} operations",
+    "Step.Run": "Run {0}: {1}, {2}",
+    "Step.Timelapse": "Record a time-lapse: one frame every {0} s, played {1}× faster",
+    "Step.Tools.One": "{0} tool",
+    "Step.Tools.Other": "{0} tools",
+    "Step.Upload": "Upload {0} to {1}",
+    "Step.WorkOrigin": "Set the work origin: {0}"
   },
   "State": {
     "NoAlarmMessage": "no message",
@@ -176,7 +238,8 @@
     "Unknown": "unknown"
   },
   "Text": {
-    "Sentences": "{0} {1}"
+    "Sentences": "{0} {1}",
+    "List": "{0}, {1}"
   },
   "Time": {
     "HoursAgo": "{0}h ago",
@@ -186,6 +249,18 @@
     "SecondsAgo": "{0}s ago"
   },
   "Timelapse": {
-    "CameraBusy": "The camera is already recording; the time-lapse was not started."
+    "CameraBusy": "The camera is already recording; the time-lapse was not started.",
+    "NoPath": "Give the path of a recording on the machine.",
+    "Playing": "A recording is playing already. Pause or close it first.",
+    "NotPlaying": "No recording is playing.",
+    "NotPaused": "No recording is paused."
+  },
+  "Command": {
+    "Empty": "There is no command to send.",
+    "NotOneLine": "A command is a single line of text without hidden characters. Send several commands one by one.",
+    "TooLong": "The command is too long: at most {0} bytes can be sent at once."
+  },
+  "Stop": {
+    "Held": "The machine is held and stands still. To take the stop it would have to let go of the hold, and the head could finish the move it was held in. That is the user's to allow."
   }
 }

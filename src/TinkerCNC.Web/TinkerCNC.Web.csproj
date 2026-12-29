@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\TinkerCNC.Core\TinkerCNC.Core.csproj" />
     <ProjectReference Include="..\TinkerCNC.Host\TinkerCNC.Host.csproj" />
+    <ProjectReference Include="..\TinkerCNC.MCP\TinkerCNC.MCP.csproj" />
   </ItemGroup>
 
   <ItemGroup>

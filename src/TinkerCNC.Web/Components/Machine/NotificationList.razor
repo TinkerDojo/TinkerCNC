@@ -17,16 +17,16 @@
                 @if (note.IsOpen)
                 {
                     <div class="note-actions">
-                        @foreach (var action in note.Actions)
+                        @foreach (var (at, action) in note.Actions.Index())
                         {
                             var look = ActionLook.Named(action.Css);
                             <BusyButton Variant="@look.Variant" Color="@look.Color" Size="Size.Small" Icon="@AppIcons.Named(action.Icon)" Busy="@_runner.IsBusy((note.Id, action))"
-                                        Disabled="@(!Connected)" OnClick="@(() => _runner.RunAsync(() => _notifications.ExecuteAsync(note, action), (note.Id, action)))">
+                                        Disabled="@(!Connected)" OnClick="@(() => _runner.RunAsync(() => AnswerAsync(note, at), (note.Id, action)))">
                                 @T[action.Label]
                             </BusyButton>
                         }
                         <MudTooltip Text="@T["Machine.Notifications.DismissTitle"]">
-                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => _notifications.Dismiss(note))">@T["Common.Dismiss"]</MudButton>
+                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => _runner.RunAsync(() => Dashboard.Call("dismiss_notification", new { machine = Session.Address, notification = note.Id })))">@T["Common.Dismiss"]</MudButton>
                         </MudTooltip>
                     </div>
                 }
@@ -46,6 +46,10 @@
 @code {
     private readonly ActionRunner _runner = new();
     private MachineNotifications _notifications = default!;
+
+    /// <param name="at">The action's place in the notification's list; the tool counts from 1.</param>
+    private Task AnswerAsync(IMachineNotification note, int at) =>
+        Dashboard.Call("answer_notification", new { machine = Session.Address, notification = note.Id, action = at + 1 });
 
     protected override void OnParametersSet()
     {

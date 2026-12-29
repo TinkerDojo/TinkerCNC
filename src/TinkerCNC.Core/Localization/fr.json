@@ -135,5 +135,12 @@
     "UploadAlarm": "Alarme pendant l'envoi : {0}",
     "UploadCancelled": "La machine a annulé l'envoi. Elle n'accepte des fichiers que lorsqu'elle ne bouge pas.",
     "WrongPacket": "La machine a demandé le paquet {0} sur {1}."
+  },
+  "Options": {
+    "WorkOrigin": "Cette façon de définir l'origine pièce n'existe pas.",
+    "NotANumber": "Chaque longueur doit être un nombre.",
+    "ProbeBlockHeight": "La hauteur du bloc de palpage XYZ ne peut pas être inférieure à 0 mm.",
+    "ProbeToolDiameter": "Le diamètre de l'outil au bloc de palpage XYZ ne peut pas être inférieur à 0 mm.",
+    "UnknownMode": "Il n'y a pas d'option de tâche « {0} ». Les options de tâche sont : {1}."
   }
 }

@@ -18,6 +18,7 @@ public sealed class AppPaths
         GCodeCache = Setting("GCodeCacheDirectory", Path.Combine(DataDirectory, "gcode"));
         SetupFiles = Setting("SetupFilesDirectory", Path.Combine(DataDirectory, "programs"));
         QueuedFiles = Setting("QueuedFilesDirectory", Path.Combine(DataDirectory, "queue"));
+        Uploads = Path.Combine(DataDirectory, "uploads");
         Recordings = Setting("RecordingsDirectory", Path.Combine(DataDirectory, "recordings"));
         ManualMachines = Setting("ManualMachinesPath", Path.Combine(DataDirectory, "machines.json"));
         JobOptions = Setting("JobOptionsPath", Path.Combine(DataDirectory, "job-options.json"));
@@ -34,6 +35,12 @@ public sealed class AppPaths
 
     /// <summary>The G-code files of the setups; the database refers to them by file name only.</summary>
     public string SetupFiles { get; }
+
+    /// <summary>
+    /// What a browser sent, for as long as the tool it is for reads it; emptied when the app starts. Only the dashboard
+    /// writes here, so a tool reads a file in it whatever it is called.
+    /// </summary>
+    public string Uploads { get; }
 
     /// <summary>Files queued for one run on a machine, removed once their entry is done.</summary>
     public string QueuedFiles { get; }

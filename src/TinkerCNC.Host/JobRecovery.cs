@@ -75,6 +75,31 @@ public sealed class JobRecovery : IDisposable
     /// <summary>The program of <see cref="Snapshot"/>, from the program cache; null when it is gone.</summary>
     public GCodeAnalysis? SnapshotProgram => Snapshot is { } snapshot ? _cache.Find(snapshot.Md5) : null;
 
+    /// <summary>
+    /// The stopped job that is offered for a resume. While a job runs there is none: what is kept then is that job's
+    /// own line.
+    /// </summary>
+    /// <exception cref="LocalizedException">There is none, or a job is running or being started.</exception>
+    public JobSnapshot Offered
+    {
+        get
+        {
+            _control.RequirePreparing();
+            return Snapshot ?? throw new LocalizedException(HostTexts.Of("Resume.NoneKept"));
+        }
+    }
+
+    /// <summary>
+    /// Chooses the stopped job for a resume at the line it was last seen at (<see cref="JobControl.LoadResumeAsync(JobSnapshot, GCodeAnalysis)"/>):
+    /// the copy is made and stands on the Job card; nothing is sent to the machine before it is started.
+    /// </summary>
+    /// <exception cref="LocalizedException">There is none, its program is gone, or it can't be resumed as things are.</exception>
+    public Task LoadAsync()
+    {
+        var stopped = Offered;
+        return _control.LoadResumeAsync(stopped, SnapshotProgram ?? throw new LocalizedException(HostTexts.Of("Resume.ProgramGone")));
+    }
+
     /// <summary>Forgets the stopped job: it will not be resumed.</summary>
     public void Discard()
     {

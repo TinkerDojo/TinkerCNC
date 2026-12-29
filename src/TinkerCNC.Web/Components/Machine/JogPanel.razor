@@ -19,7 +19,7 @@
             {
                 <MudTooltip Text="@Describe(move)" RootClass="@($"jog-{move.Slot}")" Disabled="@Frame.Touch">
                     <MudButton Variant="Variant.Outlined" Class="tile jog-button" Disabled="@Disabled" aria-label="@Describe(move)"
-                               OnClick="@(() => _runner.RunAsync(() => move.ExecuteAsync(Session, _step)))">
+                               OnClick="@(() => JogAsync(move))">
                         <MudIcon Icon="@IconOf(move)" aria-hidden="true" />
                         <span>@move.Label</span>
                     </MudButton>
@@ -56,6 +56,9 @@
     private bool Disabled => !Connected || !CanJog;
 
     protected override void OnInitialized() => MinRenderInterval = TimeSpan.FromMilliseconds(300);
+
+    // The state may have changed since the buttons were drawn last: a press then is one on a disabled button, not an error.
+    private Task JogAsync(JogMove move) => Disabled ? Task.CompletedTask : _runner.RunAsync(() => move.ExecuteAsync(Dashboard, Session, _step));
 
     /// <summary>What a press does with the step as chosen: "X +1 mm"; the rotary axis turns by degrees.</summary>
     private string Describe(JogMove move) => $"{move.Label[..1]} {move.Label[1..]}{Number(_step)}{(move.A == 0 ? " mm" : "°")}";

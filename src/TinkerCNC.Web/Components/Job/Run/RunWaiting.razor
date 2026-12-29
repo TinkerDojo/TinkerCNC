@@ -26,7 +26,7 @@ else if (ManualToolChange.IsWaiting(Session.LiveStatus))
             @foreach (var action in note?.Actions ?? [])
             {
                 <BusyButton @key="action.Label.Key" Variant="Variant.Filled" Color="Color.Primary" Icon="@AppIcons.Named(action.Icon)" Busy="@_runner.IsBusy(action)" Disabled="@(!Connected)"
-                            OnClick="() => _runner.RunAsync(() => Center.Get(Session).ExecuteAsync(note!, action), action)">@T[action.Label]</BusyButton>
+                            OnClick="() => _runner.RunAsync(() => AnswerAsync(note!, action), action)">@T[action.Label]</BusyButton>
             }
         </div>
     </MudAlert>
@@ -38,4 +38,8 @@ else if (ManualToolChange.IsWaiting(Session.LiveStatus))
 
 @code {
     private readonly ActionRunner _runner = new();
+
+    /// <summary>The tool takes an action by its place among the notification's, counted from 1.</summary>
+    private Task AnswerAsync(ToolChangeNotification note, NotificationAction action) => Dashboard.Call("answer_notification",
+        new { machine = Session.Address, notification = note.Id.ToString(), action = note.Actions.TakeWhile(a => a != action).Count() + 1 });
 }

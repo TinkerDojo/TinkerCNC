@@ -135,5 +135,12 @@
     "UploadAlarm": "Alarm beim Hochladen: {0}",
     "UploadCancelled": "Die Maschine hat das Hochladen abgebrochen. Sie nimmt Dateien nur an, solange sie sich nicht bewegt.",
     "WrongPacket": "Die Maschine hat Paket {0} von {1} angefordert."
+  },
+  "Options": {
+    "WorkOrigin": "Diese Art, den Werkstücknullpunkt zu setzen, gibt es nicht.",
+    "NotANumber": "Jede Länge muss eine Zahl sein.",
+    "ProbeBlockHeight": "Die Höhe des XYZ-Tastblocks darf nicht kleiner als 0 mm sein.",
+    "ProbeToolDiameter": "Der Durchmesser des Werkzeugs am XYZ-Tastblock darf nicht kleiner als 0 mm sein.",
+    "UnknownMode": "Es gibt keine Job-Option „{0}“. Die Job-Optionen sind: {1}."
   }
 }

@@ -1,6 +1,10 @@
 {
   "Air": {
-    "TypeUnknown": "Il tipo di macchina (ricavato dalla sua corsa) non è ancora noto, e quindi nemmeno la sua uscita dell'aria."
+    "TypeUnknown": "Il tipo di macchina (ricavato dalla sua corsa) non è ancora noto, e quindi nemmeno la sua uscita dell'aria.",
+    "OnAlready": "L'aria è già accesa. Se non soffia, spegnila prima.",
+    "OffAlready": "L'aria non è stata accesa da qui, quindi non c'è nulla da spegnere.",
+    "Cleaning": "La pulizia del piano è in corso e accende e spegne l'aria da sola. Ferma invece la pulizia.",
+    "NotInState": "L'aria si accende a mano solo quando la macchina è pronta o il suo programma è in pausa (stato: {0})."
   },
   "Bed": {
     "Alarm": "La macchina ha generato un allarme durante il movimento ({0}).",
@@ -8,19 +12,29 @@
     "FinishFailed": "Impossibile completare la pulizia del piano: {0}",
     "NoPosition": "La macchina non ha comunicato la sua posizione.",
     "NotBack": "La testa non è tornata dove il programma si è fermato ({0}, macchina), quindi il lavoro resta in pausa. Riporta la testa lì, a quell'altezza, prima di riprendere: la ripresa si sposta direttamente a quel punto.",
-    "Running": "La pulizia del piano è già in corso."
+    "Running": "La pulizia del piano è già in corso.",
+    "Passes": "Il piano può essere pulito da 1 a {0} volte di seguito.",
+    "NotRunning": "Nessuna pulizia del piano è in corso.",
+    "MovesHead": "La pulizia del piano è in corso: la testa si muove da sola finché non è tornata. Attendi, oppure ferma prima la pulizia."
   },
   "Camera": {
-    "RecordingFailed": "Registrazione non riuscita: {0}"
+    "RecordingFailed": "Registrazione non riuscita: {0}",
+    "Off": "La telecamera è spenta. Avviala prima.",
+    "NoFrame": "La telecamera non ha ancora inviato un'immagine. Riprova tra un momento."
   },
   "GoTo": {
-    "NotIdle": "Gli spostamenti verso una posizione sono possibili solo quando la macchina è pronta (stato: {0})."
+    "NotIdle": "Gli spostamenti verso una posizione sono possibili solo quando la macchina è pronta (stato: {0}).",
+    "NoTarget": "Indica dove andare: una posizione per almeno un asse."
   },
   "Job": {
-    "Busy": "Richiesta precedente ancora in corso."
+    "Busy": "Richiesta precedente ancora in corso.",
+    "NoneRunning": "Sulla macchina non è in esecuzione alcun programma.",
+    "Running": "Sulla macchina è in corso un lavoro. Il programma e le sue opzioni di avvio si possono modificare quando sarà terminato."
   },
   "Jog": {
-    "RunningProgram": "La macchina sta eseguendo un programma: lo spostamento manuale non è possibile ora."
+    "RunningProgram": "La macchina sta eseguendo un programma: lo spostamento manuale non è possibile ora.",
+    "NoDistance": "Indica di quanto spostarsi: almeno 0.001 su un asse.",
+    "NotInState": "Lo spostamento manuale non è possibile nello stato attuale della macchina ({0})."
   },
   "Limits": {
     "NoSoftLimits": "La configurazione della macchina non definisce limiti software (soft_endstop.x_min/y_min/z_min).",
@@ -29,7 +43,8 @@
   },
   "Machine": {
     "NotConnected": "La macchina non è connessa.",
-    "StillLocked": "La macchina è rimasta bloccata dopo il reset e lo sblocco ({0}), quindi l'homing non è stato eseguito."
+    "StillLocked": "La macchina è rimasta bloccata dopo il reset e lo sblocco ({0}), quindi l'homing non è stato eseguito.",
+    "NotAddedByHand": "{0} non è stata aggiunta a mano: è nell'elenco perché si annuncia in rete."
   },
   "Notice": {
     "Alarm.Message": "La macchina ha segnalato un allarme.",
@@ -56,14 +71,17 @@
     "ToolMeasured.Message": "La ripresa ha rimisurato T{0}: la correzione di lunghezza è {1} mm, contro {2} mm quando il lavoro si è fermato ({3} mm). Il resto del lavoro viene fresato con la nuova lunghezza.",
     "ToolMeasured.LargeTitle": "Lunghezza utensile cambiata",
     "ToolMeasured.LargeMessage": "La ripresa ha rimisurato T{0}: la correzione di lunghezza è {1} mm, contro {2} mm quando il lavoro si è fermato ({3} mm), più di quanto spieghino l'homing o il riscaldamento. Il resto del lavoro viene fresato con la nuova lunghezza; se l'utensile è scivolato nella pinza, ciò che è stato fresato prima dell'arresto è spostato di altrettanto.",
-    "ToolMeasured.NotComparedMessage": "La ripresa ha rimisurato T{0}: la correzione di lunghezza è {1} mm. La lunghezza che aveva quando il lavoro si è fermato non è nota, quindi non si può confrontare."
+    "ToolMeasured.NotComparedMessage": "La ripresa ha rimisurato T{0}: la correzione di lunghezza è {1} mm. La lunghezza che aveva quando il lavoro si è fermato non è nota, quindi non si può confrontare.",
+    "NotOpen": "«{0}» non attende più una risposta: {1}."
   },
   "Pause": {
     "CurrentPosition": "la posizione attuale",
     "HeadMoved": "La macchina ha spostato la testa dopo la pausa (prima: {0}, ora: {1}), probabilmente per una routine di pausa nella sua configurazione.",
     "NoRest": "La testa non si è fermata dopo la pausa.",
     "NotPaused": "Non è stato possibile mettere in pausa il programma (stato della macchina: {0}).",
-    "Routine": "La macchina esegue «{0}» dopo la pausa ({1} nel suo config.txt), il che può spostare la testa, quindi il lavoro non è stato messo in pausa. Metti tu in pausa il lavoro per usare la macchina dove si ferma la testa."
+    "Routine": "La macchina esegue «{0}» dopo la pausa ({1} nel suo config.txt), il che può spostare la testa, quindi il lavoro non è stato messo in pausa. Metti tu in pausa il lavoro per usare la macchina dove si ferma la testa.",
+    "NotCutting": "Un programma si può mettere in pausa solo mentre è in esecuzione (stato della macchina: {0}).",
+    "NothingToResume": "Sulla macchina non c'è nulla in pausa o sospeso (stato: {0})."
   },
   "Program": {
     "ChooseFirst": "Scegli prima un programma.",
@@ -74,7 +92,11 @@
     "Local": "{0}, caricato in {1} all'avvio",
     "OnMachine": "sulla macchina, {0}",
     "Queued": "dalla coda",
-    "Stopped": "il lavoro fermato"
+    "Stopped": "il lavoro fermato",
+    "TooLarge": "{0} supera i {1} MB, la dimensione massima di un programma.",
+    "BadName": "Non è un nome valido per un file di programma.",
+    "NotInFolder": "I programmi vengono presi solo dalla cartella {0} della macchina.",
+    "FilesWhileRunning": "È in corso un lavoro. Durante un trasferimento di file la macchina non accetterebbe né sospensione né arresto, quindi i suoi file vengono letti solo a lavoro terminato."
   },
   "Queue": {
     "Alarm": "La macchina ha generato un allarme: {0}.",
@@ -103,7 +125,17 @@
     "OnlyFailedRetried": "Si può riprovare solo una voce non riuscita.",
     "SetupGone": "La sua configurazione non esiste più.",
     "Stopped": "Interrotto.",
-    "Stopped.Title": "Coda interrotta"
+    "Stopped.Title": "Coda interrotta",
+    "AlreadyRunning": "La coda è già in esecuzione.",
+    "NotRunning": "La coda non è in esecuzione.",
+    "NothingWaits": "Nella coda non c'è nulla in attesa. Aggiungi un file o riprova la voce non riuscita.",
+    "NotWaiting": "Nessun lavoro della coda è in attesa del via.",
+    "ClearRunning": "La coda è in esecuzione. Fermala prima di svuotarla.",
+    "Empty": "La coda è vuota.",
+    "EntryDone": "Tutte le esecuzioni di questa voce sono terminate.",
+    "OnlyWaitingMoved": "Si può spostare solo una voce in attesa.",
+    "NoSuchPlace": "Nella coda non c'è un posto {0}: i posti vanno da 1 a {1}.",
+    "RetryFirst": "Questa voce non è riuscita. Prima riprovala, poi imposta quante volte viene eseguita."
   },
   "Restart": {
     "LastProgramUnknown": "Il programma dell'ultimo lavoro non è noto.",
@@ -129,7 +161,11 @@
     "OnlyDeletedSetups": "Solo le configurazioni eliminate possono essere eliminate definitivamente."
   },
   "Resume": {
-    "MachineMapStillOn": "La macchina segue ancora una mappa delle altezze dopo {0}: la ripresa, che contiene già la mappa del lavoro, correggerebbe ogni altezza due volte; non è stata avviata. Resetta la macchina o spegnila e riaccendila, poi riprova."
+    "MachineMapStillOn": "La macchina segue ancora una mappa delle altezze dopo {0}: la ripresa, che contiene già la mappa del lavoro, correggerebbe ogni altezza due volte; non è stata avviata. Resetta la macchina o spegnila e riaccendila, poi riprova.",
+    "ProgramGone": "Il suo programma non è più nella cache: il lavoro non si può riprendere.",
+    "At": "Riprende dalla riga {0} di {1}",
+    "HomeFirst": "Se la macchina è stata spenta, esegui prima l'homing.",
+    "NoneKept": "Non c'è alcun lavoro fermato da riprendere."
   },
   "Start": {
     "Alarm": "La macchina ha generato un allarme invece di avviarsi: {0}",
@@ -138,7 +174,18 @@
     "NotIdle": "I programmi si avviano solo quando la macchina è pronta (stato: {0}).",
     "NotStarted": "La macchina non ha avviato il programma. I comandi accodati per l'avvio (tastatura, utensile) restano in coda finché non si avvia un programma o la macchina viene resettata, quindi resettala prima di riprovare.",
     "NotStartedAnswer": "La macchina non ha avviato il programma (la sua ultima risposta: «{0}»). I comandi accodati per l'avvio (tastatura, utensile) restano in coda finché non si avvia un programma o la macchina viene resettata, quindi resettala prima di riprovare.",
-    "Transferring": "La macchina è occupata con un trasferimento di file."
+    "Transferring": "La macchina è occupata con un trasferimento di file.",
+    "Step.ModesAllOff": "Disattiva tutte le opzioni di lavoro ({0})",
+    "Step.ModesOn": "Attiva {0}",
+    "Step.ModesOnAndOff": "Attiva {0}; disattivate: {1}",
+    "Step.Operations.One": "{0} lavorazione",
+    "Step.Operations.Other": "{0} lavorazioni",
+    "Step.Run": "Esegui {0}: {1}, {2}",
+    "Step.Timelapse": "Registra un time-lapse: un fotogramma ogni {0} s, riprodotto {1}× più veloce",
+    "Step.Tools.One": "{0} utensile",
+    "Step.Tools.Other": "{0} utensili",
+    "Step.Upload": "Carica {0} in {1}",
+    "Step.WorkOrigin": "Imposta l'origine pezzo: {0}"
   },
   "State": {
     "NoAlarmMessage": "nessun messaggio",
@@ -147,7 +194,8 @@
     "Unknown": "sconosciuto"
   },
   "Text": {
-    "Sentences": "{0} {1}"
+    "Sentences": "{0} {1}",
+    "List": "{0}, {1}"
   },
   "Time": {
     "HoursAgo": "{0} h fa",
@@ -157,6 +205,18 @@
     "SecondsAgo": "{0} s fa"
   },
   "Timelapse": {
-    "CameraBusy": "La telecamera sta già registrando; il time-lapse non è stato avviato."
+    "CameraBusy": "La telecamera sta già registrando; il time-lapse non è stato avviato.",
+    "NoPath": "Indica il percorso di una registrazione sulla macchina.",
+    "Playing": "Una registrazione è già in riproduzione. Mettila in pausa o chiudila prima.",
+    "NotPlaying": "Nessuna registrazione è in riproduzione.",
+    "NotPaused": "Nessuna registrazione è in pausa."
+  },
+  "Command": {
+    "Empty": "Non c'è nessun comando da inviare.",
+    "NotOneLine": "Un comando è una sola riga di testo senza caratteri nascosti. Invia più comandi uno alla volta.",
+    "TooLong": "Il comando è troppo lungo: si possono inviare al massimo {0} byte alla volta."
+  },
+  "Stop": {
+    "Held": "La macchina è sospesa e ferma. Per accettare l'arresto dovrebbe togliere la sospensione, e la testa potrebbe terminare il movimento sospeso. Spetta all'utente consentirlo."
   }
 }

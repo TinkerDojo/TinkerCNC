@@ -19,7 +19,7 @@ public abstract class JobControlComponent : JobComponent
 
     protected JobQueue Queue => _queue!;
 
-    /// <summary>The options the next start uses, edited in place.</summary>
+    /// <summary>The options the next start uses; a change goes through a tool (<see cref="JobOptionComponent"/>).</summary>
     protected JobStartOptions Options => Control.Options;
 
     protected bool Playing => Job.IsPlaying;

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using TinkerCNC.GCode;
+using TinkerCNC.Localization;
 
 namespace TinkerCNC.Jobs;
 
@@ -24,6 +25,8 @@ public sealed class JobStartOptions
 {
     public const int MinLevelingPoints = 2;
     public const int MaxLevelingPoints = 15;
+    public const double MinLevelingHeight = 0.5;
+    public const double MaxLevelingHeight = 50;
 
     public WorkOriginChoice WorkOrigin { get; set; } = WorkOriginChoice.Keep;
 

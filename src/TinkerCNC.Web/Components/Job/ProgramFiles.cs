@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Components.Forms;
+using TinkerCNC.Host;
 using TinkerCNC.Localization;
+using TinkerCNC.Programs;
 using TinkerCNC.Web.Localization;
 
 namespace TinkerCNC.Web.Components.Job;
@@ -11,12 +13,10 @@ public sealed record ChosenFile(string Name, byte[] Content);
 public static class ProgramFiles
 {
     /// <summary>File types offered when choosing a G-code file.</summary>
-    public const string Accept = ".nc,.gcode,.ngc,.tap,.txt,.cnc";
+    public static string Accept => ProgramFileTypes.Accept;
 
     /// <summary>The <see cref="Accept"/> types in words, to show with <c>T[…]</c>.</summary>
     public static Text AcceptText { get; } = Texts.Of("Setups.Accept");
-
-    private const long MaxSize = 100 * 1024 * 1024;
 
     /// <summary>Files taken from one choice of several.</summary>
     public const int MaxFiles = 200;
@@ -24,7 +24,7 @@ public static class ProgramFiles
     public static async Task<ChosenFile> ReadAsync(IBrowserFile file)
     {
         using var buffer = new MemoryStream();
-        await file.OpenReadStream(maxAllowedSize: MaxSize).CopyToAsync(buffer);
+        await file.OpenReadStream(maxAllowedSize: ProgramFile.MaxBytes).CopyToAsync(buffer);
         return new ChosenFile(Path.GetFileName(file.Name), buffer.ToArray());
     }
 

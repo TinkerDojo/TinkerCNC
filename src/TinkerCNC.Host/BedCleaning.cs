@@ -48,6 +48,9 @@ public sealed class BedCleaning(MachineSession session)
     public int Pass { get; private set; }
     public int Passes { get; private set; }
 
+    /// <summary>The cleaning that runs pauses the program and lets it go on afterwards.</summary>
+    public bool PausesJob { get; private set; }
+
     /// <summary>Why the last cleaning did not complete, or null.</summary>
     public Text? LastError { get; private set; }
 
@@ -63,13 +66,7 @@ public sealed class BedCleaning(MachineSession session)
     /// <summary>Starts cleaning the bed <paramref name="passes"/> times in a row.</summary>
     public void Start(int passes)
     {
-        if (passes is < 1 or > MaxPasses)
-            throw new ArgumentOutOfRangeException(nameof(passes), $"Between 1 and {MaxPasses} passes.");
-        if (session.Limits.Travel is not { } travel)
-            throw new LocalizedException(session.Limits.Error ?? HostTexts.Of("Limits.Unknown"));
-        var status = session.Status;
-        if (!CanStartIn(status))
-            throw new LocalizedException(HostTexts.Of("Bed.CantStart", MachineSession.StateOf(status)));
+        var (travel, status) = EnsureCanStart(passes);
         var stop = new CancellationTokenSource();
         lock (_gate)
         {
@@ -78,10 +75,31 @@ public sealed class BedCleaning(MachineSession session)
             LastError = null;
             Passes = passes;
             Pass = 0;
-            var pauseJob = PausesJobIn(status);
+            var pauseJob = PausesJob = PausesJobIn(status);
             SetPhase(pauseJob ? BedCleaningPhase.PausingJob : BedCleaningPhase.Sweeping);
             _running = RunAsync(travel, pauseJob, stop);
         }
+    }
+
+    /// <summary>Refuses what <see cref="Start"/> refuses, for a step that asks the user first.</summary>
+    /// <returns>What a cleaning goes by: the machine's travel, and the status that allowed it.</returns>
+    public (MachineTravel Travel, StatusReport? Status) EnsureCanStart(int passes)
+    {
+        if (passes is < 1 or > MaxPasses)
+            throw new LocalizedException(HostTexts.Of("Bed.Passes", MaxPasses));
+        if (IsRunning) throw new LocalizedException(HostTexts.Of("Bed.Running"));
+        if (session.Limits.Travel is not { } travel)
+            throw new LocalizedException(session.Limits.Error ?? HostTexts.Of("Limits.Unknown"));
+        var status = session.Status;
+        if (!CanStartIn(status))
+            throw new LocalizedException(HostTexts.Of("Bed.CantStart", MachineSession.StateOf(status)));
+        return (travel, status);
+    }
+
+    /// <summary>Refuses when no cleaning runs. <see cref="Stop"/> itself says nothing then: it may just have ended.</summary>
+    public void EnsureRunning()
+    {
+        if (!IsRunning) throw new LocalizedException(HostTexts.Of("Bed.NotRunning"));
     }
 
     /// <summary>Ends the sweep early; the head still returns and a paused program is resumed.</summary>

@@ -84,8 +84,10 @@ public sealed class MachineDirectory
     }
 
     /// <summary>Drops a manual entry. A machine that announces itself stays listed as discovered.</summary>
+    /// <exception cref="LocalizedException">The machine is only listed because it announces itself: there is nothing to drop.</exception>
     public void Remove(MachineEntry entry)
     {
+        if (!entry.Manual) throw new LocalizedException(HostTexts.Of("Machine.NotAddedByHand", entry.Name));
         if (entry.Discovered) entry.Manual = false;
         else _entries.TryRemove(entry.Key, out _);
         SaveManual();

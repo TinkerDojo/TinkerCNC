@@ -15,6 +15,7 @@ public static class SettingsParts
         new("notifications", Texts.Of("Layout.Settings.Notifications"), Icons.Material.Outlined.Notifications, typeof(NotificationsPart)),
         new("appearance", Texts.Of("Layout.Settings.Appearance"), Icons.Material.Outlined.Contrast, typeof(LookPart)),
         new("language", Texts.Of("Layout.Settings.Language"), Icons.Material.Outlined.Language, typeof(LanguagePart)),
+        new("ai", Texts.Of("Layout.Settings.Ai"), Icons.Material.Outlined.SmartToy, typeof(AiPart)),
         new("about", Texts.Of("Layout.Settings.About"), Icons.Material.Outlined.Info, typeof(AboutPart)),
     ];
 

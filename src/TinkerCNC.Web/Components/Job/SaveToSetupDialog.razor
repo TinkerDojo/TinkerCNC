@@ -49,7 +49,7 @@
     {
         <p class="muted small mb-4">@T.Html("Setups.SaveTo.NewHint", fileName)</p>
         <SetupNameForm Name="@Path.GetFileNameWithoutExtension(fileName)" SaveLabel="@(Texts.Of("Setups.Create"))" Busy="Control.IsBusy"
-                       Save="(name, notes) => Control.SaveAsNewSetup(name, notes)" OnSaved="CreatedAsync" OnCancel="OnClose" />
+                       Save="SaveAsNewAsync" OnSaved="CreatedAsync" OnCancel="OnClose" />
     }
 </Dialog>
 
@@ -69,6 +69,8 @@
     private IReadOnlyList<SetupEntry> Others() =>
         Library.List(includeDeleted: false).Where(e => e.Setup.Id != Control.Setup?.Id).ToList();
 
+    private Task SaveAsNewAsync(string name, string notes) => Dashboard.Call("save_job_as_setup", new { machine = Session.Address, name, notes });
+
     private Task CreatedAsync(string name)
     {
         Toasts.Done(Texts.Of("Setups.Toast.Created", name));
@@ -80,7 +82,7 @@
         _error = null;
         try
         {
-            Control.SaveToSetup(setup.Id, _storeOptions);
+            await Dashboard.Call("save_job_to_setup", new { machine = Session.Address, setup = setup.Id, store_options = _storeOptions });
         }
         catch (Exception ex)
         {

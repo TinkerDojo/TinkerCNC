@@ -1,15 +1,16 @@
 @* Checks before the job, the time-lapse recorded here, and the machine's own job options. *@
 @using TinkerCNC.Web.Components.Job.Run
-@inherits JobControlComponent
+@using TinkerCNC.Web.Components.Job.Card
+@inherits JobOptionComponent
 
 <OptionRow Title="@T["Job.Options.Modes"]" Hint="@T["Job.Options.Modes.Hint"]">
     <div class="mode-grid">
-        <ModeCheck Name="@T["Job.Options.ScanMargin"]" About="@T["Job.Options.ScanMargin.Hint"]" @bind-Value="Options.ScanMargin" Disabled="@Control.IsBusy" />
-        <ModeCheck Name="@T["Job.Options.Timelapse"]" About="@T["Job.Options.Timelapse.Hint"]" @bind-Value="Options.Timelapse" Disabled="@Control.IsBusy" />
+        <ModeCheck Name="@T["Job.Options.ScanMargin"]" About="@T["Job.Options.ScanMargin.Hint"]" Value="@Options.ScanMargin" ValueChanged="value => ChangeAsync(new { scan_margin = value })" Disabled="@Control.IsBusy" />
+        <ModeCheck Name="@T["Job.Options.Timelapse"]" About="@T["Job.Options.Timelapse.Hint"]" Value="@Options.Timelapse" ValueChanged="value => ChangeAsync(new { timelapse = value })" Disabled="@Control.IsBusy" />
         @foreach (var mode in Control.Modes)
         {
             <ModeCheck @key="mode.Key" Name="@T[mode.Name]" About="@T[mode.Description]" Commands="@($"{mode.OnCommand} / {mode.OffCommand}")"
-                       Value="@Options.IsOn(mode)" ValueChanged="on => Options.Modes[mode.Key] = on" Disabled="@Control.IsBusy" />
+                       Value="@Options.IsOn(mode)" ValueChanged="on => ChangeAsync(new { modes = new Dictionary<string, bool> { [mode.Key] = on } })" Disabled="@Control.IsBusy" />
         }
     </div>
     @if (Control.Modes.Count == 0)
@@ -17,3 +18,4 @@
         <p class="option-note">@T["Job.Options.Modes.Unknown"]</p>
     }
 </OptionRow>
+<Refusal Error="Refused" />

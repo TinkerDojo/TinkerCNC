@@ -11,7 +11,27 @@ public sealed record SetupFileEntry(SetupFile File, string FilePath, long? Size)
 }
 
 /// <summary>A setup as listed, with its files.</summary>
-public sealed record SetupEntry(Setup Setup, IReadOnlyList<SetupFileEntry> Files);
+public sealed record SetupEntry(Setup Setup, IReadOnlyList<SetupFileEntry> Files)
+{
+    /// <summary>The files the setup has now: a list with deleted setups brings every setup's deleted files along.</summary>
+    public IEnumerable<SetupFileEntry> CurrentFiles => Files.Where(f => !f.File.IsDeleted);
+
+    /// <summary>Whether part of its name, its notes or the name of a file it has now is <paramref name="typed"/>; always while nothing is typed.</summary>
+    public bool Matches(string typed)
+    {
+        var text = typed.Trim();
+        return text.Length == 0 || Has(Setup.Name, text) || Has(Setup.Notes, text) || FilesNamed(text).Any();
+    }
+
+    /// <summary>The files it has now whose names hold what was typed; none while nothing is typed.</summary>
+    public IEnumerable<SetupFileEntry> FilesNamed(string typed)
+    {
+        var text = typed.Trim();
+        return text.Length == 0 ? [] : CurrentFiles.Where(f => Has(f.File.OriginalFileName, text));
+    }
+
+    private static bool Has(string value, string text) => value.Contains(text, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>A setup or one of its files can't be changed that way.</summary>
 public class SetupException(Text text) : LocalizedException(text);
@@ -182,11 +202,20 @@ public sealed class SetupLibrary
         return Get(id);
     }
 
+    /// <summary>The setup, which is deleted: only such a one can be deleted for good.</summary>
+    /// <exception cref="SetupException">It is not deleted, or already gone.</exception>
+    public Setup GetDeleted(long id) =>
+        Get(id) is { IsDeleted: true } setup ? setup : throw new SetupException(HostTexts.Of("Setup.OnlyDeletedSetups"));
+
+    /// <summary>The file, which is deleted: only such a one can be deleted for good.</summary>
+    /// <exception cref="SetupException">It is not deleted, or already gone.</exception>
+    public SetupFile GetDeletedFile(long fileId) =>
+        GetFile(fileId) is { IsDeleted: true } file ? file : throw new SetupException(HostTexts.Of("Setup.OnlyDeletedFiles"));
+
     /// <summary>Removes a deleted setup with all its files and their copies for good.</summary>
     public void DeleteForever(long id) => Change(() =>
     {
-        var setup = Get(id);
-        if (!setup.IsDeleted) throw new SetupException(HostTexts.Of("Setup.OnlyDeletedSetups"));
+        GetDeleted(id);
         var files = _repository.ListFiles(includeDeleted: true).Where(f => f.SetupId == id).ToList();
         _repository.RemoveSetup(id);
         foreach (var file in files) File.Delete(PathOf(file));
@@ -213,8 +242,7 @@ public sealed class SetupLibrary
     /// <summary>Removes a deleted file and its copy for good.</summary>
     public void DeleteFileForever(long fileId) => Change(() =>
     {
-        var file = GetFile(fileId);
-        if (!file.IsDeleted) throw new SetupException(HostTexts.Of("Setup.OnlyDeletedFiles"));
+        var file = GetDeletedFile(fileId);
         _repository.RemoveFile(fileId);
         File.Delete(PathOf(file));
     });
@@ -255,6 +283,9 @@ public sealed class SetupLibrary
         var setup = Get(id);
         return setup.IsDeleted ? throw new SetupException(HostTexts.Of("Setup.Deleted", setup.Name)) : setup;
     }
+
+    /// <summary>A file that is not in the bin, and whose setup is not either: what can be changed. A tool checks with it before it asks.</summary>
+    public SetupFile GetActiveFile(long id) => ActiveFile(id);
 
     private SetupFile ActiveFile(long id)
     {

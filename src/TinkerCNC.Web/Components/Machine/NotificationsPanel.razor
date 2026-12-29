@@ -5,16 +5,17 @@
 @inject NotificationCenter Center
 @inject MachineSessionManager Sessions
 @inject Frame Frame
+@inject Dashboard Dashboard
 
 @{
-    var machines = Machines.Select(session => (Session: session, Notes: Center.Get(session))).Where(m => m.Notes.Items.Count > 0).ToList();
+    var machines = Listed;
 }
 <PanelShell Title="@T["Machine.Notifications.Title"]">
     <Tools>
         @if (machines.Any(m => m.Notes.Items.Any(n => !n.IsOpen)))
         {
             <MudTooltip Text="@T["Machine.Notifications.ClearTitle"]">
-                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => machines.ForEach(m => m.Notes.ClearResolved()))">@T["Machine.Notifications.Clear"]</MudButton>
+                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearAsync">@T["Machine.Notifications.Clear"]</MudButton>
             </MudTooltip>
         }
     </Tools>
@@ -40,6 +41,18 @@
     /// <summary>The machine whose page is open, then the connected ones.</summary>
     private IEnumerable<MachineSession> Machines =>
         (Frame.Machine is { } inView ? new[] { inView } : []).Concat(Sessions.Connected).Distinct();
+
+    /// <summary>Those that have something in the list.</summary>
+    private List<(MachineSession Session, MachineNotifications Notes)> Listed =>
+        Machines.Select(session => (Session: session, Notes: Center.Get(session))).Where(m => m.Notes.Items.Count > 0).ToList();
+
+    private async Task ClearAsync()
+    {
+        foreach (var (session, notes) in Listed)
+        {
+            if (notes.Items.Any(n => !n.IsOpen)) await Dashboard.Call("clear_notifications", new { machine = session.Address });
+        }
+    }
 
     protected override void OnInitialized()
     {

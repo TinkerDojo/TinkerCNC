@@ -113,7 +113,12 @@ public sealed partial class JobControl
         ];
     }
 
-    /// <summary>The options the next start uses; a form edits them in place. Loading a setup's file replaces them.</summary>
+    /// <summary>The address of the machine it runs programs on.</summary>
+    public string Machine => _session.Address;
+
+    /// <summary>
+    /// The options the next start uses; <see cref="ChangeOptions"/> changes them. Loading a setup's file replaces them.
+    /// </summary>
     public JobStartOptions Options { get; private set; }
 
     /// <summary>The time-lapse of the job started here, when <see cref="JobStartOptions.Timelapse"/> was on.</summary>
@@ -156,6 +161,59 @@ public sealed partial class JobControl
     public bool CanResume => _session.LiveStatus is { } status && (JobSuspension.IsSuspended(status) || JobGate.IsHeld(status)) && !_session.BedCleaning.IsRunning;
     public bool CanStop => _session.LiveStatus?.IsPlaying == true && !_session.BedCleaning.IsRunning;
 
+    /// <summary>Why the running program can't be paused right now, or null when it can.</summary>
+    public Text? WhyNotPause => CanPause ? null : WhyNotRunning ?? HostTexts.Of("Pause.NotCutting", MachineSession.StateOf(_session.LiveStatus));
+
+    /// <summary>Why nothing can be resumed right now, or null when it can.</summary>
+    public Text? WhyNotResume => CanResume ? null
+        : _session.BedCleaning.IsRunning ? HostTexts.Of("Start.BedCleaning")
+        : HostTexts.Of("Pause.NothingToResume", MachineSession.StateOf(_session.LiveStatus));
+
+    /// <summary>Why the running program can't be stopped right now, or null when it can.</summary>
+    public Text? WhyNotStop => CanStop ? null : WhyNotRunning ?? HostTexts.Of("Start.BedCleaning");
+
+    /// <summary>Why there is no running program to do something with, or null when one runs.</summary>
+    public Text? WhyNotRunning => _tracker.IsPlaying ? null : HostTexts.Of("Job.NoneRunning");
+
+    /// <summary>
+    /// Why the chosen program and its options are left alone right now, or null when they can be changed: something
+    /// is being loaded or started, or a job runs (the Job card shows that job then, and offers none of it).
+    /// </summary>
+    public Text? WhyNotPrepare => IsBusy ? HostTexts.Of("Job.Busy") : _tracker.IsPlaying ? HostTexts.Of("Job.Running") : null;
+
+    /// <exception cref="LocalizedException"><see cref="WhyNotPrepare"/>.</exception>
+    public void RequirePreparing()
+    {
+        if (WhyNotPrepare is { } reason) throw new LocalizedException(reason);
+    }
+
+    /// <summary>
+    /// Changes the options the next start uses: all that is asked for, or nothing when a part of it is refused. They
+    /// are remembered for the machine when a program is started with them (<see cref="StartAsync"/>), as before.
+    /// </summary>
+    /// <param name="write">Writes the new values; the two that come beside it are set before it.</param>
+    /// <param name="zProbe">Switches the auto Z probe; switched on, it probes in the middle of the program's area.</param>
+    /// <param name="zProbeFromWorkOrigin">Changes what the Z probe offset counts from, keeping the point.</param>
+    /// <param name="zProbePointGiven">The point is among the new values: switching the probe on doesn't move it.</param>
+    /// <param name="withinLimits">
+    /// Refuses a new value outside its limits (<see cref="JobOptionLimits"/>). Without it such a value is taken, as a
+    /// field of the dashboard takes what is typed: the field says so, and the start is refused (<see cref="Plan"/>).
+    /// </param>
+    /// <exception cref="LocalizedException">Something is being started, a job runs, or a value can't be taken.</exception>
+    public void ChangeOptions(
+        Action<JobStartOptions> write, bool? zProbe = null, bool? zProbeFromWorkOrigin = null, bool zProbePointGiven = false, bool withinLimits = false)
+    {
+        RequirePreparing();
+        var changed = Options.Clone();
+        if (zProbe == true && !changed.ZProbe && !zProbePointGiven && Program?.Bounds is { } bounds) changed.ZProbeAtCenterOf(bounds);
+        changed.ZProbe = zProbe ?? changed.ZProbe;
+        if (zProbeFromWorkOrigin is { } fromWorkOrigin) changed.SetZProbeFromWorkOrigin(fromWorkOrigin, Program?.Bounds);
+        write(changed);
+        JobOptionLimits.Require(changed, Options, withinLimits);
+        Options = changed;
+        _session.NotifyChanged();
+    }
+
     /// <summary>Forgets the chosen program; the next start needs a new choice. Nothing changes while a job runs.</summary>
     public void Clear()
     {
@@ -172,13 +230,16 @@ public sealed partial class JobControl
     /// <summary>Chooses a file from this computer.</summary>
     public Task LoadLocalAsync(string fileName, byte[] content)
     {
-        var name = Path.GetFileName(fileName);
+        var name = ProgramFile.NameOf(fileName);
         return ChooseAsync(name, () => Use(new LocalProgram(name, content), content, _cache.Add(name, content), setup: null, file: null));
     }
 
     /// <summary>Chooses a file on the machine; it is downloaded (or taken from the cache) to analyse it.</summary>
+    /// <exception cref="LocalizedException">It is no path in the programs folder, or a job runs (<see cref="RequireFilesReachable"/>).</exception>
     public async Task LoadFromMachineAsync(string machinePath)
     {
+        RequireFilesReachable();
+        if (!RemotePath.IsProgram(machinePath)) throw new LocalizedException(HostTexts.Of("Program.NotInFolder", RemotePath.GCodeDirectory));
         var name = RemotePath.FileName(machinePath);
         await RunExclusiveAsync(JobControlPhase.Loading, async () =>
         {
@@ -194,8 +255,10 @@ public sealed partial class JobControl
     }
 
     /// <summary>Lists the machine's programs folder, newest first.</summary>
+    /// <exception cref="LocalizedException">A job runs (<see cref="RequireFilesReachable"/>).</exception>
     public async Task RefreshFilesAsync()
     {
+        RequireFilesReachable();
         ListingFiles = true;
         _session.NotifyChanged();
         try
@@ -208,6 +271,16 @@ public sealed partial class JobControl
             ListingFiles = false;
             _session.NotifyChanged();
         }
+    }
+
+    /// <summary>
+    /// While a job runs, nothing is read from the machine's storage by hand: the machine takes no command during a
+    /// transfer, so a hold or a stop would have to wait for it.
+    /// </summary>
+    private void RequireFilesReachable()
+    {
+        if (_tracker.IsPlaying) throw new LocalizedException(HostTexts.Of("Program.FilesWhileRunning"));
+        _session.EnsureHeadIsFree(); // a bed cleaning sends its moves one by one: a transfer would cut it off halfway
     }
 
     /// <summary>The commands a start would send now.</summary>
@@ -249,25 +322,14 @@ public sealed partial class JobControl
     }
 
     /// <summary>Switches the auto Z probe; switched on, it probes in the middle of the program's area.</summary>
-    public void SetZProbe(bool on)
-    {
-        Options.ZProbe = on;
-        if (on) CenterZProbe();
-        _session.NotifyChanged();
-    }
+    public void SetZProbe(bool on) => ChangeOptions(_ => { }, zProbe: on);
 
     /// <summary>Puts the Z probing point in the middle of the program's area, counted from its corner.</summary>
+    /// <exception cref="LocalizedException">No program that cuts something is chosen, or see <see cref="ChangeOptions"/>.</exception>
     public void CenterZProbe()
     {
-        if (Program?.Bounds is { } bounds) Options.ZProbeAtCenterOf(bounds);
-        _session.NotifyChanged();
-    }
-
-    /// <summary>Changes what the Z probe offset counts from, keeping the point.</summary>
-    public void SetZProbeFromWorkOrigin(bool fromWorkOrigin)
-    {
-        Options.SetZProbeFromWorkOrigin(fromWorkOrigin, Program?.Bounds);
-        _session.NotifyChanged();
+        var bounds = (Program ?? throw new LocalizedException(HostTexts.Of("Program.ChooseFirst"))).Bounds;
+        ChangeOptions(options => { if (bounds is not null) options.ZProbeAtCenterOf(bounds); });
     }
 
     /// <summary>Pauses the program (<c>suspend</c>): the queued moves finish first.</summary>
@@ -285,10 +347,16 @@ public sealed partial class JobControl
     /// Ends the program: the spindle stops and the remaining moves are dropped. In a feed hold the machine reads
     /// <c>abort</c> only once the waiting move goes on, so the hold is released right after it.
     /// </summary>
-    public async Task StopAsync()
+    /// <param name="mayMove">
+    /// Letting the hold go lets the head finish the move that waits (<see cref="JobGate"/>). False: such a stop is
+    /// refused and nothing is sent; the machine stands still in the hold meanwhile.
+    /// </param>
+    /// <exception cref="LocalizedException">The machine is held, and nothing may move.</exception>
+    public async Task StopAsync(bool mayMove = true)
     {
-        StopRequestedUtc = DateTime.UtcNow;
         var held = JobGate.IsHeld(_session.Status);
+        if (held && !mayMove) throw new LocalizedException(HostTexts.Of("Stop.Held"));
+        StopRequestedUtc = DateTime.UtcNow;
         await _session.SendAsync(JobCommands.Abort);
         if (held) await _session.RealtimeAsync(JobGate.Release, "~ (lets the abort through)");
     }

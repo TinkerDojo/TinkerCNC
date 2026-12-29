@@ -114,13 +114,14 @@
         {
             foreach (var id in setup.Files.Select(f => f.File.Id).Where(_ticked.Contains).ToList())
             {
-                await Task.Run(() => Queue.AddSetupFile(id, _repeat));
+                await Dashboard.Call("add_to_queue", new { machine = Session.Address, file = id, repeat = _repeat });
                 _ticked.Remove(id);
                 added++;
             }
             while (_files.FirstOrDefault() is { } file)
             {
-                await Task.Run(() => Queue.AddCopy(setup.Setup.Id, file.Name, file.Content, _repeat));
+                await Dashboard.CallWithFile("add_file_to_queue", file.Content,
+                    path => new { machine = Session.Address, setup = setup.Setup.Id, path, name = file.Name, repeat = _repeat });
                 _files = _files.Skip(1).ToList();
                 added++;
             }

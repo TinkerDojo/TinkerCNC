@@ -82,7 +82,17 @@
 @code {
     private readonly ActionRunner _runner = new();
 
-    private Task StartAsync() => _runner.RunAsync(Queue.StartJobAsync);
+    private Task StartAsync() => _runner.RunAsync(async () =>
+    {
+        try
+        {
+            await Dashboard.Call("start_job", new { machine = Session.Address });
+        }
+        catch (LocalizedException ex) when (ReferenceEquals(ex.Text, Control.LastError))
+        {
+            // The machine keeps this one itself; shown from there, it goes when it no longer holds.
+        }
+    });
 
     private static string Percent(double fraction) => Math.Floor(fraction * 100).ToString("0", CultureInfo.InvariantCulture);
 

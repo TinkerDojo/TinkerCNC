@@ -2,6 +2,7 @@
 @using TinkerCNC.Programs
 @inherits LiveComponent
 @inject SetupLibrary Library
+@inject Dashboard Dashboard
 @inject MachineTargets Machines
 @inject MachineSessionManager Sessions
 @inject Toasts Toasts
@@ -55,7 +56,7 @@ else
                 {
                     @if (_confirm.IsAsking(s.Id))
                     {
-                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="Delete">@T["Setups.Item.ConfirmDelete"]</MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="DeleteAsync">@T["Setups.Item.ConfirmDelete"]</MudButton>
                     }
                     else
                     {
@@ -113,6 +114,7 @@ else
     private readonly ConfirmClick _confirm = new();
     private SetupEntry? _entry;
     private bool _listed;
+    private long? _announced;
     private bool _editing;
     private string? _target;
     private SetupFile? _pending; // waits for the answer about unsaved options on the machine
@@ -137,6 +139,14 @@ else
     }
 
     protected override void OnParametersSet() => _listed = false;
+
+    /// <summary>Tells the others once which setup is looked at here.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_announced == Id) return;
+        _announced = Id;
+        await Dashboard.Announce(setup: Id);
+    }
 
     protected override void OnDispose()
     {
@@ -174,16 +184,16 @@ else
     {
         _pending = null;
         var machine = Machines.Pick(_target) ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
-        await machine.Control.LoadSetupFileAsync(file.Id);
+        await Dashboard.Call("load_setup_file", new { machine = machine.Session.Address, file = file.Id });
         Toasts.Done(Texts.Of("Setups.Toast.LoadedOn", file.OriginalFileName, machine.Name));
         Nav.NavigateTo(machine.JobLink);
     }
 
-    private void Delete()
+    private async Task DeleteAsync()
     {
         _confirm.Clear();
         var name = Entry?.Setup.Name;
-        if (!_runner.Run(() => Library.Delete(Id))) return;
+        if (!await _runner.RunAsync(() => Dashboard.Call("delete_setup", new { setup = Id }))) return;
         Toasts.Done(Texts.Of("Setups.Toast.Deleted", name));
         Nav.NavigateTo(SetupLinks.List);
     }

@@ -7,7 +7,9 @@
 <p align="center">
   <b>Open-source desktop app and web dashboard for the Makera Z1 and Z1 Pro.</b>*<br>
   Set a job up once, start it with probing and leveling, queue the next pieces, and pick a stopped job up again,
-  with the camera, the toolpath in 3D and the time of the next tool change on screen.
+  with the camera, the toolpath in 3D and the time of the next tool change on screen.<br>
+  <b>With an MCP server built in:</b> an AI such as Claude works in the app beside you, and every step that moves
+  the machine waits for your click.
 </p>
 
 <p align="center">
@@ -15,6 +17,7 @@
   <a href="https://github.com/TinkerDojo/TinkerCNC/releases/latest"><img src="https://img.shields.io/github/v/release/tinkerdojo/tinkercnc?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
+  <a href="docs/mcp.md"><img src="https://img.shields.io/badge/MCP-server%20built%20in-7C3AED" alt="MCP server built in"></a>
   <img src="https://img.shields.io/badge/tested-Windows%20%2B%20Makera%20Z1-2ea44f" alt="Tested: Windows with a Makera Z1">
   <img src="https://img.shields.io/badge/untested-macOS%20%7C%20Linux%20%7C%20Docker-lightgrey" alt="Untested: macOS, Linux, Docker">
 </p>
@@ -47,6 +50,29 @@ the bed corner, where the head is, or the XYZ probe block), the auto Z probe and
 margin, a time-lapse and the machine's own job modes. The panel on the right says, step by step, what pressing
 **Start job** will do, with the exact commands one click away. Loading a large file shows what is being read
 instead of freezing, and every save, load and queue is confirmed on screen.
+
+### Work with an AI beside you
+
+![An AI named Claude asks to start a job: the dialog names the machine and the program and lists what the start will do, with the buttons Don't allow and Allow](docs/images/ai-asks.png)
+
+TinkerCNC has an [MCP](https://modelcontextprotocol.io) server built in, so an AI such as Claude can work in the
+app while you watch. Every button of the dashboard is one of its 100 tools, and the dashboard itself works through
+them: an AI can do what you can do by hand, nothing more and nothing hidden.
+
+- **On its own it reads, prepares and stops:** what the machines are doing, the console, the camera's picture;
+  setups, start options, the queue, loading a program; hold, pause, stop and reset.
+- **Every step that makes a machine move, cut or switch something on waits for your click**, and so does
+  everything that is lost for good. The dashboard shows who asks, the step, the machine and what it will do. With
+  no dashboard open, such a step is refused.
+- **You see it work.** The AI stands in the top bar with what it is doing, what it does at a machine is written
+  into that machine's console with its name, and **Send away** ends its work.
+
+Only programs on the computer TinkerCNC runs on reach the server. Connecting Claude Code is one line, which
+**Settings → AI** shows too; [`docs/mcp.md`](docs/mcp.md) has the rest.
+
+```sh
+claude mcp add --transport http tinkercnc http://localhost:5185/mcp
+```
 
 ### Watch it run
 
@@ -159,6 +185,7 @@ It controls a machine tool, so read [Safety and liability](#safety-and-liability
 | Running job | Running file detection (also for jobs started on the machine), download cache by MD5, per-line time estimate, progress and remaining time scaled by the feed override |
 | Tool timeline | One bar per tool operation, probing segment, cursor, predicted tool-change times, measured times replacing estimates after the first run |
 | Notifications | Manual tool changes to confirm (`M490.2`), alarms and the queue's go, collected server-side; optionally as the system's own notifications |
+| Working with an AI | An MCP server at `/mcp` with a tool for every action of the dashboard, which works through the same tools; reading, preparing and stopping are an AI's own, every step that moves a machine or loses something for good waits for your click in the dashboard; the AI shown in the top bar with what it is doing, one at a time, sent away with one click; guides for the AI built in; answers only programs on the same computer |
 | Feedback | Loading states instead of a frozen page, a short confirmation after every save, load and queue, a second click before anything is emptied or stopped, dialogs that work from the keyboard |
 | Layout | A list of pages that folds to icons, panels (controls, console, G-code, notifications) that open from the top bar and stand beside the page in a wide window, settings in a dialog over any page, a start bar that stays in reach on tablets and phones |
 | Appearance | Five looks (Indigo, Studio, Primer, Sage, Ember), each in light and dark, following the system or chosen under Settings; components and typeface are shipped with the app, nothing is loaded from the internet |
@@ -253,6 +280,9 @@ damage the machine or hurt someone.
 - Take the time estimates, the drawn toolpath and the machine views as aids. They can differ from what the machine
   does.
 - Open the dashboard to your network only if you trust everyone on it: it has no login and can move the machine.
+- An AI that works in the app through its [MCP server](docs/mcp.md) is asked to wait for your click before every
+  step that moves the machine. That is a guard against its mistakes, not a lock and not an emergency stop: read
+  what it asks for before you allow it, and do not leave it alone with a running machine.
 
 **No warranty and no liability.** TinkerCNC is provided as it is, without warranty of any kind. You use it entirely
 at your own risk. Neither the author nor the contributors are liable for any damage, loss or injury that comes from
@@ -265,6 +295,7 @@ property. The full terms are sections 7 and 8 of the [Apache License 2.0](LICENS
 src/TinkerCNC.Core         protocol library: discovery, transports, packet framing, typed messages + visitors,
                            G-code analysis, video clients, storage (SQLite)
 src/TinkerCNC.Host         machine services shared by every front end: sessions, jobs, notifications, camera
+src/TinkerCNC.MCP          the MCP server: a tool for every action, who is acting, the steps that wait for the user
 src/TinkerCNC.Web          Blazor Server dashboard, desktop window and updates; builds TinkerCNC.exe / TinkerCNC
 src/TinkerCNC.Cli          tinkercnc-cli: discovery, query, interactive console over LAN or serial
 tools/TinkerCNC.Simulator  a machine for development: discovery, control protocol, SD card, camera, time-lapse
@@ -272,13 +303,15 @@ tests/TinkerCNC.Tests      xUnit tests (protocol, jobs, motion, storage, host se
 build/                     installer scripts (Velopack) and the icon generator
 ```
 
-Machine logic lives in `TinkerCNC.Host` and `TinkerCNC.Core`; the UI only renders and forwards. Sequences that must
+Machine logic lives in `TinkerCNC.Host` and `TinkerCNC.Core`; the UI only renders and forwards. Every action is a
+tool of `TinkerCNC.MCP`, and the dashboard calls the same tools an AI does. Sequences that must
 outlive a browser tab (bed cleaning, job start, operation timing, notifications) run in the host services. Messages
 are typed records dispatched through visitors, so adding a packet type never touches a `switch`.
 
 - [`docs/development.md`](docs/development.md) — building, tests, simulator, CLI, using the library
 - [`docs/protocol.md`](docs/protocol.md) — discovery, framing, file transfer, job start, probing, video
 - [`docs/features.md`](docs/features.md) — what every panel does, data folder and settings
+- [`docs/mcp.md`](docs/mcp.md) — working with an AI: connecting, what it may do, the tools
 - [`docs/releases.md`](docs/releases.md) — installers, updates, signing, the release workflow
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to contribute, coding rules
 

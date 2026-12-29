@@ -105,16 +105,48 @@ public sealed class JobQueue : IDisposable
     /// <summary>Whether a queued job is held right after its start, waiting for the go.</summary>
     public bool WaitingForGo => Current is not null && JobGate.IsHeld(_session.Status) && _tracker.Preparing;
 
+    /// <summary>
+    /// Whether the queue, started now, begins only once a job that is on the machine has finished: one it did not start,
+    /// or one of its own that it met again after the connection was gone.
+    /// </summary>
+    public bool StartsAfterRunningJob => !Running && (Current is not null || _session.Status?.IsPlaying == true);
+
+    /// <summary>Why the queue can't be started right now, or null when it can.</summary>
+    public Text? WhyNotStart =>
+        Running ? HostTexts.Of("Queue.AlreadyRunning")
+        : _session.State != SessionState.Connected ? HostTexts.Of("Machine.NotConnected")
+        : !Items.Any(i => i.Entry.State == QueueEntryState.Pending) ? HostTexts.Of("Queue.NothingWaits")
+        : !StartsAfterRunningJob && !JobControl.CanStartIn(_session.Status) ? HostTexts.Of("Queue.NotReady", MachineSession.StateOf(_session.Status))
+        : null;
+
+    /// <summary>Why there is nothing to stop, or null when the queue runs.</summary>
+    public Text? WhyNotStop => Running ? null : HostTexts.Of("Queue.NotRunning");
+
+    /// <summary>Why the go can't be given right now, or null when a job waits for it.</summary>
+    public Text? WhyNotResume =>
+        _session.State != SessionState.Connected ? HostTexts.Of("Machine.NotConnected")
+        : !WaitingForGo ? HostTexts.Of("Queue.NotWaiting")
+        : null;
+
+    /// <summary>Why the queue can't be cleared right now, or null when it can: it has to be stopped, and hold something to take out.</summary>
+    public Text? WhyNotClear =>
+        Running ? HostTexts.Of("Queue.ClearRunning")
+        : Items.Count == 0 ? HostTexts.Of("Queue.Empty")
+        : Items.All(i => i.Entry.Id == Current?.Id) ? HostTexts.Of("Queue.EntryRunning")
+        : null;
+
     /// <summary>The item whose job is on the machine.</summary>
     public QueueItem? CurrentItem => Current is { } current ? Items.FirstOrDefault(i => i.Entry.Id == current.Id) : null;
 
     /// <summary>Queues one of a setup's files.</summary>
-    /// <exception cref="QueueException">The setup can't be queued (its work origin is the head position).</exception>
+    /// <exception cref="QueueException">The setup can't be queued (its work origin is the head position), or the file is
+    /// deleted or missing.</exception>
     public QueueEntry AddSetupFile(long fileId, int repeat)
     {
         var file = _library.GetFile(fileId);
         var setup = Queueable(_library.Get(file.SetupId));
         if (file.IsDeleted) throw new QueueException(HostTexts.Of("Queue.FileDeleted", file.OriginalFileName));
+        if (_library.PathOf(file) is var path && !File.Exists(path)) throw new QueueException(HostTexts.Of("Setup.FileMissing", file.OriginalFileName, path));
         return Insert(setup.Id, file.Id, null, null, null, repeat);
     }
 
@@ -163,37 +195,64 @@ public sealed class JobQueue : IDisposable
         _session.Note($"Queue: {Label(entry)} started from the Job card (job {JobsDone + 1} of {JobsTotal}).");
     }
 
+    /// <summary>Refuses an entry <see cref="Remove"/> would not take out, so nobody is asked about it first.</summary>
+    public void EnsureCanRemove(long id) => NotDone(NotRunning(id));
+
     /// <summary>Takes an entry out; a queued copy's file goes with it. The running entry stays.</summary>
     public void Remove(long id)
     {
-        var entry = NotRunning(id);
+        var entry = NotDone(NotRunning(id));
         DeleteCopy(entry);
         _repository.Remove(id);
         Reload();
     }
 
-    /// <summary>Moves an entry up (negative) or down among the listed ones.</summary>
-    public void Move(long id, int delta)
+    /// <summary>Moves a waiting entry up (negative) or down among the listed ones; past either end, nothing changes.</summary>
+    /// <returns>Whether it moved.</returns>
+    /// <exception cref="QueueException">The entry does not wait: it runs or failed.</exception>
+    public bool Move(long id, int delta)
     {
-        var listed = Listed.Select(i => i.Entry).ToList();
-        var index = listed.FindIndex(e => e.Id == id);
-        var target = index + delta;
-        if (index < 0 || target < 0 || target >= listed.Count) return;
-        var other = listed[target];
-        _repository.UpdatePosition(listed[index].Id, other.Position);
-        _repository.UpdatePosition(other.Id, listed[index].Position);
-        Reload();
+        var place = PlaceOf(Movable(id)) + delta;
+        return place >= 1 && place <= Listed.Count && MoveTo(id, place);
     }
+
+    /// <summary>Moves a waiting entry to a place among the listed ones (1: the first); the others keep their order.</summary>
+    /// <returns>Whether it moved: it may be there already.</returns>
+    /// <exception cref="QueueException">There is no such place, or the entry does not wait: it runs or failed.</exception>
+    public bool MoveTo(long id, int place)
+    {
+        var entry = Movable(id);
+        var listed = Listed.Select(i => i.Entry).ToList();
+        if (place < 1 || place > listed.Count) throw new QueueException(HostTexts.Of("Queue.NoSuchPlace", place, listed.Count));
+        if (PlaceOf(entry) == place) return false;
+        var order = listed.Where(e => e.Id != id).ToList();
+        order.Insert(place - 1, entry);
+        var last = int.MinValue;
+        foreach (var (moved, position) in order.Zip(listed.Select(e => e.Position)))
+        {
+            last = Math.Max(position, last + 1); // the positions they had, in the new order; never two the same
+            if (moved.Position != last) _repository.UpdatePosition(moved.Id, last);
+        }
+        Reload();
+        return true;
+    }
+
+    /// <summary>Where an entry stands among the listed ones, counted from 1; 0 once it is no longer listed.</summary>
+    public int PlaceOf(QueueEntry entry) => Listed.Select(i => i.Entry.Id).ToList().IndexOf(entry.Id) + 1;
+
+    private QueueEntry Movable(long id) =>
+        Get(id) is { State: QueueEntryState.Pending } entry ? entry : throw new QueueException(HostTexts.Of("Queue.OnlyWaitingMoved"));
 
     /// <summary>
     /// How often an entry runs, done runs included; also for the one on the machine, whose run counts (so it can't go
     /// below the runs done plus that one).
     /// </summary>
     /// <exception cref="QueueException">More runs of a job whose work origin is the head position (only the run started by
-    /// hand can take it from there).</exception>
+    /// hand can take it from there), or an entry that failed (it is retried first) or is done.</exception>
     public void SetRepeat(long id, int repeat)
     {
-        var entry = Get(id);
+        var entry = NotDone(Get(id));
+        if (entry.State == QueueEntryState.Failed) throw new QueueException(HostTexts.Of("Queue.RetryFirst"));
         var least = Math.Max(1, entry.Done + (entry.Id == Current?.Id ? 1 : 0));
         var wanted = Math.Clamp(repeat, least, MaxRepeat);
         if (wanted > least && entry.Options?.WorkOrigin == WorkOriginChoice.HeadPosition)
@@ -204,6 +263,22 @@ public sealed class JobQueue : IDisposable
             if (Current?.Id == entry.Id) Current = Current with { Repeat = wanted };
         }
         Reload();
+    }
+
+    /// <summary>
+    /// <see cref="Retry"/>, once it is known that the file has that operation. The one that was interrupted is one of
+    /// the file's; so may be any of a file that can't be read, which the start then says.
+    /// </summary>
+    /// <exception cref="QueueException">The file has no such operation, or the entry has not failed.</exception>
+    public async Task RetryAsync(long id, int? fromSegment)
+    {
+        var entry = Get(id);
+        if (entry.State == QueueEntryState.Failed && fromSegment is { } from && from != 0 && from != entry.RestartSegment)
+        {
+            var operations = await OperationsOfAsync(id);
+            if (from < 0 || (operations.Count > 0 && from >= operations.Count)) throw new QueueException(HostTexts.Of("Restart.NoSuchOperation"));
+        }
+        Retry(id, fromSegment);
     }
 
     /// <summary>A failed entry gets its next run, from the whole file or from a tool operation (its index).</summary>
@@ -218,7 +293,7 @@ public sealed class JobQueue : IDisposable
     /// <summary>A queued copy becomes one of its setup's files, so it stays after the runs.</summary>
     public void KeepInSetup(long id)
     {
-        var entry = Get(id);
+        var entry = NotDone(NotRunning(id));
         if (!entry.IsQueuedCopy) throw new QueueException(HostTexts.Of("Queue.AlreadyInSetup"));
         var setupId = entry.SetupId ?? throw new QueueException(HostTexts.Of("Queue.NoSetup"));
         var path = CopyPath(entry) ?? throw new QueueException(HostTexts.Of("Queue.CopyGone"));
@@ -229,8 +304,10 @@ public sealed class JobQueue : IDisposable
     }
 
     /// <summary>Takes every entry out but the running one, done ones included, and forgets why the queue stopped.</summary>
+    /// <exception cref="QueueException">The queue runs, or holds nothing to take out (<see cref="WhyNotClear"/>).</exception>
     public void Clear()
     {
+        if (WhyNotClear is { } reason) throw new QueueException(reason);
         foreach (var item in Items.Where(i => i.Entry.Id != Current?.Id))
         {
             DeleteCopy(item.Entry);
@@ -244,17 +321,15 @@ public sealed class JobQueue : IDisposable
     /// Starts the first pending entry and goes on from there; while the machine runs a job, the queue begins once that
     /// job has finished (<see cref="AfterRunningJob"/>).
     /// </summary>
-    /// <exception cref="QueueException">The machine can't start a job right now.</exception>
+    /// <exception cref="QueueException">The machine can't start a job right now, or no entry waits (<see cref="WhyNotStart"/>).</exception>
     public void Start()
     {
         bool afterRunningJob;
         lock (_lock)
         {
             if (Running) return;
-            if (_session.State != SessionState.Connected) throw new QueueException(HostTexts.Of("Machine.NotConnected"));
+            if (WhyNotStart is { } reason) throw new QueueException(reason);
             afterRunningJob = Current is null && _session.Status?.IsPlaying == true;
-            if (Current is null && !afterRunningJob && !JobControl.CanStartIn(_session.Status))
-                throw new QueueException(HostTexts.Of("Queue.NotReady", MachineSession.StateOf(_session.Status)));
             Running = true;
             Error = null;
             _afterRunningJob = afterRunningJob;
@@ -300,7 +375,8 @@ public sealed class JobQueue : IDisposable
     }
 
     /// <summary>The go for a job that waits for it.</summary>
-    public Task ResumeAsync() => _control.ContinueAsync();
+    /// <exception cref="QueueException">No job waits for the go (<see cref="WhyNotResume"/>).</exception>
+    public Task ResumeAsync() => WhyNotResume is { } reason ? throw new QueueException(reason) : _control.ContinueAsync();
 
     /// <summary>
     /// The tool operations of an entry's file, for a retry that begins at one of them; none when the entry or its file
@@ -309,7 +385,7 @@ public sealed class JobQueue : IDisposable
     public Task<IReadOnlyList<GCode.ToolSegment>> OperationsOfAsync(long id) => Task.Run(() => OperationsOf(id));
 
     private IReadOnlyList<GCode.ToolSegment> OperationsOf(long id) =>
-        _repository.Get(id) is { } entry && AnalysisOf(entry) is { } program ? program.Segments : [];
+        Find(id) is { } entry && AnalysisOf(entry) is { } program ? program.Segments : [];
 
     /// <summary>The entry's file, analysed (once per file); null when it is gone.</summary>
     private GCode.GCodeAnalysis? AnalysisOf(QueueEntry entry)
@@ -677,13 +753,23 @@ public sealed class JobQueue : IDisposable
         Reload();
     }
 
-    private QueueEntry Get(long id) => _repository.Get(id) ?? throw new QueueException(HostTexts.Of("Queue.EntryGone"));
+    private QueueEntry Get(long id) => Find(id) ?? throw new QueueException(HostTexts.Of("Queue.EntryGone"));
+
+    /// <summary>
+    /// An entry of this machine; null when there is none with that id. The ids count over all machines, and another
+    /// machine's entry is not this queue's to change: whether its job runs is known only there.
+    /// </summary>
+    private QueueEntry? Find(long id) =>
+        _repository.Get(id) is { } entry && string.Equals(entry.Machine, _session.Address, StringComparison.OrdinalIgnoreCase) ? entry : null;
 
     private QueueEntry NotRunning(long id)
     {
         var entry = Get(id);
         return entry.Id == Current?.Id ? throw new QueueException(HostTexts.Of("Queue.EntryRunning")) : entry;
     }
+
+    private static QueueEntry NotDone(QueueEntry entry) =>
+        entry.State == QueueEntryState.Done ? throw new QueueException(HostTexts.Of("Queue.EntryDone")) : entry;
 
     private string? CopyPath(QueueEntry entry) =>
         entry.StoredFile is { } stored && Path.Combine(_directory, stored) is { } path && File.Exists(path) ? path : null;

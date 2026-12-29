@@ -57,7 +57,7 @@ else
         if (Connected && Control.MachineFiles is null && !Control.ListingFiles) _ = RefreshAsync();
     }
 
-    private Task RefreshAsync() => _runner.RunAsync(Control.RefreshFilesAsync);
+    private Task RefreshAsync() => _runner.RunAsync(() => Dashboard.Call("list_machine_files", new { machine = Session.Address }));
 
     private Text? Error => (_chose ? Control.LastError : null) ?? _runner.Error;
 
@@ -65,10 +65,22 @@ else
 
     private bool IsChosen(string path) => Control.Program?.Source is MachineProgram { MachinePath: var p } && p == path;
 
+    private async Task LoadAsync(string path)
+    {
+        try
+        {
+            await Dashboard.Call("load_machine_program", new { machine = Session.Address, path });
+        }
+        catch (LocalizedException ex) when (ReferenceEquals(ex.Text, Control.LastError))
+        {
+            // The machine keeps this one itself; shown from there, it goes when it no longer holds.
+        }
+    }
+
     private async Task ChooseAsync(string path)
     {
         _chose = true;
-        var done = await _runner.RunAsync(() => Control.LoadFromMachineAsync(path), path);
+        var done = await _runner.RunAsync(() => LoadAsync(path), path);
         if (done && Control.LastError is null) await OnPicked.InvokeAsync(RemotePath.FileName(path));
     }
 }

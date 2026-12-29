@@ -1,6 +1,10 @@
 {
   "Air": {
-    "TypeUnknown": "Le type de la machine (déduit de sa course) n'est pas encore connu, sa sortie d'air non plus."
+    "TypeUnknown": "Le type de la machine (déduit de sa course) n'est pas encore connu, sa sortie d'air non plus.",
+    "OnAlready": "L'air est déjà activé. S'il ne souffle pas, coupez-le d'abord.",
+    "OffAlready": "L'air n'a pas été activé d'ici, il n'y a donc rien à couper.",
+    "Cleaning": "Le plateau est en cours de nettoyage, qui active et coupe l'air tout seul. Arrêtez plutôt le nettoyage.",
+    "NotInState": "L'air ne s'active à la main que lorsque la machine est prête ou que son programme est en pause (état : {0})."
   },
   "Bed": {
     "Alarm": "La machine a déclenché une alarme pendant le déplacement ({0}).",
@@ -8,19 +12,29 @@
     "FinishFailed": "Impossible de terminer le nettoyage du plateau : {0}",
     "NoPosition": "La machine n'a pas indiqué sa position.",
     "NotBack": "La tête n'est pas revenue là où le programme s'est arrêté ({0}, machine) : la tâche reste en pause. Ramenez la tête à cet endroit, à cette hauteur, avant de reprendre : la reprise va directement à ce point.",
-    "Running": "Le plateau est déjà en cours de nettoyage."
+    "Running": "Le plateau est déjà en cours de nettoyage.",
+    "Passes": "Le plateau peut être nettoyé de 1 à {0} fois de suite.",
+    "NotRunning": "Aucun nettoyage du plateau n'est en cours.",
+    "MovesHead": "Le plateau est en cours de nettoyage : la tête se déplace seule jusqu'à son retour. Attendez-la ou arrêtez d'abord le nettoyage."
   },
   "Camera": {
-    "RecordingFailed": "Échec de l'enregistrement : {0}"
+    "RecordingFailed": "Échec de l'enregistrement : {0}",
+    "Off": "La caméra est éteinte. Démarrez-la d'abord.",
+    "NoFrame": "La caméra n'a pas encore envoyé d'image. Réessayez dans un instant."
   },
   "GoTo": {
-    "NotIdle": "Les déplacements vers une position ne sont possibles que lorsque la machine est prête (état : {0})."
+    "NotIdle": "Les déplacements vers une position ne sont possibles que lorsque la machine est prête (état : {0}).",
+    "NoTarget": "Indiquez où aller : une position pour au moins un axe."
   },
   "Job": {
-    "Busy": "La demande précédente est encore en cours."
+    "Busy": "La demande précédente est encore en cours.",
+    "NoneRunning": "Aucun programme n'est en cours sur la machine.",
+    "Running": "Une tâche est en cours sur la machine. Le programme et ses options de démarrage pourront être modifiés une fois qu'elle sera terminée."
   },
   "Jog": {
-    "RunningProgram": "La machine exécute un programme : le déplacement manuel n'est pas possible maintenant."
+    "RunningProgram": "La machine exécute un programme : le déplacement manuel n'est pas possible maintenant.",
+    "NoDistance": "Indiquez la distance du déplacement : au moins 0.001 sur un axe.",
+    "NotInState": "Le déplacement manuel n'est pas possible dans l'état actuel de la machine ({0})."
   },
   "Limits": {
     "NoSoftLimits": "La configuration de la machine ne définit aucune limite logicielle (soft_endstop.x_min/y_min/z_min).",
@@ -29,7 +43,8 @@
   },
   "Machine": {
     "NotConnected": "La machine n'est pas connectée.",
-    "StillLocked": "La machine est restée verrouillée après la réinitialisation et le déverrouillage ({0}) ; la prise d'origine n'a donc pas été faite."
+    "StillLocked": "La machine est restée verrouillée après la réinitialisation et le déverrouillage ({0}) ; la prise d'origine n'a donc pas été faite.",
+    "NotAddedByHand": "{0} n'a pas été ajoutée à la main : elle figure dans la liste parce qu'elle s'annonce sur le réseau."
   },
   "Notice": {
     "Alarm.Message": "La machine a signalé une alarme.",
@@ -56,14 +71,17 @@
     "ToolMeasured.Message": "La reprise a remesuré T{0} : sa correction de longueur est de {1} mm, contre {2} mm à l'arrêt de la tâche ({3} mm). La suite de la tâche est usinée avec la nouvelle longueur.",
     "ToolMeasured.LargeTitle": "Longueur d'outil changée",
     "ToolMeasured.LargeMessage": "La reprise a remesuré T{0} : sa correction de longueur est de {1} mm, contre {2} mm à l'arrêt de la tâche ({3} mm), plus que la prise d'origine ou l'échauffement ne l'expliquent. La suite de la tâche est usinée avec la nouvelle longueur ; si l'outil a glissé dans la pince, ce qui a été usiné avant l'arrêt est décalé d'autant.",
-    "ToolMeasured.NotComparedMessage": "La reprise a remesuré T{0} : sa correction de longueur est de {1} mm. La longueur à l'arrêt de la tâche n'est pas connue, la comparaison est donc impossible."
+    "ToolMeasured.NotComparedMessage": "La reprise a remesuré T{0} : sa correction de longueur est de {1} mm. La longueur à l'arrêt de la tâche n'est pas connue, la comparaison est donc impossible.",
+    "NotOpen": "« {0} » n'attend plus de réponse : {1}."
   },
   "Pause": {
     "CurrentPosition": "la position actuelle",
     "HeadMoved": "La machine a déplacé la tête après la pause (de {0} à {1}), probablement à cause d'une routine de pause dans sa configuration.",
     "NoRest": "La tête ne s'est pas immobilisée après la pause.",
     "NotPaused": "Le programme n'a pas pu être mis en pause (état de la machine : {0}).",
-    "Routine": "La machine exécute « {0} » après une pause ({1} dans son config.txt), ce qui peut déplacer la tête : la tâche n'a donc pas été mise en pause. Mettez vous-même la tâche en pause pour utiliser la machine là où la tête s'arrête."
+    "Routine": "La machine exécute « {0} » après une pause ({1} dans son config.txt), ce qui peut déplacer la tête : la tâche n'a donc pas été mise en pause. Mettez vous-même la tâche en pause pour utiliser la machine là où la tête s'arrête.",
+    "NotCutting": "Un programme ne peut être mis en pause que pendant qu'il s'exécute (état de la machine : {0}).",
+    "NothingToResume": "Rien n'est en pause ni suspendu sur la machine (état : {0})."
   },
   "Program": {
     "ChooseFirst": "Choisissez d'abord un programme.",
@@ -74,7 +92,11 @@
     "Local": "{0}, envoyé vers {1} au démarrage",
     "OnMachine": "sur la machine, {0}",
     "Queued": "depuis la file d'attente",
-    "Stopped": "la tâche arrêtée"
+    "Stopped": "la tâche arrêtée",
+    "TooLarge": "{0} dépasse {1} Mo, la taille maximale d'un programme.",
+    "BadName": "Ce n'est pas un nom de fichier de programme.",
+    "NotInFolder": "Les programmes ne sont pris que dans le dossier {0} de la machine.",
+    "FilesWhileRunning": "Une tâche est en cours. Pendant un transfert de fichier, la machine n'accepterait ni suspension ni arrêt : ses fichiers ne sont donc lus qu'une fois la tâche terminée."
   },
   "Queue": {
     "Alarm": "La machine a déclenché une alarme : {0}.",
@@ -103,7 +125,17 @@
     "OnlyFailedRetried": "Seule une entrée en échec peut être relancée.",
     "SetupGone": "Sa configuration n'existe plus.",
     "Stopped": "Arrêtée.",
-    "Stopped.Title": "File d'attente arrêtée"
+    "Stopped.Title": "File d'attente arrêtée",
+    "AlreadyRunning": "La file d'attente est déjà en cours.",
+    "NotRunning": "La file d'attente n'est pas en cours.",
+    "NothingWaits": "Rien n'attend dans la file. Ajoutez un fichier ou relancez l'entrée en échec.",
+    "NotWaiting": "Aucune tâche de la file n'attend le feu vert.",
+    "ClearRunning": "La file d'attente est en cours. Arrêtez-la avant de la vider.",
+    "Empty": "La file d'attente est vide.",
+    "EntryDone": "Toutes les exécutions de cette entrée sont terminées.",
+    "OnlyWaitingMoved": "Seule une entrée en attente peut être déplacée.",
+    "NoSuchPlace": "Il n'y a pas de place {0} dans la file : les places vont de 1 à {1}.",
+    "RetryFirst": "Cette entrée a échoué. Relancez-la d'abord, puis réglez le nombre d'exécutions."
   },
   "Restart": {
     "LastProgramUnknown": "Le programme de la dernière tâche n'est pas connu.",
@@ -129,7 +161,11 @@
     "OnlyDeletedSetups": "Seules les configurations supprimées peuvent être supprimées définitivement."
   },
   "Resume": {
-    "MachineMapStillOn": "La machine suit toujours une carte des hauteurs après {0} : la reprise, qui intègre déjà la carte de la tâche, corrigerait chaque hauteur deux fois ; elle n'a pas été lancée. Réinitialisez la machine ou éteignez-la et rallumez-la, puis réessayez."
+    "MachineMapStillOn": "La machine suit toujours une carte des hauteurs après {0} : la reprise, qui intègre déjà la carte de la tâche, corrigerait chaque hauteur deux fois ; elle n'a pas été lancée. Réinitialisez la machine ou éteignez-la et rallumez-la, puis réessayez.",
+    "ProgramGone": "Son programme n'est plus dans le cache : la tâche ne peut pas être reprise.",
+    "At": "Reprend à la ligne {0} sur {1}",
+    "HomeFirst": "Si la machine a été éteinte, faites d'abord une prise d'origine.",
+    "NoneKept": "Il n'y a pas de tâche arrêtée à reprendre."
   },
   "Start": {
     "Alarm": "La machine a déclenché une alarme au lieu de démarrer : {0}",
@@ -138,7 +174,18 @@
     "NotIdle": "Les programmes ne démarrent que lorsque la machine est prête (état : {0}).",
     "NotStarted": "La machine n'a pas démarré le programme. Les commandes mises en attente pour le démarrage (palpage, outil) le restent jusqu'au démarrage d'un programme ou à la réinitialisation de la machine : réinitialisez-la avant de réessayer.",
     "NotStartedAnswer": "La machine n'a pas démarré le programme (sa dernière réponse : « {0} »). Les commandes mises en attente pour le démarrage (palpage, outil) le restent jusqu'au démarrage d'un programme ou à la réinitialisation de la machine : réinitialisez-la avant de réessayer.",
-    "Transferring": "La machine est occupée par un transfert de fichier."
+    "Transferring": "La machine est occupée par un transfert de fichier.",
+    "Step.ModesAllOff": "Désactiver toutes les options de tâche ({0})",
+    "Step.ModesOn": "Activer {0}",
+    "Step.ModesOnAndOff": "Activer {0} ; désactivées : {1}",
+    "Step.Operations.One": "{0} opération",
+    "Step.Operations.Other": "{0} opérations",
+    "Step.Run": "Exécuter {0} : {1}, {2}",
+    "Step.Timelapse": "Enregistrer un timelapse : une image toutes les {0} s, lue {1}× plus vite",
+    "Step.Tools.One": "{0} outil",
+    "Step.Tools.Other": "{0} outils",
+    "Step.Upload": "Envoyer {0} vers {1}",
+    "Step.WorkOrigin": "Définir l'origine pièce : {0}"
   },
   "State": {
     "NoAlarmMessage": "aucun message",
@@ -147,7 +194,8 @@
     "Unknown": "inconnu"
   },
   "Text": {
-    "Sentences": "{0} {1}"
+    "Sentences": "{0} {1}",
+    "List": "{0}, {1}"
   },
   "Time": {
     "HoursAgo": "il y a {0} h",
@@ -157,6 +205,18 @@
     "SecondsAgo": "il y a {0} s"
   },
   "Timelapse": {
-    "CameraBusy": "La caméra enregistre déjà ; le timelapse n'a pas été lancé."
+    "CameraBusy": "La caméra enregistre déjà ; le timelapse n'a pas été lancé.",
+    "NoPath": "Indiquez le chemin d'un enregistrement sur la machine.",
+    "Playing": "Un enregistrement est déjà en cours de lecture. Mettez-le en pause ou fermez-le d'abord.",
+    "NotPlaying": "Aucun enregistrement n'est en cours de lecture.",
+    "NotPaused": "Aucun enregistrement n'est en pause."
+  },
+  "Command": {
+    "Empty": "Il n'y a aucune commande à envoyer.",
+    "NotOneLine": "Une commande est une seule ligne de texte sans caractères invisibles. Envoyez plusieurs commandes une par une.",
+    "TooLong": "La commande est trop longue : {0} octets au plus peuvent être envoyés à la fois."
+  },
+  "Stop": {
+    "Held": "La machine est suspendue et immobile. Pour prendre en compte l'arrêt, elle devrait lever la suspension, et la tête pourrait terminer le mouvement suspendu. C'est à l'utilisateur de l'autoriser."
   }
 }

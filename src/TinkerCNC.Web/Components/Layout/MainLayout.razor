@@ -9,6 +9,7 @@
 @inject IDialogService Dialogs
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject TinkerCNC.Host.Together.Approvals Approvals
 
 <MudThemeProvider Theme="@Look.ThemeOf(Appearance.Choice.Look)" IsDarkMode="@Appearance.Dark" ObserveSystemDarkModeChange="false" />
 <LookStyle Of="Appearance.Choice.Look" Dark="@(Lit ? Appearance.Dark : null)" />
@@ -31,6 +32,7 @@
         <MudSpacer />
         <SectionOutlet SectionName="@SidePanels.BarTools" />
         <div class="bar-group">
+            <PresenceBar />
             <NotificationBell />
             <MudTooltip Text="@T["Layout.Nav.Settings"]">
                 <MudIconButton Icon="@Icons.Material.Outlined.Settings" Color="Color.Inherit" Edge="Edge.End" OnClick="@(() => OpenSettings(null))" aria-label="@T["Layout.Nav.Settings"]" />
@@ -108,6 +110,9 @@
     private TaskCompletionSource? _namesHidden;
 
     private IDialogReference? _settings;
+
+    /// <summary>The question an AI asks the user, while it is shown.</summary>
+    private IDialogReference? _asking;
     private bool _openingSettings;
     private DotNetObjectReference<MainLayout>? _me;
 
@@ -122,6 +127,7 @@
         Frame.Changed += FrameChanged;
         Frame.SettingsWanted += SettingsWanted;
         Navigation.LocationChanged += Moved;
+        Approvals.Changed += Asked;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -142,6 +148,7 @@
             _seen = true;
             StateHasChanged();
             if (start.Settings is { } part) await OpenSettings(part);
+            await ShowQuestions(); // one that was asked before this dashboard opened
             // One frame later, so that the first placement itself is not animated.
             await Task.Delay(120);
             _ready = true;
@@ -241,6 +248,22 @@
         await OpenSettings(part);
     });
 
+    // ---------- what an AI asks the user ----------
+
+    private void Asked() => _ = InvokeAsync(ShowQuestions);
+
+    // One dialog for all that is asked: it shows the oldest question and goes when none is left. A move to another
+    // page closes every dialog; a question that is still open then comes up again.
+    private async Task ShowQuestions()
+    {
+        if (!_seen || _asking is not null || Approvals.Open.Count == 0) return;
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = false, CloseOnEscapeKey = false, BackdropClick = false, DefaultFocus = DefaultFocus.Element };
+        var mine = _asking = await Dialogs.ShowAsync<ApprovalDialog>((string?)null, options);
+        await mine.Result;
+        if (_asking == mine) _asking = null;
+        await ShowQuestions(); // one that came in this very moment
+    }
+
     // ---------- the side panels ----------
 
     private void FrameChanged() => _ = InvokeAsync(async () =>
@@ -286,6 +309,7 @@
         Frame.Changed -= FrameChanged;
         Frame.SettingsWanted -= SettingsWanted;
         Navigation.LocationChanged -= Moved;
+        Approvals.Changed -= Asked;
         try
         {
             if (_me is not null) await JS.InvokeVoidAsync("tinkercnc.frame.stop");

@@ -7,14 +7,14 @@
     {
         <MudTooltip Text="@T["Job.Run.Resume.Title"]" @key="@("resume")">
             <BusyButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Icon="@Icons.Material.Filled.PlayArrow" Disabled="@(!Connected)"
-                        Busy="@_runner.IsBusy(ResumeKey)" OnClick="() => _runner.RunAsync(Control.ResumeAsync, ResumeKey)">@T["Common.Resume"]</BusyButton>
+                        Busy="@_runner.IsBusy(ResumeKey)" OnClick="() => _runner.RunAsync(ResumeAsync, ResumeKey)">@T["Common.Resume"]</BusyButton>
         </MudTooltip>
     }
     else
     {
         <MudTooltip Text="@T["Job.Run.Pause.Title"]" @key="@("pause")">
             <BusyButton Size="Size.Small" Icon="@Icons.Material.Filled.Pause" Disabled="@(!Connected || !Control.CanPause)"
-                        Busy="@_runner.IsBusy(PauseKey)" OnClick="() => _runner.RunAsync(Control.PauseAsync, PauseKey)">@T["Common.Pause"]</BusyButton>
+                        Busy="@_runner.IsBusy(PauseKey)" OnClick="() => _runner.RunAsync(PauseAsync, PauseKey)">@T["Common.Pause"]</BusyButton>
         </MudTooltip>
     }
     @if (_confirm.IsAsking(this))
@@ -46,6 +46,10 @@
     private async Task StopAsync()
     {
         _confirm.Clear();
-        await _runner.RunAsync(Control.StopAsync);
+        await _runner.RunAsync(() => Dashboard.Call("stop_job", new { machine = Session.Address }));
     }
+
+    private Task PauseAsync() => Dashboard.Call("pause_job", new { machine = Session.Address });
+
+    private Task ResumeAsync() => Dashboard.Call("resume_job", new { machine = Session.Address });
 }

@@ -8,11 +8,16 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tools are tried over HTTP too, as a client of the MCP server meets them. Microsoft.Extensions.Configuration,
+         which the tests of the host need, comes with it. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +27,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TinkerCNC.Core\TinkerCNC.Core.csproj" />
     <ProjectReference Include="..\..\src\TinkerCNC.Host\TinkerCNC.Host.csproj" />
+    <ProjectReference Include="..\..\src\TinkerCNC.MCP\TinkerCNC.MCP.csproj" />
   </ItemGroup>
 
 </Project>

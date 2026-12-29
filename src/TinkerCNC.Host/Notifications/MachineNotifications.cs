@@ -12,6 +12,7 @@ public sealed class MachineNotifications : IDisposable
     private static readonly IReadOnlyList<INotificationSource> Sources = [new ToolChangeSource(), new AlarmSource()];
 
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _answering = new(1, 1);
     private readonly List<IMachineNotification> _items = new();
     private readonly MachineSession _session;
     private readonly JobTracker _job;
@@ -39,12 +40,31 @@ public sealed class MachineNotifications : IDisposable
         get { lock (_gate) return _items.Count(n => n.IsOpen); }
     }
 
-    /// <summary>Runs an action of a notification on the machine and resolves the notification when it succeeded.</summary>
+    /// <summary>
+    /// Runs an action of a notification on the machine and resolves the notification when it succeeded. Refused when
+    /// it was answered meanwhile (by somebody else, or on the machine itself): the machine no longer waits for it.
+    /// </summary>
     public async Task ExecuteAsync(IMachineNotification notification, NotificationAction action)
     {
-        await action.Execute(_session);
-        notification.Resolve(action.Resolution);
+        await _answering.WaitAsync(); // two answers at the same moment: the second finds the first
+        try
+        {
+            RequireOpen(notification);
+            await action.Execute(_session);
+            notification.Resolve(action.Resolution);
+        }
+        finally
+        {
+            _answering.Release();
+        }
         Changed?.Invoke();
+    }
+
+    /// <summary>Refuses a notification that no longer waits for an answer.</summary>
+    public static void RequireOpen(IMachineNotification notification)
+    {
+        if (notification.Resolution is { } resolution)
+            throw new LocalizedException(HostTexts.Of("Notice.NotOpen", notification.Title, resolution));
     }
 
     /// <summary>Adds a notification raised by a host service (the queue), not by the machine's status.</summary>

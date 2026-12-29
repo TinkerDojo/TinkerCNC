@@ -36,7 +36,7 @@
     // Refused, the field is made anew: it would go on showing the operation that was not taken.
     private async Task BeginAtAsync(int index)
     {
-        if (!await _runner.RunAsync(() => Control.StartFromAsync(index))) _again++;
+        if (!await _runner.RunAsync(() => Dashboard.Call("set_start_operation", new { machine = Session.Address, operation = index }))) _again++;
     }
 
     private string Words(int index, ToolSegment? interrupted) =>

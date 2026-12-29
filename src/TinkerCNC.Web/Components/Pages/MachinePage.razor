@@ -3,6 +3,7 @@
 @inject MachineDirectory Directory
 @inject MachineSessionManager Sessions
 @inject Frame Frame
+@inject Dashboard Dashboard
 
 <PageTitle>@_session.Name · TinkerCNC</PageTitle>
 
@@ -29,7 +30,7 @@
             }
             @if (_session.State is SessionState.Connected)
             {
-                <BusyButton Icon="@AppIcons.Disconnect" Busy="@_runner.IsBusy(DisconnectKey)" OnClick="@(() => Run(_session.DisconnectAsync, DisconnectKey))">@T["Common.Disconnect"]</BusyButton>
+                <BusyButton Icon="@AppIcons.Disconnect" Busy="@_runner.IsBusy(DisconnectKey)" OnClick="@(() => Run("disconnect_machine", DisconnectKey))">@T["Common.Disconnect"]</BusyButton>
             }
             else
             {
@@ -52,8 +53,8 @@
                     <span>@T[_session.AlarmText]</span>
                 </div>
                 <div class="alarm-actions">
-                    <BusyButton Icon="@AppIcons.Named("unlock")" Busy="@_runner.IsBusy(UnlockKey)" OnClick="@(() => Run(_session.UnlockAsync, UnlockKey))">@T["Machine.Page.Unlock"]</BusyButton>
-                    <BusyButton Icon="@AppIcons.Named("reset")" Busy="@_runner.IsBusy(ResetKey)" OnClick="@(() => Run(_session.ResetAsync, ResetKey))">@T["Machine.Control.Reset"]</BusyButton>
+                    <BusyButton Icon="@AppIcons.Named("unlock")" Busy="@_runner.IsBusy(UnlockKey)" OnClick="@(() => Run("unlock_machine", UnlockKey))">@T["Machine.Page.Unlock"]</BusyButton>
+                    <BusyButton Icon="@AppIcons.Named("reset")" Busy="@_runner.IsBusy(ResetKey)" OnClick="@(() => Run("reset_machine", ResetKey))">@T["Machine.Control.Reset"]</BusyButton>
                 </div>
             </MudAlert>
         }
@@ -67,7 +68,7 @@
         }
 
         <div class="viewers">
-            <CameraPanel Host="@_session.Host" Label="@_session.Name" ShowRecordings="Recordings" RecordingsClosed="ForgetRecordings" />
+            <CameraPanel Host="@_session.Host" Machine="@_session.Address" ShowRecordings="Recordings" RecordingsClosed="ForgetRecordings" />
             <ToolpathPanel Session="_session" />
         </div>
         <JobCard Session="_session" Focus="_focus" />
@@ -93,6 +94,7 @@
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     private MachineSession _session = default!;
+    private MachineSession? _announced;
     private readonly ActionRunner _runner = new();
     private GCodeFocus _focus = new();
 
@@ -113,9 +115,17 @@
         StartTicker(TimeSpan.FromSeconds(1));
     }
 
-    private Task ConnectAsync() => Run(() => _session.ConnectAsync());
+    // Said once for each machine the page opens: going from one to another keeps the page.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ReferenceEquals(_announced, _session)) return;
+        _announced = _session;
+        await Dashboard.Announce(machine: _session.Address);
+    }
 
-    private Task Run(Func<Task> action, string? key = null) => _runner.RunAsync(action, key);
+    private Task ConnectAsync() => Run("connect_machine");
+
+    private Task Run(string tool, string? key = null) => _runner.RunAsync(() => Dashboard.Call(tool, new { machine = _session.Address }), key);
 
     /// <summary>Closed, the recordings leave the address too, so that loading the page anew does not open them again.</summary>
     private void ForgetRecordings()

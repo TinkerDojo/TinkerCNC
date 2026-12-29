@@ -1,6 +1,10 @@
 {
   "Air": {
-    "TypeUnknown": "Der Maschinentyp (aus ihrem Verfahrweg ermittelt) ist noch nicht bekannt, daher auch ihr Luftausgang nicht."
+    "TypeUnknown": "Der Maschinentyp (aus ihrem Verfahrweg ermittelt) ist noch nicht bekannt, daher auch ihr Luftausgang nicht.",
+    "OnAlready": "Die Luft ist bereits eingeschaltet. Wenn sie nicht bläst, schalten Sie sie zuerst aus.",
+    "OffAlready": "Die Luft wurde nicht von hier eingeschaltet, daher gibt es nichts auszuschalten.",
+    "Cleaning": "Das Bett wird gerade gereinigt; dabei wird die Luft von selbst ein- und ausgeschaltet. Stoppen Sie stattdessen die Reinigung.",
+    "NotInState": "Die Luft lässt sich nur von Hand einschalten, solange die Maschine bereit oder ihr Programm pausiert ist (Zustand: {0})."
   },
   "Bed": {
     "Alarm": "Die Maschine hat während der Bewegung einen Alarm ausgelöst ({0}).",
@@ -8,19 +12,29 @@
     "FinishFailed": "Die Bettreinigung konnte nicht abgeschlossen werden: {0}",
     "NoPosition": "Die Maschine hat ihre Position nicht gemeldet.",
     "NotBack": "Der Kopf ist nicht wieder dort, wo das Programm angehalten hat ({0}, Maschine), daher bleibt der Job pausiert. Bringen Sie den Kopf in dieser Höhe dorthin zurück, bevor Sie fortsetzen: Beim Fortsetzen fährt er direkt zu diesem Punkt.",
-    "Running": "Das Bett wird bereits gereinigt."
+    "Running": "Das Bett wird bereits gereinigt.",
+    "Passes": "Das Bett kann 1- bis {0}-mal hintereinander gereinigt werden.",
+    "NotRunning": "Das Bett wird gerade nicht gereinigt.",
+    "MovesHead": "Das Bett wird gerade gereinigt: Der Kopf bewegt sich von selbst, bis er zurück ist. Warten Sie darauf oder stoppen Sie zuerst die Reinigung."
   },
   "Camera": {
-    "RecordingFailed": "Aufnahme fehlgeschlagen: {0}"
+    "RecordingFailed": "Aufnahme fehlgeschlagen: {0}",
+    "Off": "Die Kamera ist aus. Starten Sie sie zuerst.",
+    "NoFrame": "Die Kamera hat noch kein Bild geschickt. Versuchen Sie es gleich noch einmal."
   },
   "GoTo": {
-    "NotIdle": "Fahrten zu einer Position sind nur möglich, solange die Maschine bereit ist (Zustand: {0})."
+    "NotIdle": "Fahrten zu einer Position sind nur möglich, solange die Maschine bereit ist (Zustand: {0}).",
+    "NoTarget": "Geben Sie an, wohin gefahren werden soll: eine Position für mindestens eine Achse."
   },
   "Job": {
-    "Busy": "Die vorherige Anfrage wird noch bearbeitet."
+    "Busy": "Die vorherige Anfrage wird noch bearbeitet.",
+    "NoneRunning": "Auf der Maschine läuft kein Programm.",
+    "Running": "Auf der Maschine läuft ein Job. Das Programm und seine Startoptionen lassen sich ändern, sobald er beendet ist."
   },
   "Jog": {
-    "RunningProgram": "Die Maschine führt gerade ein Programm aus: Verfahren ist jetzt nicht möglich."
+    "RunningProgram": "Die Maschine führt gerade ein Programm aus: Verfahren ist jetzt nicht möglich.",
+    "NoDistance": "Geben Sie an, wie weit verfahren werden soll: mindestens 0.001 auf einer Achse.",
+    "NotInState": "Verfahren ist im aktuellen Zustand der Maschine nicht möglich ({0})."
   },
   "Limits": {
     "NoSoftLimits": "Die Konfiguration der Maschine enthält keine Software-Endschalter (soft_endstop.x_min/y_min/z_min).",
@@ -29,7 +43,8 @@
   },
   "Machine": {
     "NotConnected": "Die Maschine ist nicht verbunden.",
-    "StillLocked": "Die Maschine blieb nach dem Zurücksetzen und Entsperren gesperrt ({0}), daher wurde keine Referenzfahrt ausgeführt."
+    "StillLocked": "Die Maschine blieb nach dem Zurücksetzen und Entsperren gesperrt ({0}), daher wurde keine Referenzfahrt ausgeführt.",
+    "NotAddedByHand": "{0} wurde nicht von Hand hinzugefügt: Sie steht in der Liste, weil sie sich im Netzwerk meldet."
   },
   "Notice": {
     "Alarm.Message": "Die Maschine hat einen Alarm gemeldet.",
@@ -56,14 +71,17 @@
     "ToolMeasured.Message": "Die Fortsetzung hat T{0} neu vermessen: Die Längenkorrektur beträgt {1} mm, beim Anhalten des Jobs waren es {2} mm ({3} mm). Der Rest des Jobs wird mit der neuen Länge gefräst.",
     "ToolMeasured.LargeTitle": "Werkzeuglänge geändert",
     "ToolMeasured.LargeMessage": "Die Fortsetzung hat T{0} neu vermessen: Die Längenkorrektur beträgt {1} mm, beim Anhalten des Jobs waren es {2} mm ({3} mm), mehr als Referenzfahrt oder Erwärmung erklären. Der Rest des Jobs wird mit der neuen Länge gefräst; ist das Werkzeug in der Spannzange gerutscht, ist das vor dem Anhalten Gefräste um ebenso viel verschoben.",
-    "ToolMeasured.NotComparedMessage": "Die Fortsetzung hat T{0} neu vermessen: Die Längenkorrektur beträgt {1} mm. Die Länge beim Anhalten des Jobs ist nicht bekannt, daher lässt sie sich nicht vergleichen."
+    "ToolMeasured.NotComparedMessage": "Die Fortsetzung hat T{0} neu vermessen: Die Längenkorrektur beträgt {1} mm. Die Länge beim Anhalten des Jobs ist nicht bekannt, daher lässt sie sich nicht vergleichen.",
+    "NotOpen": "„{0}“ wartet nicht mehr auf eine Antwort: {1}."
   },
   "Pause": {
     "CurrentPosition": "aktuelle Position",
     "HeadMoved": "Die Maschine hat den Kopf nach dem Pausieren bewegt (vorher: {0}, jetzt: {1}), vermutlich durch eine Pausenroutine in ihrer Konfiguration.",
     "NoRest": "Der Kopf ist nach dem Pausieren nicht zur Ruhe gekommen.",
     "NotPaused": "Das Programm konnte nicht pausiert werden (Zustand der Maschine: {0}).",
-    "Routine": "Die Maschine führt nach dem Pausieren „{0}“ aus ({1} in ihrer config.txt), was den Kopf bewegen kann, daher wurde der Job nicht pausiert. Pausieren Sie den Job selbst, um die Maschine dort zu verwenden, wo der Kopf dann steht."
+    "Routine": "Die Maschine führt nach dem Pausieren „{0}“ aus ({1} in ihrer config.txt), was den Kopf bewegen kann, daher wurde der Job nicht pausiert. Pausieren Sie den Job selbst, um die Maschine dort zu verwenden, wo der Kopf dann steht.",
+    "NotCutting": "Ein Programm lässt sich nur pausieren, während es läuft (Zustand der Maschine: {0}).",
+    "NothingToResume": "Auf der Maschine ist nichts pausiert oder angehalten (Zustand: {0})."
   },
   "Program": {
     "ChooseFirst": "Wählen Sie zuerst ein Programm.",
@@ -74,7 +92,11 @@
     "Local": "{0}, wird beim Start nach {1} hochgeladen",
     "OnMachine": "auf der Maschine, {0}",
     "Queued": "aus der Warteschlange",
-    "Stopped": "der gestoppte Job"
+    "Stopped": "der gestoppte Job",
+    "TooLarge": "{0} ist größer als {1} MB, mehr darf ein Programm nicht haben.",
+    "BadName": "Das ist kein Name für eine Programmdatei.",
+    "NotInFolder": "Programme werden nur aus dem Ordner {0} der Maschine genommen.",
+    "FilesWhileRunning": "Es läuft ein Job. Während einer Dateiübertragung würde die Maschine kein Anhalten und keinen Stopp annehmen, daher werden ihre Dateien erst gelesen, wenn der Job beendet ist."
   },
   "Queue": {
     "Alarm": "Die Maschine hat einen Alarm ausgelöst: {0}.",
@@ -103,7 +125,17 @@
     "OnlyFailedRetried": "Nur ein fehlgeschlagener Eintrag kann wiederholt werden.",
     "SetupGone": "Sein Setup existiert nicht mehr.",
     "Stopped": "Gestoppt.",
-    "Stopped.Title": "Warteschlange gestoppt"
+    "Stopped.Title": "Warteschlange gestoppt",
+    "AlreadyRunning": "Die Warteschlange läuft bereits.",
+    "NotRunning": "Die Warteschlange läuft nicht.",
+    "NothingWaits": "In der Warteschlange wartet nichts. Reihen Sie eine Datei ein oder wiederholen Sie den fehlgeschlagenen Eintrag.",
+    "NotWaiting": "Kein Job der Warteschlange wartet auf die Freigabe.",
+    "ClearRunning": "Die Warteschlange läuft. Stoppen Sie sie, bevor Sie sie leeren.",
+    "Empty": "Die Warteschlange ist leer.",
+    "EntryDone": "Alle Läufe dieses Eintrags sind erledigt.",
+    "OnlyWaitingMoved": "Nur ein wartender Eintrag kann verschoben werden.",
+    "NoSuchPlace": "Es gibt keinen Platz {0} in der Warteschlange: Die Plätze gehen von 1 bis {1}.",
+    "RetryFirst": "Dieser Eintrag ist fehlgeschlagen. Wiederholen Sie ihn zuerst und legen Sie dann fest, wie oft er läuft."
   },
   "Restart": {
     "LastProgramUnknown": "Das Programm des letzten Jobs ist nicht bekannt.",
@@ -129,7 +161,11 @@
     "OnlyDeletedSetups": "Nur gelöschte Setups können endgültig gelöscht werden."
   },
   "Resume": {
-    "MachineMapStillOn": "Die Maschine folgt nach {0} immer noch einer Höhenkarte, daher würde die Fortsetzung, in die die Höhenkarte des Jobs eingerechnet ist, jede Höhe doppelt korrigieren; sie wurde nicht gestartet. Setzen Sie die Maschine zurück oder schalten Sie sie aus und wieder ein, dann versuchen Sie es erneut."
+    "MachineMapStillOn": "Die Maschine folgt nach {0} immer noch einer Höhenkarte, daher würde die Fortsetzung, in die die Höhenkarte des Jobs eingerechnet ist, jede Höhe doppelt korrigieren; sie wurde nicht gestartet. Setzen Sie die Maschine zurück oder schalten Sie sie aus und wieder ein, dann versuchen Sie es erneut.",
+    "ProgramGone": "Sein Programm ist nicht mehr im Zwischenspeicher, der Job lässt sich nicht fortsetzen.",
+    "At": "Setzt bei Zeile {0} von {1} fort",
+    "HomeFirst": "War die Maschine ausgeschaltet, führen Sie zuerst eine Referenzfahrt aus.",
+    "NoneKept": "Es gibt keinen gestoppten Job zum Fortsetzen."
   },
   "Start": {
     "Alarm": "Die Maschine hat statt zu starten einen Alarm ausgelöst: {0}",
@@ -138,7 +174,18 @@
     "NotIdle": "Programme starten nur, solange die Maschine bereit ist (Zustand: {0}).",
     "NotStarted": "Die Maschine hat das Programm nicht gestartet. Die für den Start vorgemerkten Befehle (Antasten, Werkzeug) bleiben vorgemerkt, bis ein Programm startet oder die Maschine zurückgesetzt wird; setzen Sie sie daher zurück, bevor Sie es erneut versuchen.",
     "NotStartedAnswer": "Die Maschine hat das Programm nicht gestartet (ihre letzte Antwort: „{0}“). Die für den Start vorgemerkten Befehle (Antasten, Werkzeug) bleiben vorgemerkt, bis ein Programm startet oder die Maschine zurückgesetzt wird; setzen Sie sie daher zurück, bevor Sie es erneut versuchen.",
-    "Transferring": "Die Maschine ist mit einer Dateiübertragung beschäftigt."
+    "Transferring": "Die Maschine ist mit einer Dateiübertragung beschäftigt.",
+    "Step.ModesAllOff": "Alle Joboptionen ausschalten ({0})",
+    "Step.ModesOn": "{0} einschalten",
+    "Step.ModesOnAndOff": "{0} einschalten; aus: {1}",
+    "Step.Operations.One": "{0} Bearbeitung",
+    "Step.Operations.Other": "{0} Bearbeitungen",
+    "Step.Run": "{0} ausführen: {1}, {2}",
+    "Step.Timelapse": "Zeitraffer aufnehmen: ein Bild alle {0} s, {1}× schneller abgespielt",
+    "Step.Tools.One": "{0} Werkzeug",
+    "Step.Tools.Other": "{0} Werkzeuge",
+    "Step.Upload": "{0} nach {1} hochladen",
+    "Step.WorkOrigin": "Werkstücknullpunkt setzen: {0}"
   },
   "State": {
     "NoAlarmMessage": "keine Meldung",
@@ -147,7 +194,8 @@
     "Unknown": "unbekannt"
   },
   "Text": {
-    "Sentences": "{0} {1}"
+    "Sentences": "{0} {1}",
+    "List": "{0}, {1}"
   },
   "Time": {
     "HoursAgo": "vor {0} h",
@@ -157,6 +205,18 @@
     "SecondsAgo": "vor {0} s"
   },
   "Timelapse": {
-    "CameraBusy": "Die Kamera nimmt bereits auf; der Zeitraffer wurde nicht gestartet."
+    "CameraBusy": "Die Kamera nimmt bereits auf; der Zeitraffer wurde nicht gestartet.",
+    "NoPath": "Geben Sie den Pfad einer Aufnahme auf der Maschine an.",
+    "Playing": "Es wird bereits eine Aufnahme abgespielt. Pausieren oder schließen Sie sie zuerst.",
+    "NotPlaying": "Es wird keine Aufnahme abgespielt.",
+    "NotPaused": "Es ist keine Aufnahme pausiert."
+  },
+  "Command": {
+    "Empty": "Es gibt keinen Befehl zum Senden.",
+    "NotOneLine": "Ein Befehl ist eine einzelne Textzeile ohne unsichtbare Zeichen. Senden Sie mehrere Befehle einzeln.",
+    "TooLong": "Der Befehl ist zu lang: Höchstens {0} Byte lassen sich auf einmal senden."
+  },
+  "Stop": {
+    "Held": "Die Maschine ist angehalten und steht still. Um den Stopp anzunehmen, müsste sie das Anhalten lösen, und der Kopf könnte die angehaltene Bewegung noch beenden. Das zu erlauben ist Sache des Benutzers."
   }
 }

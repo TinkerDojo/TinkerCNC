@@ -29,6 +29,9 @@ public sealed class RecordingStore(AppPaths paths, IFrameDecoder decoder, ILogge
         return path;
     }
 
+    /// <summary>The recordings and snapshots that are kept, newest first; one that still runs is not among them.</summary>
+    public IReadOnlyList<StoredRecording> List() => StoredRecording.In(Directory);
+
     /// <summary>Full path of a stored file, or null if it does not exist. Only plain file names are accepted.</summary>
     public string? Find(string fileName)
     {

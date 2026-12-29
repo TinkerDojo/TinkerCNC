@@ -6,10 +6,10 @@
 {
     <div class="start-from">
         <div>
-            <p class="start-from-title nums">@T["Job.Resume.At", resuming.Line, resuming.LineCount]</p>
+            <p class="start-from-title nums">@T[JobStartSteps.ResumesAt(resuming)]</p>
             <p class="start-note">@T["Job.Resume.Hint"]</p>
         </div>
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T["Job.Resume.HomeFirst"]</MudAlert>
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T[JobStartSteps.HomeFirst]</MudAlert>
         @if (Control.ResumeHeightMap is { } heightMap)
         {
             <p class="start-note nums">@T["Job.Resume.HeightMap", heightMap.Area.Columns, heightMap.Area.Rows, heightMap.LargestDeviation.ToString("0.###", CultureInfo.CurrentCulture)]</p>
@@ -27,7 +27,7 @@
         </div>
         <CommandList Title="@T["Job.Resume.Commands"]" Lines="Control.ResumePreamble" Open="true" />
         <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.RestartAlt" Disabled="@Control.IsBusy" Class="start-whole"
-                   OnClick="() => _runner.RunAsync(() => Control.StartFromAsync(0))">@T["Job.Resume.FromBeginning"]</MudButton>
+                   OnClick="() => _runner.RunAsync(FromBeginningAsync)">@T["Job.Resume.FromBeginning"]</MudButton>
         @if (_runner.Error is { } error)
         {
             <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@T[error]</MudAlert>
@@ -39,9 +39,11 @@
     private readonly ActionRunner _runner = new();
     private int _again;
 
+    private Task FromBeginningAsync() => Dashboard.Call("set_start_operation", new { machine = Session.Address, operation = 0 });
+
     // Refused, the box is made anew: it would go on showing what was not taken.
     private async Task MeasureToolAsync(bool on)
     {
-        if (!await _runner.RunAsync(() => Control.SetResumeMeasuresToolAsync(on))) _again++;
+        if (!await _runner.RunAsync(() => Dashboard.Call("set_resume_measuring", new { machine = Session.Address, measure = on }))) _again++;
     }
 }

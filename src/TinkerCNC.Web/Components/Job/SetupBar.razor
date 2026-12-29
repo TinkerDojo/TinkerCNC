@@ -26,10 +26,10 @@
     <div class="setup-bar-save">
         @if (changed)
         {
-            <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@Control.IsBusy" title="@T["Setups.Bar.RevertHint"]" OnClick="Revert">@T["Setups.Bar.Revert"]</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@Control.IsBusy" title="@T["Setups.Bar.RevertHint"]" OnClick="RevertAsync">@T["Setups.Bar.Revert"]</MudButton>
         }
         <MudButton Variant="@(changed ? Variant.Filled : Variant.Outlined)" Color="@(changed ? Color.Primary : Color.Default)" DropShadow="false" Size="Size.Small" StartIcon="@AppIcons.Named("save")"
-                   Disabled="@(!changed || Control.IsBusy)" title="@T["Setups.Bar.SaveHint"]" OnClick="Save">@T["Setups.Bar.Save"]</MudButton>
+                   Disabled="@(!changed || Control.IsBusy)" title="@T["Setups.Bar.SaveHint"]" OnClick="SaveAsync">@T["Setups.Bar.Save"]</MudButton>
     </div>
     @if (changed && FileCount > 1)
     {
@@ -48,13 +48,15 @@
     /// <summary>How many files the setup has: saving the options changes them for all of these.</summary>
     [Parameter] public int FileCount { get; set; }
 
-    private void Save()
+    private async Task SaveAsync()
     {
-        if (_runner.Run(Control.SaveChanges) && Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.OptionsSaved", setup.Name));
+        if (await _runner.RunAsync(() => Dashboard.Call("save_job_changes", new { machine = Session.Address })) && Control.Setup is { } setup)
+            Toasts.Done(Texts.Of("Setups.Toast.OptionsSaved", setup.Name));
     }
 
-    private void Revert()
+    private async Task RevertAsync()
     {
-        if (_runner.Run(Control.RevertChanges) && Control.Setup is { } setup) Toasts.Done(Texts.Of("Setups.Toast.OptionsReverted", setup.Name));
+        if (await _runner.RunAsync(() => Dashboard.Call("revert_job_changes", new { machine = Session.Address })) && Control.Setup is { } setup)
+            Toasts.Done(Texts.Of("Setups.Toast.OptionsReverted", setup.Name));
     }
 }

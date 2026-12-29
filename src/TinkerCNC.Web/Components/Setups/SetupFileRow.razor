@@ -1,7 +1,7 @@
 @* One file of a setup on the setup's page: opening it on the machine, queueing it there, replacing its G-code,
    deleting and restoring it. *@
 @using TinkerCNC.Programs
-@inject SetupLibrary Library
+@inject Dashboard Dashboard
 @inject Toasts Toasts
 
 @{ var f = Entry.File; }
@@ -34,12 +34,12 @@
     <div class="setup-file-actions">
         @if (_confirm.IsAsking(f.Id))
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="@(f.IsDeleted ? DeleteForever : Delete)">@(f.IsDeleted ? T["Common.Confirm"] : T["Setups.Item.ConfirmDelete"])</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" OnClick="@(f.IsDeleted ? DeleteForeverAsync : DeleteAsync)">@(f.IsDeleted ? T["Common.Confirm"] : T["Setups.Item.ConfirmDelete"])</MudButton>
         }
         else if (f.IsDeleted)
         {
             <MudTooltip Text="@T["Setups.File.RestoreHint"]">
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.RestoreFromTrash" Disabled="@Locked" OnClick="@(() => _runner.Run(() => Library.RestoreFile(f.Id)))">@T["Common.Restore"]</MudButton>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.RestoreFromTrash" Disabled="@Locked" OnClick="@(() => _runner.RunAsync(() => Dashboard.Call("restore_setup_file", new { file = f.Id })))">@T["Common.Restore"]</MudButton>
             </MudTooltip>
             <MudTooltip Text="@T["Setups.File.DeleteForeverHint"]">
                 <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" OnClick="@(() => _confirm.AskAsync(f.Id))">@T["Setups.DeleteForever"]</MudButton>
@@ -53,7 +53,7 @@
                 </BusyButton>
             </MudTooltip>
             <MudTooltip Text="@SendTitle(T["Setups.File.QueueHint"])">
-                <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@AppIcons.Queue" Disabled="@(!CanSend || _send.Busy)" OnClick="@(() => _send.Run(Queue))">@T["Setups.File.Queue"]</MudButton>
+                <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@AppIcons.Queue" Disabled="@(!CanSend || _send.Busy)" OnClick="@(() => _send.RunAsync(QueueAsync))">@T["Setups.File.Queue"]</MudButton>
             </MudTooltip>
         }
     </div>
@@ -110,24 +110,24 @@
     /// <summary>Loading takes a moment for a large file: this row shows it until the page has dealt with it.</summary>
     private Task OpenAsync() => _send.RunAsync(() => OnOpen.InvokeAsync(Entry.File), OpenKey);
 
-    private void Queue()
+    private async Task QueueAsync()
     {
         var machine = Target ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
-        machine.Queue.AddSetupFile(Entry.File.Id, 1);
+        await Dashboard.Call("add_to_queue", new { machine = machine.Session.Address, file = Entry.File.Id, repeat = 1 });
         Toasts.Done(Texts.Of("Setups.Toast.QueuedOn", Entry.File.OriginalFileName, machine.Name));
     }
 
-    private void Delete()
+    private async Task DeleteAsync()
     {
         _confirm.Clear();
         var name = Entry.File.OriginalFileName;
-        if (_runner.Run(() => Library.DeleteFile(Entry.File.Id))) Toasts.Done(Texts.Of("Setups.Toast.FileDeleted", name));
+        if (await _runner.RunAsync(() => Dashboard.Call("delete_setup_file", new { file = Entry.File.Id }))) Toasts.Done(Texts.Of("Setups.Toast.FileDeleted", name));
     }
 
-    private void DeleteForever()
+    private async Task DeleteForeverAsync()
     {
         _confirm.Clear();
-        _runner.Run(() => Library.DeleteFileForever(Entry.File.Id));
+        await _runner.RunAsync(() => Dashboard.Call("delete_setup_file_forever", new { file = Entry.File.Id }));
     }
 
     private async Task ReplaceAsync(InputFileChangeEventArgs e)
@@ -136,7 +136,8 @@
         var replaced = await _runner.RunAsync(async () =>
         {
             var file = await ProgramFiles.ReadAsync(e.File);
-            after = (await Task.Run(() => Library.ReplaceFile(Entry.File.Id, file.Name, file.Content))).OriginalFileName;
+            var answer = await Task.Run(() => Dashboard.CallWithFile("replace_setup_file", file.Content, path => new { file = Entry.File.Id, path, name = file.Name }));
+            after = answer.GetProperty("name").GetString()!;
         });
         if (replaced) Toasts.Done(Texts.Of("Setups.Toast.FileReplaced", before, after));
     }

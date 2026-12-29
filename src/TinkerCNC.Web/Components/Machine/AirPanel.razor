@@ -27,7 +27,7 @@
                 {
                     <MudTooltip Text="@T["Machine.Air.StopTitle"]" Disabled="@Frame.Touch">
                         <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Stop" Disabled="@(!Connected)"
-                                   OnClick="@(() => _runner.Run(Cleaning.Stop))">@T["Machine.Air.StopCleaning"]</MudButton>
+                                   OnClick="StopCleaningAsync">@T["Machine.Air.StopCleaning"]</MudButton>
                     </MudTooltip>
                 }
                 else
@@ -39,7 +39,7 @@
             {
                 var count = passes;
                 <MudTooltip Text="@CleanTitle(count)" Disabled="@Frame.Touch">
-                    <MudButton Variant="Variant.Outlined" Class="air-passes" Disabled="@(Busy || !CanClean)" aria-label="@CleanTitle(count)" OnClick="@(() => _runner.Run(() => Cleaning.Start(count)))">@(count)×</MudButton>
+                    <MudButton Variant="Variant.Outlined" Class="air-passes" Disabled="@(Busy || !CanClean)" aria-label="@CleanTitle(count)" OnClick="@(() => CallAsync("start_bed_cleaning", new { machine = Session.Address, passes = count }))">@(count)×</MudButton>
                 </MudTooltip>
             }
         </div>
@@ -99,7 +99,12 @@
     /// </summary>
     private async Task SwitchAsync(bool on)
     {
-        await _runner.RunAsync(on ? Air.OnAsync : Air.OffAsync);
+        await CallAsync(on ? "start_air" : "stop_air", new { machine = Session.Address });
         _switched++;
     }
+
+    // A cleaning that ended while the finger was on its way to Stop needs no stopping, and no error.
+    private Task StopCleaningAsync() => Busy ? CallAsync("stop_bed_cleaning", new { machine = Session.Address }) : Task.CompletedTask;
+
+    private Task CallAsync(string tool, object arguments) => _runner.RunAsync(() => Dashboard.Call(tool, arguments));
 }

@@ -1,6 +1,8 @@
 using MudBlazor;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using MudBlazor.Services;
 using TinkerCNC.Host;
+using TinkerCNC.MCP;
 using TinkerCNC.Web.Components;
 using TinkerCNC.Web.Components.Setups;
 using TinkerCNC.Web.Localization;
@@ -41,6 +43,11 @@ public static class Program
         builder.Services.AddLocalizationInterceptor<ControlTexts>();
 
         builder.Services.AddTinkerCNCHost();
+        // The tools: an AI works through them at /mcp, and the dashboard does everything it changes through the same
+        // ones (Dashboard). WindowCircuit says that the user is here while a dashboard is open.
+        builder.Services.AddTinkerCncMcp();
+        builder.Services.AddScoped<Dashboard>();
+        builder.Services.AddScoped<CircuitHandler, WindowCircuit>();
         builder.Services.AddScoped<Appearance>();
         builder.Services.AddScoped<Frame>();
         builder.Services.AddScoped<UiPreferences>();
@@ -54,12 +61,21 @@ public static class Program
         builder.Services.AddHostedService<BrowserLauncher>();
 
         var app = builder.Build();
+        app.Services.WireTinkerCncMcp();
+        Dashboard.ClearUploads(app.Services.GetRequiredService<AppPaths>());
 
         if (!app.Environment.IsDevelopment())
         {
             app.UseExceptionHandler("/Error", createScopeForErrors: true);
         }
-        app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+        app.UseTinkerCncMcp();
+        // The "not found" page is for people; a program that calls the tools gets the bare answer.
+        app.UseWhen(
+            context => !IsForPrograms(context.Request.Path),
+            pages => pages.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
+        // Routing after the line above, not before everything as it would be on its own: an address that leads
+        // nowhere is run again as "/not-found", and only a routing that comes after that finds the page for it.
+        app.UseRouting();
         app.UseAntiforgery();
 
         app.MapStaticAssets();
@@ -68,8 +84,13 @@ public static class Program
         app.MapLegalEndpoints();
         app.MapDesktopEndpoints();
         app.MapLanguageEndpoints();
+        app.MapTinkerCncMcp();
         app.MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
         return app;
     }
+
+    /// <summary>Paths that programs call, not pages a person opens.</summary>
+    private static bool IsForPrograms(PathString path) =>
+        path.StartsWithSegments(TinkerCncMcp.Path) || path.StartsWithSegments(TinkerCncMcp.ToolApi);
 }

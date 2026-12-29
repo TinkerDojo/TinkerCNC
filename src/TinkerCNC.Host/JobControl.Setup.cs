@@ -29,9 +29,12 @@ public sealed partial class JobControl
     /// Chooses one of a setup's files. A file of another setup comes with that setup's options exactly as saved;
     /// another file of the loaded setup (the next piece) keeps the options as they are set here, saved or not.
     /// </summary>
+    /// <exception cref="SetupException">The file or its setup is deleted, or its copy is gone.</exception>
     public Task LoadSetupFileAsync(long fileId)
     {
         var file = _library.GetFile(fileId);
+        if (file.IsDeleted) throw new SetupException(HostTexts.Of("Setup.Deleted", file.OriginalFileName));
+        if (_library.Get(file.SetupId) is { IsDeleted: true } deleted) throw new SetupException(HostTexts.Of("Setup.Deleted", deleted.Name));
         return ChooseAsync(file.OriginalFileName, () =>
         {
             var setup = _library.Get(file.SetupId);

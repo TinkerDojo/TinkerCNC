@@ -24,6 +24,32 @@ public sealed class TimelapseService : IAsyncDisposable
         return p;
     });
 
+    /// <summary>A recording is being opened or plays: another one is opened only once this one is paused, over or closed.</summary>
+    public static bool IsPlaying(TimelapseState state) =>
+        state is TimelapseState.Connecting or TimelapseState.Opening or TimelapseState.Playing;
+
+    /// <summary>Opens a recording stored on the machine; it plays as soon as the machine has answered.</summary>
+    public Task OpenAsync(string host, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new LocalizedException(HostTexts.Of("Timelapse.NoPath"));
+        var player = Get(host);
+        if (IsPlaying(player.State)) throw new LocalizedException(HostTexts.Of("Timelapse.Playing"));
+        return player.OpenAsync(path.Trim());
+    }
+
+    /// <summary>Pauses the recording that plays.</summary>
+    public Task PauseAsync(string host) => In(TimelapseState.Playing, host, HostTexts.Of("Timelapse.NotPlaying")).PauseAsync();
+
+    /// <summary>Lets a paused recording go on.</summary>
+    public Task ResumeAsync(string host) => In(TimelapseState.Paused, host, HostTexts.Of("Timelapse.NotPaused")).ResumeAsync();
+
+    // The player itself takes these in any state and would then say it is in one it is not (paused, after the end).
+    private TimelapsePlayer In(TimelapseState needed, string host, Text otherwise)
+    {
+        var player = Get(host);
+        return player.State == needed ? player : throw new LocalizedException(otherwise);
+    }
+
     public async ValueTask DisposeAsync()
     {
         foreach (var p in _players.Values) await p.DisposeAsync();

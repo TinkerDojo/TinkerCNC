@@ -2,11 +2,12 @@
 @using TinkerCNC.Web.Components.Machine.View
 @inherits LiveComponent
 @inject TimelapseService Timelapses
+@inject Dashboard Dashboard
 
 <div class="row nowrap path-line">
     <MudTextField T="string" @bind-Value="_path" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Label="@T["Machine.Timelapse.Path"]" />
     <BusyButton Variant="Variant.Filled" Color="Color.Primary" Icon="@AppIcons.Named("play")" Busy="@_runner.IsBusy(OpenKey)" data-default="true"
-                Disabled="@(string.IsNullOrWhiteSpace(_path) || LoadingStates.Contains(_player.State))" OnClick="OpenAsync">@T["Machine.Timelapse.Open"]</BusyButton>
+                Disabled="@(string.IsNullOrWhiteSpace(_path) || TimelapseService.IsPlaying(_player.State))" OnClick="OpenAsync">@T["Machine.Timelapse.Open"]</BusyButton>
     <InfoPopover Title="@T["Machine.Recordings.OnMachine"]">
         <p>@T["Machine.Timelapse.Hint"]</p>
         <p class="mono">@_player.Uri</p>
@@ -18,7 +19,7 @@
     <div class="stage player on-dark" tabindex="-1" role="region" aria-label="@T["Machine.Timelapse.Image"]" @ref="_stage">
         <div class="picture">
             <img class="video" src="@($"video/{TimelapseService.SourceIdFor(Host)}/stream?n={_nonce}")" alt="@T["Machine.Timelapse.Image"]" />
-            @if (_player.FramesReceived == 0 && LoadingStates.Contains(_player.State))
+            @if (_player.FramesReceived == 0 && TimelapseService.IsPlaying(_player.State))
             {
                 <div class="picture-over" role="status"><BusyIcon Name="film" Busy="true" Size="28" /><span>@T[StateTexts[_player.State]]…</span></div>
             }
@@ -31,9 +32,9 @@
     <div class="row">
         @if (TransportActions.TryGetValue(_player.State, out var action))
         {
-            <BusyButton Size="Size.Small" Icon="@AppIcons.Named(action.Icon)" Busy="@_runner.IsBusy(action)" OnClick="@(() => _runner.RunAsync(() => action.Execute(_player), action))">@T[action.Label]</BusyButton>
+            <BusyButton Size="Size.Small" Icon="@AppIcons.Named(action.Icon)" Busy="@_runner.IsBusy(action)" OnClick="@(() => _runner.RunAsync(() => Dashboard.Call(action.Tool, action.Arguments(Machine)), action))">@T[action.Label]</BusyButton>
         }
-        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@AppIcons.Named("stop")" OnClick="@(() => _runner.RunAsync(() => _player.StopAsync()))">@T["Common.Close"]</MudButton>
+        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@AppIcons.Named("stop")" OnClick="@(() => _runner.RunAsync(() => Dashboard.Call("close_machine_recording", new { machine = Machine })))">@T["Common.Close"]</MudButton>
         <Pill Color="@StateColors[_player.State]" Dot="true" role="status">@T[StateTexts[_player.State]]</Pill>
         <span class="spacer"></span>
         @if (_player.Info is { } info)
@@ -55,7 +56,11 @@
 @code {
     [Parameter, EditorRequired] public string Host { get; set; } = "";
 
-    private sealed record PlayerAction(Text Label, string Icon, Func<TimelapsePlayer, Task> Execute);
+    /// <summary>The machine's address, as the tools name it.</summary>
+    [Parameter, EditorRequired] public string Machine { get; set; } = "";
+
+    /// <param name="Tool">The tool it calls, with what <paramref name="Arguments"/> makes of the machine's address.</param>
+    private sealed record PlayerAction(Text Label, string Icon, string Tool, Func<string, object> Arguments);
 
     private static readonly IReadOnlyDictionary<TimelapseState, Color> StateColors = new Dictionary<TimelapseState, Color>
     {
@@ -84,30 +89,41 @@
     // The primary transport button for each state (states without one show only "Close").
     private static readonly IReadOnlyDictionary<TimelapseState, PlayerAction> TransportActions = new Dictionary<TimelapseState, PlayerAction>
     {
-        [TimelapseState.Playing] = new(Texts.Of("Common.Pause"), "pause", p => p.PauseAsync()),
-        [TimelapseState.Paused] = new(Texts.Of("Common.Resume"), "play", p => p.ResumeAsync()),
-        [TimelapseState.Ended] = new(Texts.Of("Machine.Timelapse.Replay"), "refresh", p => p.PlayAsync()),
+        [TimelapseState.Playing] = new(Texts.Of("Common.Pause"), "pause", "pause_machine_recording", machine => new { machine }),
+        [TimelapseState.Paused] = new(Texts.Of("Common.Resume"), "play", "resume_machine_recording", machine => new { machine }),
+        [TimelapseState.Ended] = new(Texts.Of("Machine.Timelapse.Replay"), "refresh", "seek_machine_recording", machine => new { machine, position = 0 }),
     };
-
-    private static readonly IReadOnlySet<TimelapseState> LoadingStates =
-        new HashSet<TimelapseState> { TimelapseState.Connecting, TimelapseState.Opening, TimelapseState.Playing };
 
     private const string OpenKey = "open";
 
     private readonly ActionRunner _runner = new();
     private TimelapsePlayer _player = default!;
     private string? _path;
+    private string? _followed; // the path the player had when the field last took it over
     private int _nonce;
     private ElementReference _stage;
     private bool _opened;
 
     protected override void OnParametersSet()
     {
-        if (_player is not null) _player.Changed -= RequestRender;
+        if (_player is not null) _player.Changed -= OnPlayerChanged;
         _player = Timelapses.Get(Host);
-        _player.Changed += RequestRender;
-        _path ??= _player.FilePath;
+        _player.Changed += OnPlayerChanged;
+        FollowPath();
         StartTicker(TimeSpan.FromMilliseconds(500));
+    }
+
+    private void OnPlayerChanged()
+    {
+        FollowPath();
+        RequestRender();
+    }
+
+    // The player is everybody's: the field names what somebody else opened, unless something is being typed in it.
+    private void FollowPath()
+    {
+        if (string.IsNullOrWhiteSpace(_path) || _path == _followed) _path = _player.FilePath;
+        _followed = _player.FilePath;
     }
 
     private async Task OpenAsync()
@@ -115,7 +131,7 @@
         if (string.IsNullOrWhiteSpace(_path)) return;
         _nonce++;
         _opened = true;
-        await _runner.RunAsync(() => _player.OpenAsync(_path.Trim()), OpenKey);
+        await _runner.RunAsync(() => Dashboard.Call("open_machine_recording", new { machine = Machine, path = _path.Trim() }), OpenKey);
     }
 
     // "Open" is switched off while the recording plays: the focus goes on to the picture, so that the keyboard keeps
@@ -128,10 +144,10 @@
         catch (JSDisconnectedException) { }
     }
 
-    private Task SeekAsync(int permille) => _runner.RunAsync(() => _player.SeekAsync(permille / 1000.0));
+    private Task SeekAsync(int permille) => _runner.RunAsync(() => Dashboard.Call("seek_machine_recording", new { machine = Machine, position = permille / 1000.0 }));
 
     protected override void OnDispose()
     {
-        if (_player is not null) _player.Changed -= RequestRender;
+        if (_player is not null) _player.Changed -= OnPlayerChanged;
     }
 }

@@ -371,6 +371,20 @@ machine. The choice is remembered per browser. Browsers offer notifications only
 open, and only to secure pages: HTTPS, or the dashboard on this computer (`localhost`); opened by IP address from
 another computer, the setting explains that it is unavailable.
 
+## Working with an AI
+
+The app has an MCP server at `/mcp` of the dashboard's address: an AI such as Claude reads what the machines are
+doing, prepares setups, start options and the queue, and stops things on its own; every step that makes a machine
+move, cut, switch something on or forget an alarm, and everything that is lost for good, waits for a click in the
+dashboard. **Settings → AI** shows the address and how to connect, and what an AI may do.
+
+An AI that is connected stands in the top bar with its name and what it is doing; its menu leads to the machine or
+setup it works at, and **Send away…** ends its work at once. When it wants a step that is yours, a dialog names who
+asks, the step, the machine and what will happen, with **Allow** and **Don't allow**; it waits two minutes and is
+shown in every open dashboard. With no dashboard open such a step is refused. What an AI did at a machine is written
+into that machine's console with its name. [`mcp.md`](mcp.md) has the whole picture: the tools, the steps that wait
+for you, and what stays in the dashboard.
+
 ## Operation history
 
 - **Identity:** an operation is the run of lines between two tool changes, identified by `OperationFingerprint`, a
@@ -425,10 +439,13 @@ remembered in a cookie. Words the machine reports itself (alarm texts, console t
 Everything the app stores lives in the per-user data folder, never next to the app (an installed app's folder is
 replaced by every update): `%APPDATA%\TinkerCNC` on Windows, `~/Library/Application Support/TinkerCNC` on macOS,
 `~/.config/TinkerCNC` on Linux. It holds `tinkercnc.db`, `gcode/`, `programs/`, `queue/`, `recordings/`,
-`machines.json`, `job-options.json` and, for installed copies, `logs/tinkercnc.log`.
+`machines.json`, `job-options.json`, `mcp-sessions.json` (the AI clients that connected, so a session goes on after
+the app was started again; no content of their work) and, for installed copies, `logs/tinkercnc.log`. `uploads/`
+holds a file from the browser for the moment its step takes and is emptied when the app starts.
 
 `appsettings.json` (section `TinkerCNC`) can move the whole folder (`DataDirectory`) or single parts
 (`HistoryDatabasePath`, `GCodeCacheDirectory`, `SetupFilesDirectory`, `QueuedFilesDirectory`, `RecordingsDirectory`,
 `ManualMachinesPath`, `JobOptionsPath`), and sets `Window` (open the dashboard in the app's own window), `SourceUrl` (shown under
-Settings → About) and the update feed (`Updates:Url`). Every setting can also be given on the command line
+Settings → About), the update feed (`Updates:Url`) and `ScriptApi` (opens `/api/tools` for scripts on this computer,
+which act as you without the click an AI needs; closed by default, see [`mcp.md`](mcp.md#for-scripts)). Every setting can also be given on the command line
 (`--TinkerCNC:Window=true`) or as an environment variable (`TinkerCNC__DataDirectory=/data`).

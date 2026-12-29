@@ -1,0 +1,84 @@
+@* How an AI gets to work here: the address of the app's MCP server, who is connected, and which steps stay the user's. *@
+@using TinkerCNC.Host.Together
+@inherits LiveComponent
+@inject Presence Presence
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject Toasts Toasts
+
+@{
+    var here = Presence.Participants.FirstOrDefault(person => person.Ai);
+}
+<PartHead Title="@T["Pages.Ai.Title"]" Lead="@T["Pages.Ai.Lead"]" />
+
+@if (here is not null)
+{
+    <div class="set-status good" role="status">
+        <MudIcon Icon="@Icons.Material.Outlined.CheckCircle" Size="Size.Small" />
+        <span class="set-words">@T["Pages.Ai.Connected", here.Name]</span>
+    </div>
+}
+
+@if (Local)
+{
+    <SettingGroup Title="@T["Pages.Ai.ClaudeCode"]">
+        <p class="set-note">@T["Pages.Ai.ClaudeCode.About"]</p>
+        <div class="copy-line">
+            <code class="mono">@Command</code>
+            <MudTooltip Text="@T["Pages.Ai.Copy"]">
+                <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy" Size="Size.Small" OnClick="@(() => Copy(Command))" aria-label="@T["Pages.Ai.Copy"]" />
+            </MudTooltip>
+        </div>
+    </SettingGroup>
+    <SettingGroup Title="@T["Pages.Ai.Other"]">
+        <p class="set-note">@T["Pages.Ai.Other.About"]</p>
+        <div class="copy-line">
+            <code class="mono">@Address</code>
+            <MudTooltip Text="@T["Pages.Ai.Copy"]">
+                <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy" Size="Size.Small" OnClick="@(() => Copy(Address))" aria-label="@T["Pages.Ai.Copy"]" />
+            </MudTooltip>
+        </div>
+    </SettingGroup>
+}
+else
+{
+    <MudAlert Severity="Severity.Info" Variant="Variant.Text" Dense="true" Class="set-below">@T["Pages.Ai.NotHere"]</MudAlert>
+}
+
+<SettingGroup Title="@T["Pages.Ai.Rules"]">
+    <ul class="set-points">
+        <li><MudIcon Icon="@Icons.Material.Outlined.SmartToy" Size="Size.Small" /><span>@T["Pages.Ai.Rules.One"]</span></li>
+        <li><MudIcon Icon="@Icons.Material.Outlined.Visibility" Size="Size.Small" /><span>@T["Pages.Ai.Rules.Free"]</span></li>
+        <li><MudIcon Icon="@Icons.Material.Outlined.TouchApp" Size="Size.Small" /><span>@T["Pages.Ai.Rules.Yours"]</span></li>
+        <li><MudIcon Icon="@Icons.Material.Outlined.Lock" Size="Size.Small" /><span>@T["Pages.Ai.Rules.Local"]</span></li>
+    </ul>
+</SettingGroup>
+
+@code {
+    protected override void OnInitialized() => Presence.Changed += RequestRender;
+
+    /// <summary>The server answers programs on the computer TinkerCNC runs on only: from another one the address is of no use.</summary>
+    private bool Local => new Uri(Navigation.BaseUri).IsLoopback;
+
+    private string Address => Navigation.BaseUri.TrimEnd('/') + TinkerCNC.MCP.TinkerCncMcp.Path;
+
+    private string Command => $"claude mcp add --transport http tinkercnc {Address}";
+
+    private async Task Copy(string text)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            Toasts.Done(Texts.Of("Pages.Ai.Copied"));
+        }
+        catch (JSException)
+        {
+            // a browser that does not let a page write to the clipboard: the text can still be marked and copied
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    protected override void OnDispose() => Presence.Changed -= RequestRender;
+}

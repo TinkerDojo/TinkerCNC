@@ -29,7 +29,7 @@
 
 @code {
     /// <summary>Saves under the name; throws (a <see cref="SetupNameTakenException"/> for a name that is taken) when it can't.</summary>
-    public delegate void Saver(string name, string notes);
+    public delegate Task Saver(string name, string notes);
 
     private readonly ActionRunner _runner = new();
     private string _name = "";

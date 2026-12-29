@@ -5,6 +5,7 @@
 @inject CameraService Camera
 @inject RecordingStore Store
 @inject Toasts Toasts
+@inject Dashboard Dashboard
 @inject IJSRuntime JS
 
 <Section Title="@T["Machine.Camera.Title"]" Icon="@AppIcons.Camera" Flush="true" Class="viewer camera-card">
@@ -92,12 +93,14 @@
 
 @if (_recordings)
 {
-    <RecordingsDialog Host="@Host" OnClose="CloseRecordings" />
+    <RecordingsDialog Host="@Host" Machine="@Machine" OnClose="CloseRecordings" />
 }
 
 @code {
     [Parameter, EditorRequired] public string Host { get; set; } = "";
-    [Parameter] public string? Label { get; set; }
+
+    /// <summary>The machine as the tools name it: its address.</summary>
+    [Parameter, EditorRequired] public string Machine { get; set; } = "";
 
     /// <summary>The page's address asks for the recordings: they open with the page.</summary>
     [Parameter] public bool ShowRecordings { get; set; }
@@ -144,7 +147,7 @@
         try
         {
             var asOf = Directory.GetLastWriteTimeUtc(Store.Directory);
-            if (asOf != _savedAsOf) (_saved, _savedAsOf) = (SavedRecording.In(Store.Directory).Count, asOf);
+            if (asOf != _savedAsOf) (_saved, _savedAsOf) = (SavedRecording.In(Store).Count, asOf);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -184,29 +187,25 @@
     private async Task Start()
     {
         _nonce++;
-        Camera.Start(Host);
+        await _runner.RunAsync(() => Dashboard.Call("start_camera", new { machine = Machine }));
         await ResetZoomAsync();
     }
 
-    private async Task Stop()
+    // A recording that runs is completed first, and named as when it is stopped by itself.
+    private Task Stop() => RunSavingAsync("stop_camera", SavingKey);
+
+    private Task StartRecording() => _runner.RunAsync(() => Dashboard.Call("start_recording", new { machine = Machine }));
+
+    private Task StopRecordingAsync() => RunSavingAsync("stop_recording", SavingKey);
+
+    private Task Snapshot() => RunSavingAsync("save_snapshot");
+
+    /// <summary>Runs a tool that may leave a file behind, and says which.</summary>
+    private Task RunSavingAsync(string tool, string? key = null) => _runner.RunAsync(async () =>
     {
-        await StopRecordingAsync();
-        Camera.Stop(Host);
-    }
-
-    private void StartRecording() => _runner.Run(() => Camera.StartRecording(Host, Label));
-
-    private Task StopRecordingAsync() => _runner.RunAsync(async () =>
-    {
-        if (await Camera.StopRecordingAsync(Host) is { } path) Saved(path);
-    }, SavingKey);
-
-    private void Snapshot() => _runner.Run(() =>
-    {
-        if (Camera.SaveSnapshot(Host, Label) is { } path) Saved(path);
-    });
-
-    private void Saved(string path) => Toasts.Done(Texts.Of("Machine.Camera.Saved", Path.GetFileName(path)));
+        var answer = await Dashboard.Call(tool, new { machine = Machine });
+        if (answer.TryGetProperty("saved", out var file)) Toasts.Done(Texts.Of("Machine.Camera.Saved", file.GetString()));
+    }, key);
 
     private Task CloseRecordings()
     {

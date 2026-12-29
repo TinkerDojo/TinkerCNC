@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/TinkerCNC.Cli/TinkerCNC.Cli.csproj" />
     <Project Path="src/TinkerCNC.Host/TinkerCNC.Host.csproj" />
+    <Project Path="src/TinkerCNC.MCP/TinkerCNC.MCP.csproj" />
     <Project Path="src/TinkerCNC.Web/TinkerCNC.Web.csproj" />
     <Project Path="src/TinkerCNC.Core/TinkerCNC.Core.csproj" />
   </Folder>

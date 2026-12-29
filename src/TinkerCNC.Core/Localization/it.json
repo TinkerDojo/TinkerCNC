@@ -135,5 +135,12 @@
     "UploadAlarm": "Allarme durante il caricamento: {0}",
     "UploadCancelled": "La macchina ha annullato il caricamento. Accetta file solo quando non è in movimento.",
     "WrongPacket": "La macchina ha richiesto il pacchetto {0} di {1}."
+  },
+  "Options": {
+    "WorkOrigin": "Questo modo di impostare l'origine pezzo non esiste.",
+    "NotANumber": "Ogni lunghezza deve essere un numero.",
+    "ProbeBlockHeight": "L'altezza del blocco di tastatura XYZ non può essere inferiore a 0 mm.",
+    "ProbeToolDiameter": "Il diametro dell'utensile sul blocco di tastatura XYZ non può essere inferiore a 0 mm.",
+    "UnknownMode": "Non c'è nessuna opzione di lavoro «{0}». Le opzioni di lavoro sono: {1}."
   }
 }

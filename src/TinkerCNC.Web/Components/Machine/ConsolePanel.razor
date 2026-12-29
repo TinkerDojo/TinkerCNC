@@ -6,9 +6,9 @@
 <SidePanel Title="@T["Machine.Console.Title"]" Icon="terminal" Key="console">
     <Tools>
         <MudTooltip Text="@T["Machine.Console.LogStatusTitle"]" Disabled="@Frame.Touch">
-            <MudCheckBox T="bool" @bind-Value="Session.LogStatusReports" Label="@T["Machine.Console.LogStatus"]" Dense="true" Size="Size.Small" Color="Color.Primary" />
+            <MudCheckBox T="bool" Value="Session.LogStatusReports" ValueChanged="LogStatusAsync" Label="@T["Machine.Console.LogStatus"]" Dense="true" Size="Size.Small" Color="Color.Primary" />
         </MudTooltip>
-        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="Session.ClearLog">@T["Common.Clear"]</MudButton>
+        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearAsync">@T["Common.Clear"]</MudButton>
     </Tools>
     <ChildContent>
         <ConsoleOutput @ref="_output" Lines="_lines" />
@@ -74,9 +74,13 @@
 
     private async Task SendAsync(string command)
     {
-        await _runner.RunAsync(() => Session.SendAsync(command));
+        await _runner.RunAsync(() => Dashboard.Call("send_command", new { machine = Session.Address, command }));
         if (_output is not null) await _output.ToNewestAsync();
     }
+
+    private Task ClearAsync() => Dashboard.Call("clear_console", new { machine = Session.Address });
+
+    private Task LogStatusAsync(bool on) => Dashboard.Call("set_console_status_reports", new { machine = Session.Address, on });
 
     private void OnKeyDown(KeyboardEventArgs e) => _input = _history.Navigate(e.Key) ?? _input;
 }

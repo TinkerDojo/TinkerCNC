@@ -306,7 +306,8 @@
             _underWay = false;
             Preview.Move(plan.Target);
         }
-        if (!await _runner.RunAsync(() => Session.GoToAsync(request))) Preview.Move(null);
+        if (!await _runner.RunAsync(() => Dashboard.Call("move_machine",
+                new { machine = Session.Address, coordinates = request.Frame, x, y, lift_first = request.LiftFirst }))) Preview.Move(null);
         StateHasChanged();
     });
 

@@ -31,6 +31,14 @@ public static class RemotePath
     /// <summary>Where a program called <paramref name="fileName"/> (a local file name, no directories) is stored.</summary>
     public static string ForProgram(string fileName) => Combine(GCodeDirectory, Path.GetFileName(fileName));
 
+    /// <summary>
+    /// Whether the path names something in the programs folder. It becomes part of a command, where a line break would
+    /// begin a command of its own.
+    /// </summary>
+    public static bool IsProgram(string path) =>
+        path.StartsWith(GCodeDirectory + "/", StringComparison.Ordinal) && path.Length > GCodeDirectory.Length + 1
+        && !path.Any(char.IsControl) && !path.Split('/').Contains("..");
+
     public static string FileName(string path) => path[(path.LastIndexOf('/') + 1)..];
 
     private static string Translate(string text, IReadOnlyDictionary<char, char> map) =>

@@ -1,9 +1,10 @@
 @* Where X/Y zero is when the program starts. *@
-@inherits JobControlComponent
+@using TinkerCNC.Web.Components.Job.Card
+@inherits JobOptionComponent
 
 @{ var look = WorkOriginLooks.For(Options.WorkOrigin); }
 <OptionRow Title="@T["Job.Options.WorkOrigin"]" Hint="@T["Job.Options.WorkOrigin.Hint"]">
-    <MudToggleGroup T="WorkOriginChoice" Value="@Options.WorkOrigin" ValueChanged="@(choice => Options.WorkOrigin = choice)" Disabled="@Control.IsBusy"
+    <MudToggleGroup T="WorkOriginChoice" Value="@Options.WorkOrigin" ValueChanged="@(choice => ChangeAsync(new { work_origin = choice }))" Disabled="@Control.IsBusy"
                     SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small" Outlined="true" Delimiters="true"
                     Class="run-choice origin-choice" aria-label="@T["Job.Options.WorkOrigin"]">
         @foreach (var (choice, item) in WorkOriginLooks.All)
@@ -15,15 +16,16 @@
     @if (look.Offset)
     {
         <div class="option-fields">
-            <NumberField Label="@T["Job.Options.WorkOrigin.OffsetX"]" Unit="mm" Step="0.1" @bind-Value="Options.OriginOffsetX" Disabled="@Control.IsBusy" />
-            <NumberField Label="@T["Job.Options.WorkOrigin.OffsetY"]" Unit="mm" Step="0.1" @bind-Value="Options.OriginOffsetY" Disabled="@Control.IsBusy" />
+            <NumberField TNumber="double" Label="@T["Job.Options.WorkOrigin.OffsetX"]" Unit="mm" Step="0.1" Value="@Options.OriginOffsetX" ValueChanged="value => ChangeAsync(new { origin_offset_x = value })" Disabled="@Control.IsBusy" />
+            <NumberField TNumber="double" Label="@T["Job.Options.WorkOrigin.OffsetY"]" Unit="mm" Step="0.1" Value="@Options.OriginOffsetY" ValueChanged="value => ChangeAsync(new { origin_offset_y = value })" Disabled="@Control.IsBusy" />
         </div>
     }
     @if (look.ProbeBlock)
     {
         <div class="option-fields">
-            <NumberField Label="@T["Job.Options.WorkOrigin.BlockHeight"]" Unit="mm" Step="0.1" Min="0" @bind-Value="Options.XyzProbeHeight" Disabled="@Control.IsBusy" />
-            <NumberField Label="@T["Job.Options.WorkOrigin.ToolDiameter"]" Unit="mm" Step="0.001" Min="0" @bind-Value="Options.XyzProbeToolDiameter" Disabled="@Control.IsBusy" />
+            <NumberField TNumber="double" Label="@T["Job.Options.WorkOrigin.BlockHeight"]" Unit="mm" Step="0.1" Min="0" Value="@Options.XyzProbeHeight" ValueChanged="value => ChangeAsync(new { xyz_probe_height = value })" Disabled="@Control.IsBusy" />
+            <NumberField TNumber="double" Label="@T["Job.Options.WorkOrigin.ToolDiameter"]" Unit="mm" Step="0.001" Min="0" Value="@Options.XyzProbeToolDiameter" ValueChanged="value => ChangeAsync(new { xyz_probe_tool_diameter = value })" Disabled="@Control.IsBusy" />
         </div>
     }
 </OptionRow>
+<Refusal Error="Refused" />

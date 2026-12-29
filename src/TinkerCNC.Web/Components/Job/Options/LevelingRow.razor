@@ -1,12 +1,14 @@
 @* Probing a grid over the program's area and following the measured surface. *@
-@inherits JobControlComponent
+@using TinkerCNC.Web.Components.Job.Card
+@inherits JobOptionComponent
 
 <OptionRow Title="@T["Job.Options.Leveling"]" Hint="@T["Job.Options.Leveling.Hint"]"
-           On="Options.Leveling" OnChanged="on => Options.Leveling = on" Disabled="@Control.IsBusy">
+           On="Options.Leveling" OnChanged="on => ChangeAsync(new { leveling = on })" Disabled="@Control.IsBusy">
     <div class="option-fields">
-        <NumberField Label="@T["Job.Options.Leveling.PointsX"]" Step="1" Min="JobStartOptions.MinLevelingPoints" Max="JobStartOptions.MaxLevelingPoints" @bind-Value="Options.LevelingPointsX" Disabled="@Control.IsBusy" />
-        <NumberField Label="@T["Job.Options.Leveling.PointsY"]" Step="1" Min="JobStartOptions.MinLevelingPoints" Max="JobStartOptions.MaxLevelingPoints" @bind-Value="Options.LevelingPointsY" Disabled="@Control.IsBusy" />
-        <NumberField Label="@T["Job.Options.Leveling.Height"]" Unit="mm" Step="0.5" Min="0.5" @bind-Value="Options.LevelingHeight" Disabled="@Control.IsBusy" />
+        <NumberField TNumber="int" Label="@T["Job.Options.Leveling.PointsX"]" Step="1" Min="JobStartOptions.MinLevelingPoints" Max="JobStartOptions.MaxLevelingPoints" Value="@Options.LevelingPointsX" ValueChanged="value => ChangeAsync(new { leveling_points_x = value })" Disabled="@Control.IsBusy" />
+        <NumberField TNumber="int" Label="@T["Job.Options.Leveling.PointsY"]" Step="1" Min="JobStartOptions.MinLevelingPoints" Max="JobStartOptions.MaxLevelingPoints" Value="@Options.LevelingPointsY" ValueChanged="value => ChangeAsync(new { leveling_points_y = value })" Disabled="@Control.IsBusy" />
+        <NumberField TNumber="double" Label="@T["Job.Options.Leveling.Height"]" Unit="mm" Step="0.5" Min="JobStartOptions.MinLevelingHeight" Max="JobStartOptions.MaxLevelingHeight" Value="@Options.LevelingHeight" ValueChanged="value => ChangeAsync(new { leveling_height = value })" Disabled="@Control.IsBusy" />
     </div>
     <p class="option-note nums">@T["Job.Options.Leveling.Probes", Options.LevelingPointsX, Options.LevelingPointsY, Options.LevelingHeight]</p>
 </OptionRow>
+<Refusal Error="Refused" />

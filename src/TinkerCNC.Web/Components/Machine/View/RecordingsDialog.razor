@@ -8,12 +8,16 @@
             <SavedRecordings />
         </MudTabPanel>
         <MudTabPanel Text="@T["Machine.Recordings.OnMachine"]">
-            <TimelapsePanel Host="@Host" />
+            <TimelapsePanel Host="@Host" Machine="@Machine" />
         </MudTabPanel>
     </MudTabs>
 </Dialog>
 
 @code {
     [Parameter, EditorRequired] public string Host { get; set; } = "";
+
+    /// <summary>The machine's address, as the tools name it.</summary>
+    [Parameter, EditorRequired] public string Machine { get; set; } = "";
+
     [Parameter] public EventCallback OnClose { get; set; }
 }

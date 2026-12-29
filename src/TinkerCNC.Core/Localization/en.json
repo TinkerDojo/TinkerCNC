@@ -12,7 +12,8 @@
     "Status.Value": "a value of a status field the firmware does not explain, numbered",
     "Tool.Laser": "object of 'Insert {0}' and 'waiting for {0}' (German: accusative)",
     "Tool.Probe": "object of 'Insert {0}' and 'waiting for {0}' (German: accusative)",
-    "Tool.Probe3D": "object of 'Insert {0}' and 'waiting for {0}' (German: accusative)"
+    "Tool.Probe3D": "object of 'Insert {0}' and 'waiting for {0}' (German: accusative)",
+    "Options.UnknownMode": "{0}: what was asked for; {1}: a list of keys like 'vacuum, blow'"
   },
   "Address": {
     "Invalid": "Invalid address format: {0}"
@@ -150,5 +151,12 @@
     "UploadAlarm": "Alarm during upload: {0}",
     "UploadCancelled": "The machine cancelled the upload. It accepts files only while it is not moving.",
     "WrongPacket": "The machine asked for packet {0} of {1}."
+  },
+  "Options": {
+    "WorkOrigin": "There is no such way to set the work origin.",
+    "NotANumber": "Every length must be a number.",
+    "ProbeBlockHeight": "The height of the XYZ probe block cannot be less than 0 mm.",
+    "ProbeToolDiameter": "The diameter of the tool at the XYZ probe block cannot be less than 0 mm.",
+    "UnknownMode": "There is no job option \"{0}\". The job options are: {1}."
   }
 }

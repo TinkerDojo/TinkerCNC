@@ -62,7 +62,18 @@ public sealed class MachineSession : IAsyncDisposable
     /// <summary>What the machine said about the alarm it is in; null when it said nothing, and once the alarm is over.</summary>
     public string? LastAlarm { get; private set; }
     public DateTime? ConnectedSinceUtc { get; private set; }
-    public bool LogStatusReports { get; set; }
+
+    /// <summary>Every status report is logged as well. It is the session's, so every open dashboard shows the same.</summary>
+    public bool LogStatusReports
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            NotifyChanged();
+        }
+    }
 
     /// <summary>Raised on any change (status, log, connection). Handlers must be cheap.</summary>
     public event Action? Changed;
@@ -139,6 +150,34 @@ public sealed class MachineSession : IAsyncDisposable
         Append(LogKind.System, "Disconnected");
     }
 
+    /// <summary>
+    /// Refuses when the machine can't take a command now (not connected, or busy with a file): for a step that asks
+    /// the user first, so that nobody is asked for what can't be done.
+    /// </summary>
+    public void EnsureTakesCommands() => RequireCommandLine();
+
+    /// <summary>
+    /// A command somebody typed, as it is sent: one line without the blanks around it. Signs that do not show are
+    /// refused: a second line, or a sign that turns the order of the words around, would be sent without being seen
+    /// by whoever allows the command.
+    /// </summary>
+    public static string TypedCommand(string typed)
+    {
+        var command = typed.Trim();
+        if (command.Length == 0) throw new LocalizedException(HostTexts.Of("Command.Empty"));
+        if (command.Any(IsHidden)) throw new LocalizedException(HostTexts.Of("Command.NotOneLine"));
+        if (System.Text.Encoding.UTF8.GetByteCount(command) > MaxCommandBytes) throw new LocalizedException(HostTexts.Of("Command.TooLong", MaxCommandBytes));
+        return command;
+    }
+
+    /// <summary>What fits into one packet beside its own three bytes.</summary>
+    private const int MaxCommandBytes = Packet.MaxLength - 3;
+
+    private static readonly UnicodeCategory[] HiddenSigns =
+        [UnicodeCategory.Control, UnicodeCategory.Format, UnicodeCategory.LineSeparator, UnicodeCategory.ParagraphSeparator];
+
+    private static bool IsHidden(char sign) => sign != '\t' && HiddenSigns.Contains(char.GetUnicodeCategory(sign));
+
     public async Task SendAsync(string command)
     {
         var m = RequireCommandLine();
@@ -169,27 +208,57 @@ public sealed class MachineSession : IAsyncDisposable
     public async Task JogAsync(double dx = 0, double dy = 0, double dz = 0, double da = 0)
     {
         static string W(char axis, double v) => v == 0 ? "" : $" {axis}{v.ToString("0.###", CultureInfo.InvariantCulture)}";
+        EnsureCanJog(dx, dy, dz, da);
         var words = W('X', dx) + W('Y', dy) + W('Z', dz) + W('A', da);
-        if (words.Length == 0) return;
-        if (IsIdleInProgram(Status)) throw new LocalizedException(JogRefusedInProgram);
         await SendAsync(MachineUnits.Millimetres);
         await SendAsync("G91 G0" + words);
         await SendAsync("G90");
     }
 
     /// <summary>
+    /// Refuses while a bed cleaning moves the head. Between two of its moves the machine reports Idle, so its state
+    /// alone would let a second move through, and the two would send the head where neither meant it to go.
+    /// </summary>
+    public void EnsureHeadIsFree()
+    {
+        if (BedCleaning.IsRunning) throw new LocalizedException(HostTexts.Of("Bed.MovesHead"));
+    }
+
+    /// <summary>Refuses a jog that goes nowhere, and one the machine's state does not allow (<see cref="CanJogIn"/>).</summary>
+    public void EnsureCanJog(double dx = 0, double dy = 0, double dz = 0, double da = 0)
+    {
+        double[] distances = [dx, dy, dz, da];
+        // what rounds to nothing on every axis is no jog; a number that is none must never reach the machine
+        if (!distances.All(double.IsFinite) || distances.All(d => Math.Round(d, 3) == 0)) throw new LocalizedException(HostTexts.Of("Jog.NoDistance"));
+        EnsureHeadIsFree();
+        if (IsIdleInProgram(Status)) throw new LocalizedException(JogRefusedInProgram);
+        if (!CanJogIn(Status)) throw new LocalizedException(HostTexts.Of("Jog.NotInState", StateOf(Status)));
+    }
+
+    /// <summary>
     /// Rapid move to a typed position (see <see cref="GoToPlanner"/>), only while idle and only within the travel read
     /// from the machine. The check is repeated here with the latest status, whatever the page showed.
     /// </summary>
-    public async Task GoToAsync(GoToRequest request)
+    /// <returns>The plan that was sent.</returns>
+    public async Task<GoToPlan> GoToAsync(GoToRequest request)
     {
+        var plan = PlanGoTo(request);
+        foreach (var command in plan.Commands) await SendAsync(command);
+        return plan;
+    }
+
+    /// <summary>How the machine would go to a position from where it is now; refuses what <see cref="GoToAsync"/> refuses.</summary>
+    public GoToPlan PlanGoTo(GoToRequest request)
+    {
+        if (request is { X: null, Y: null, Z: null }) throw new LocalizedException(HostTexts.Of("GoTo.NoTarget"));
+        EnsureHeadIsFree();
         if (Limits.Travel is not { } travel)
             throw new LocalizedException(Limits.Error ?? HostTexts.Of("Limits.Unknown"));
         if (Status is not { } status || !IsFree(status))
             throw new LocalizedException(HostTexts.Of("GoTo.NotIdle", NotFreeState(Status)));
         var plan = GoToPlanner.Plan(request, status, travel);
         if (!plan.IsValid) throw new LocalizedException(plan.Errors.Values.Aggregate((a, b) => HostTexts.Of("Text.Sentences", a, b)));
-        foreach (var command in plan.Commands) await SendAsync(command);
+        return plan;
     }
 
     public static bool IsIdle(StatusReport? status) =>

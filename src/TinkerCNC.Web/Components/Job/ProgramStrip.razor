@@ -55,7 +55,7 @@
                 @if (Control.SetupFile is null)
                 {
                     <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Named("plus")" Disabled="@Control.IsBusy" title="@T["Setups.Program.KeepHint"]"
-                               OnClick="() => Keep(setup)">@T["Setups.Program.Keep"]</MudButton>
+                               OnClick="() => KeepAsync(setup)">@T["Setups.Program.Keep"]</MudButton>
                 }
                 <MoreMenu What="@program.Source.FileName" Disabled="@Control.IsBusy">
                     <MenuAction Icon="@AppIcons.Setup" OnClick="() => _dialog = true">@T["Setups.Program.SaveToOther"]</MenuAction>
@@ -99,12 +99,13 @@
     /// <summary>Another file of the same setup: the options stay as they are set here.</summary>
     private async Task SwitchAsync(SetupFile file)
     {
-        if (await _runner.RunAsync(() => Control.LoadSetupFileAsync(file.Id))) Toasts.Done(Texts.Of("Job.Loaded", file.OriginalFileName));
+        if (await _runner.RunAsync(() => Dashboard.Call("load_setup_file", new { machine = Session.Address, file = file.Id }))) Toasts.Done(Texts.Of("Job.Loaded", file.OriginalFileName));
     }
 
     /// <summary>The program, run with the setup's options without being one of its files, becomes one.</summary>
-    private void Keep(Setup setup)
+    private async Task KeepAsync(Setup setup)
     {
-        if (_runner.Run(() => Control.SaveToSetup(setup.Id, storeOptions: false))) Toasts.Done(Texts.Of("Setups.Toast.SavedTo", setup.Name));
+        if (await _runner.RunAsync(() => Dashboard.Call("save_job_to_setup", new { machine = Session.Address, setup = setup.Id, store_options = false })))
+            Toasts.Done(Texts.Of("Setups.Toast.SavedTo", setup.Name));
     }
 }

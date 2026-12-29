@@ -1,4 +1,6 @@
-@* The recordings and snapshots of the camera, newest first; the chosen one plays above them. *@
+@* The recordings and snapshots of the camera, newest first; the chosen one plays above them. What is
+   recorded or deleted while the list is open shows in it. *@
+@inherits LiveComponent
 @inject RecordingStore Store
 
 @if (_shown is { } shown)
@@ -77,14 +79,40 @@ else
     private ElementReference _player;
     private bool _bring;
 
-    protected override Task OnInitializedAsync() =>
-        _runner.RunAsync(async () => _all = await Task.Run(() => SavedRecording.In(Store.Directory)));
+    private DateTime _asOf; // when the folder was last changed, as listed
+
+    protected override Task OnInitializedAsync()
+    {
+        StartTicker(TimeSpan.FromSeconds(1));
+        return LoadAsync();
+    }
+
+    private Task LoadAsync() => _runner.RunAsync(async () =>
+    {
+        _asOf = Changed();
+        _all = await Task.Run(() => SavedRecording.In(Store));
+    });
+
+    // Asked once a second: a recording is completed in the background, after the camera has said that it stopped.
+    private DateTime Changed()
+    {
+        try { return Directory.GetLastWriteTimeUtc(Store.Directory); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return _asOf; }
+    }
+
+    private async Task FollowAsync()
+    {
+        if (_runner.Busy || _runner.Error is not null || Changed() == _asOf) return;
+        await LoadAsync();
+        StateHasChanged();
+    }
 
     private void Show(SavedRecording recording) => (_shown, _bring) = (recording, true);
 
     // It opens above the list, which may be scrolled away from it: the focus brings it into view.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        await FollowAsync();
         if (!_bring) return;
         _bring = false;
         try { await _player.FocusAsync(); }

@@ -1,9 +1,8 @@
 @* A new setup with the default start options and, optionally, its first files. *@
-@using TinkerCNC.Programs
-@inject SetupLibrary Library
+@inject Dashboard Dashboard
 @inject Toasts Toasts
 
-<SetupNameDialog Title="@T["Setups.NewSetup"]" Icon="library" SaveLabel="@(Texts.Of("Setups.Create"))" Save="Create" OnSaved="CreatedAsync" OnClose="OnClose">
+<SetupNameDialog Title="@T["Setups.NewSetup"]" Icon="library" SaveLabel="@(Texts.Of("Setups.Create"))" Save="CreateAsync" OnSaved="CreatedAsync" OnClose="OnClose">
     <div class="setup-form-files">
         <h3 class="setup-form-name">@T["Setups.Files"]</h3>
         <ChosenFilesList Files="_files" OnChanged="files => _files = files" />
@@ -13,22 +12,23 @@
 
 @code {
     private IReadOnlyList<ChosenFile> _files = [];
-    private Setup? _created;
+    private long? _created;
 
-    /// <summary>The setup exists now, with the files chosen for it.</summary>
-    [Parameter] public EventCallback<Setup> OnCreated { get; set; }
+    /// <summary>The setup with this id exists now, with the files chosen for it.</summary>
+    [Parameter] public EventCallback<long> OnCreated { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>
     /// Pressed again after a file could not be stored, it goes on with the setup made the first time, instead of
     /// finding the name taken by it.
     /// </summary>
-    private void Create(string name, string notes)
+    private async Task CreateAsync(string name, string notes)
     {
-        _created = _created is { } made ? Library.Edit(made.Id, name, notes) : Library.Create(name, notes, new JobStartOptions());
+        if (_created is { } made) await Dashboard.Call("edit_setup", new { setup = made, name, notes });
+        else _created = (await Dashboard.Call("create_setup", new { name, notes })).GetProperty("setup").GetInt64();
         while (_files.FirstOrDefault() is { } file)
         {
-            Library.AddFile(_created.Id, file.Name, file.Content);
+            await Dashboard.CallWithFile("add_setup_file", file.Content, path => new { setup = _created, path, name = file.Name });
             _files = _files.Skip(1).ToList();
         }
     }

@@ -57,9 +57,6 @@ public sealed class JobStartException(Text text) : LocalizedException(text);
 /// <param name="HoldFirst">Send the feed hold of the gate (<see cref="JobGate.Hold"/>) before <see cref="Commands"/>.</param>
 public sealed record JobStartPlan(IReadOnlyList<string> Commands, JobPreparation? Preparation = null, bool HoldFirst = false)
 {
-    private const double MinLevelingHeight = 0.5;
-    private const double MaxLevelingHeight = 50;
-
     /// <param name="waitForGo">Wait for the go before anything moves (<see cref="JobGate"/>; queued jobs).</param>
     public static JobStartPlan Create(JobStartOptions options, JobStartContext context, string remotePath, bool waitForGo = false)
     {
@@ -137,8 +134,8 @@ public sealed record JobStartPlan(IReadOnlyList<string> Commands, JobPreparation
         if (options.Leveling && !(InRange(options.LevelingPointsX) && InRange(options.LevelingPointsY)))
             throw new JobStartException(
                 CoreTexts.Of("Start.LevelingPoints", JobStartOptions.MinLevelingPoints, JobStartOptions.MaxLevelingPoints));
-        if (options.Leveling && options.LevelingHeight is < MinLevelingHeight or > MaxLevelingHeight)
-            throw new JobStartException(CoreTexts.Of("Start.LevelingHeight", MinLevelingHeight, MaxLevelingHeight));
+        if (options.Leveling && options.LevelingHeight is < JobStartOptions.MinLevelingHeight or > JobStartOptions.MaxLevelingHeight)
+            throw new JobStartException(CoreTexts.Of("Start.LevelingHeight", JobStartOptions.MinLevelingHeight, JobStartOptions.MaxLevelingHeight));
         if (options.Leveling && context.Program is { } p && (p.Width <= 0 || p.Depth <= 0))
             throw new JobStartException(CoreTexts.Of("Start.LevelingArea"));
     }

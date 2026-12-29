@@ -14,6 +14,8 @@ permits redistribution together with this Apache-2.0 licensed software.
 | [SQLite](https://sqlite.org) (via SQLitePCLRaw) | database engine | Public domain | — |
 | [System.IO.Ports](https://github.com/dotnet/runtime) | USB-serial connection | MIT | © Microsoft Corporation |
 | [Microsoft.Extensions.*](https://github.com/dotnet/runtime) | configuration, hosting, logging | MIT | © Microsoft Corporation |
+| [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) (`ModelContextProtocol`, `ModelContextProtocol.Core`, `ModelContextProtocol.AspNetCore`) | the MCP server an AI connects to | Apache-2.0 | © Model Context Protocol a Series of LF Projects, LLC. |
+| [Microsoft.Extensions.AI.Abstractions](https://github.com/dotnet/extensions) (needed by the MCP C# SDK) | content types of the MCP server | MIT | © Microsoft Corporation |
 | [Velopack](https://velopack.io) | installer and updates | MIT | © Velopack Ltd. |
 | [Photino.NET](https://www.tryphotino.io) / Photino.Native | the app window | Apache-2.0 | © TryPhotino |
 | [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) loader (Windows) | web view in the window | BSD-3-Clause (loader); the runtime is part of Windows | © Microsoft Corporation |

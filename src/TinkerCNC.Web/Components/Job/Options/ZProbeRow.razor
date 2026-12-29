@@ -1,11 +1,12 @@
 @* Probing the stock's top before the job, and where. *@
-@inherits JobControlComponent
+@using TinkerCNC.Web.Components.Job.Card
+@inherits JobOptionComponent
 
 <OptionRow Title="@T["Job.Options.ZProbe"]" Hint="@T["Job.Options.ZProbe.Hint"]"
-           On="Options.ZProbe" OnChanged="on => Control.SetZProbe(on)" Disabled="@Control.IsBusy">
+           On="Options.ZProbe" OnChanged="on => ChangeAsync(new { z_probe = on })" Disabled="@Control.IsBusy">
     <div class="option-line">
         <span class="option-label" id="@_relative">@T["Job.Options.ZProbe.RelativeTo"]</span>
-        <MudToggleGroup T="bool" Value="@Options.ZProbeFromWorkOrigin" ValueChanged="@(fromOrigin => Control.SetZProbeFromWorkOrigin(fromOrigin))" Disabled="@Control.IsBusy"
+        <MudToggleGroup T="bool" Value="@Options.ZProbeFromWorkOrigin" ValueChanged="@(fromOrigin => ChangeAsync(new { z_probe_from_work_origin = fromOrigin }))" Disabled="@Control.IsBusy"
                         SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small" Outlined="true" Delimiters="true"
                         Class="run-choice" aria-labelledby="@_relative">
             <MudToggleItem Value="false" Text="@T["Job.Options.ZProbe.PathOrigin"]" />
@@ -14,10 +15,10 @@
         <span class="option-note">@(Options.ZProbeFromWorkOrigin ? T["Job.Options.ZProbe.WorkOrigin.Title"] : T["Job.Options.ZProbe.PathOrigin.Title"])</span>
     </div>
     <div class="option-fields">
-        <NumberField Label="X" Unit="mm" Step="0.1" @bind-Value="Options.ZProbeOffsetX" Disabled="@Control.IsBusy" />
-        <NumberField Label="Y" Unit="mm" Step="0.1" @bind-Value="Options.ZProbeOffsetY" Disabled="@Control.IsBusy" />
+        <NumberField TNumber="double" Label="X" Unit="mm" Step="0.1" Value="@Options.ZProbeOffsetX" ValueChanged="value => ChangeAsync(new { z_probe_offset_x = value })" Disabled="@Control.IsBusy" />
+        <NumberField TNumber="double" Label="Y" Unit="mm" Step="0.1" Value="@Options.ZProbeOffsetY" ValueChanged="value => ChangeAsync(new { z_probe_offset_y = value })" Disabled="@Control.IsBusy" />
         <MudTooltip Text="@T["Job.Options.ZProbe.Center.Title"]">
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.FilterCenterFocus" Class="field-button" Disabled="@Control.IsBusy" OnClick="Control.CenterZProbe">@T["Job.Options.ZProbe.Center"]</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.FilterCenterFocus" Class="field-button" Disabled="@Control.IsBusy" OnClick="CenterZProbeAsync">@T["Job.Options.ZProbe.Center"]</MudButton>
         </MudTooltip>
     </div>
     @if (Control.Program?.Bounds is { } area)
@@ -30,6 +31,7 @@
         }
     }
 </OptionRow>
+<Refusal Error="Refused" />
 
 @code {
     private readonly string _relative = $"probe-relative-{Guid.NewGuid():N}";

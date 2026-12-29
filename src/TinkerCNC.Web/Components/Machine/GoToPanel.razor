@@ -133,7 +133,9 @@
     private Task GoAsync()
     {
         Preview.Move(null); // where a click on the map went no longer holds
-        return _runner.RunAsync(() => Session.GoToAsync(Request));
+        var request = Request;
+        return _runner.RunAsync(() => Dashboard.Call("move_machine",
+            new { machine = Session.Address, coordinates = request.Frame, x = request.X, y = request.Y, z = request.Z, lift_first = request.LiftFirst }));
     }
 
     private double Current(Axis axis, StatusReport status) =>

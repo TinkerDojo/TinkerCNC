@@ -12,7 +12,8 @@
 | Path | Contents |
 |---|---|
 | `src/TinkerCNC.Core` | The protocol library (namespaces `TinkerCNC.*`): discovery, transports, packet framing, typed messages and visitors, file transfer, G-code analysis and time estimates, operation history, setups and the job queue, video clients. No UI, no hosting. |
-| `src/TinkerCNC.Host` | Machine services shared by every front end: sessions, discovery service, job control and tracking, bed cleaning, camera and time-lapse feeds, MP4 recording, notifications, data paths. No UI and no HTTP. |
+| `src/TinkerCNC.Host` | Machine services shared by every front end: sessions, discovery service, job control and tracking, bed cleaning, camera and time-lapse feeds, MP4 recording, notifications, data paths, and who works in the app together (`Together/`: the user, one AI, the user's click). No UI and no HTTP. |
+| `src/TinkerCNC.MCP` | The app's MCP server: every action of the dashboard as a tool, for an AI and for the dashboard itself, with the guides an AI reads. Tools are thin and call the host services; see [`mcp.md`](mcp.md). |
 | `src/TinkerCNC.Web` | The Blazor Server dashboard, media and toolpath endpoints, the desktop window (Photino) and updates (Velopack). Builds `TinkerCNC.exe` / `TinkerCNC`. |
 | `src/TinkerCNC.Cli` | `tinkercnc-cli`: discovery, query, interactive console over LAN or serial. |
 | `tools/TinkerCNC.Simulator` | A fake machine: UDP discovery, the framed control protocol, an SD card, job playback, camera and time-lapse WebSockets. |
@@ -158,6 +159,7 @@ for translators and is not shown.
 | Dashboard | `src/TinkerCNC.Web/Localization/*.json` (categories `Common`, `Layout`, `Pages`, `Shared`, `Machine`, `Job`, `Setups`) | `@T["Job.Queue.Title"]`, `@T["Category.Name", arg]`, `@T.Count("Category.Name", n)`, `@T.Html("Category.Name")`, `Texts.Of("Category.Name")` |
 | Host services | `src/TinkerCNC.Host/Localization/*.json` | `HostTexts.Of("Queue.Finished.Title", args)`, `HostTexts.Count("Key", n)` |
 | Core library | `src/TinkerCNC.Core/Localization/*.json` | `CoreTexts.Of("Transfer.Cancelled")` |
+| Tools (MCP) | `src/TinkerCNC.MCP/Localization/*.json`: what a person reads of a tool (the step an AI asks for, its wording, what the AI is doing) | `McpTexts.Of("Ask.Home")` |
 
 - `T` (the scoped `Texts` service, injected into every component) resolves keys and `Text` values (`@T[error]`) in
   the language of the browser tab; `TextCatalog` reads the language files. Placeholders are `{0}`, `{1}`… as in
@@ -165,6 +167,8 @@ for translators and is not shown.
 - Counted texts have two keys, `Key.One` and `Key.Other` (`{0}` is the count); French uses the singular for 0 too.
 - Errors meant for people are `LocalizedException`/`LocalizedTimeoutException` (or implement
   `ILocalizedException`); their `Message` stays English for logs. Console log lines and logs are not translated.
+- What an AI reads stays English: a tool's name, title and description, its answer, a refusal (the English text of
+  the same `Text` the dashboard shows translated), and the guides.
 - The language is the one chosen under **Settings → Language** (a cookie, `TinkerCNC.Language`, so the server renders
   even the first page in it), else the browser's (in the app's window: the system's), else English. Only the language
   changes: the current culture (number and date formats) stays the server's, so nothing that builds commands is
@@ -176,6 +180,24 @@ for translators and is not shown.
   begins with the mark (the tests check it); the dashboard's texts have one on both sides of `×` ("5 × 5") too.
 - A new language: add it to `UiLanguages.All` and add a translated `<code>.json` next to every `en.json` (the tests
   list what is missing once it is in `TranslationTests.Languages`).
+
+## Tools (MCP)
+
+Everything the dashboard changes goes through a tool of `src/TinkerCNC.MCP`; [`mcp.md`](mcp.md) has the rules for a
+tool and the list. To try tools while developing:
+
+```sh
+dotnet run --project src/TinkerCNC.Web -- --TinkerCNC:ScriptApi=true     # opens the door for scripts (acts as the user)
+curl -X POST http://localhost:5185/api/tools/list_machines
+curl -X POST http://localhost:5185/api/tools/connect_machine -d '{"machine":"127.0.0.1:2222"}'
+claude mcp add --transport http tinkercnc http://localhost:5185/mcp       # as an AI: the user's steps ask in the dashboard
+```
+
+In the tests, `McpTestApp.Start()` gives the app's services and tools with the data in a temp folder and no machine:
+`Ok` and `Refused` call a tool as the user, `AiOk` and `AiRefused` as an AI, `OpenDashboard(answer)` opens a
+dashboard that allows or declines an AI's question, `ConnectAsync` is a client of the MCP server over HTTP.
+`McpToolRuleTests` holds every tool to the rules (names, descriptions, read-only and destructive hints, whose step it
+is), and `McpDocsTests` fails when `docs/mcp.md` does not list a tool, and says the row to add.
 
 ## Headless UI check
 

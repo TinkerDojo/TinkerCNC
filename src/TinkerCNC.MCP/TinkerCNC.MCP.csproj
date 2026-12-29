@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The app's MCP server: the tools another program (an AI such as Claude) uses to work in TinkerCNC, and the door
+    through which the dashboard does the same things. A tool is thin: it reads its parameters, asks the user where
+    the step is theirs, and calls the machine services (TinkerCNC.Host). It knows no page and no component.
+  -->
+  <PropertyGroup>
+    <RootNamespace>TinkerCNC.MCP</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The server is served by the app's own web server, at /mcp. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- What an AI should know to work well here; see GuideLibrary.cs. -->
+    <EmbeddedResource Include="Guides\**\*.md" LogicalName="guide:%(Filename)" />
+    <!-- The texts a person reads (what an AI asks for, what it is doing), one file per language (see TextCatalog). -->
+    <EmbeddedResource Include="Localization\*.json" LogicalName="$(AssemblyName).Localization.%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TinkerCNC.Host\TinkerCNC.Host.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TinkerCNC.Tests" />
+  </ItemGroup>
+
+</Project>

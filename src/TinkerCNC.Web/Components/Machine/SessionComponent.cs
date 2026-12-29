@@ -1,5 +1,6 @@
 using TinkerCNC.Host;
 using Microsoft.AspNetCore.Components;
+using TinkerCNC.Web.Services;
 
 namespace TinkerCNC.Web.Components.Machine;
 
@@ -9,6 +10,9 @@ public abstract class SessionComponent : LiveComponent
     private MachineSession? _subscribed;
 
     [Parameter, EditorRequired] public MachineSession Session { get; set; } = default!;
+
+    /// <summary>How the panel changes anything on its machine: through the tools an AI uses, as the user.</summary>
+    [Inject] protected Dashboard Dashboard { get; set; } = default!;
 
     protected bool Connected => Session.State == SessionState.Connected;
 

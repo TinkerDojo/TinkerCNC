@@ -1,7 +1,6 @@
 @* A machine added by hand: its address, and a name if one wants another than the address. The address can be asked
    for its name first; a machine that answers is in the list from then on. *@
-@inject MachineDirectory Directory
-@inject DiscoveryService Discovery
+@inject Dashboard Dashboard
 @inject Toasts Toasts
 
 <Dialog Title="@T["Pages.Machines.Add"]" Icon="cnc" Class="add-machine" OnClose="OnClose">
@@ -51,14 +50,17 @@
         _answer = null;
         try
         {
-            var host = TinkerCNC.Transport.TcpTransport.Parse(_address!).Host;
-            var m = await Discovery.QueryAsync(host);
-            _answer = m is null
-                ? new(Severity.Warning, Texts.Of("Pages.Machines.NoAnswer"))
-                : new(Severity.Success, m.Busy
-                    ? Texts.Of("Pages.Machines.FoundBusy", m.Name, m.ConnectAddress)
-                    : Texts.Of("Pages.Machines.Found", m.Name, m.ConnectAddress));
-            if (m is not null && string.IsNullOrWhiteSpace(_name)) _name = m.Name;
+            var found = await Dashboard.Call("find_machine", new { address = _address });
+            if (!found.GetProperty("answered").GetBoolean())
+            {
+                _answer = new(Severity.Warning, Texts.Of("Pages.Machines.NoAnswer"));
+                return;
+            }
+            var (name, address) = (found.GetProperty("name").GetString(), found.GetProperty("address").GetString());
+            _answer = new(Severity.Success, found.GetProperty("busy").GetBoolean()
+                ? Texts.Of("Pages.Machines.FoundBusy", name, address)
+                : Texts.Of("Pages.Machines.Found", name, address));
+            if (string.IsNullOrWhiteSpace(_name)) _name = name;
         }
         catch (Exception ex)
         {
@@ -74,8 +76,8 @@
     {
         try
         {
-            var added = Directory.AddManual(_address!, _name);
-            Toasts.Done(Texts.Of("Pages.Machines.Toast.Added", added.Name));
+            var added = await Dashboard.Call("add_machine", new { address = _address, name = _name });
+            Toasts.Done(Texts.Of("Pages.Machines.Toast.Added", added.GetProperty("name").GetString()));
         }
         catch (Exception ex)
         {

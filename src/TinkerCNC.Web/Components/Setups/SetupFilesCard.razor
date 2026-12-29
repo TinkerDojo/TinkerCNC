@@ -1,7 +1,7 @@
 @* A setup's files on its page: each with its actions, adding more, and queueing all of them at once. Deleted ones
    stand folded away at the end. *@
 @using TinkerCNC.Programs
-@inject SetupLibrary Library
+@inject Dashboard Dashboard
 @inject Toasts Toasts
 
 @{
@@ -50,7 +50,7 @@
             <div class="setup-queue-all">
                 <NumberField @bind-Value="_repeat" Step="1" Min="1" Max="JobQueue.MaxRepeat" Spin="true" Label="@T["Job.QueueAdd.Runs"]" Class="setup-runs" />
                 <MudTooltip Text="@(Target is null ? T["Setups.Page.NoMachine.Short"] : T["Setups.Files.QueueAll.Hint"])">
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Queue" Disabled="@(Target is null || _repeat is < 1 or > JobQueue.MaxRepeat)" OnClick="@(() => _runner.Run(() => QueueAll(queueable)))">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Queue" Disabled="@(Target is null || _repeat is < 1 or > JobQueue.MaxRepeat)" OnClick="@(() => _runner.RunAsync(() => QueueAllAsync(queueable)))">
                         @T.Count("Setups.Files.QueueAll", queueable.Count)
                     </MudButton>
                 </MudTooltip>
@@ -105,7 +105,7 @@
         {
             foreach (var file in await ProgramFiles.ReadAllAsync(e))
             {
-                await Task.Run(() => Library.AddFile(Entry.Setup.Id, file.Name, file.Content));
+                await Task.Run(() => Dashboard.CallWithFile("add_setup_file", file.Content, path => new { setup = Entry.Setup.Id, path, name = file.Name }));
                 added++;
             }
         });
@@ -113,10 +113,10 @@
     }
 
     /// <summary>Every file at the end of the machine's queue, in the order shown, each with the same number of runs.</summary>
-    private void QueueAll(IReadOnlyList<SetupFileEntry> files)
+    private async Task QueueAllAsync(IReadOnlyList<SetupFileEntry> files)
     {
         var machine = Target ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
-        foreach (var file in files) machine.Queue.AddSetupFile(file.File.Id, _repeat);
+        foreach (var file in files) await Dashboard.Call("add_to_queue", new { machine = machine.Session.Address, file = file.File.Id, repeat = _repeat });
         Toasts.Done(Texts.OfCount("Setups.Toast.AllQueuedOn", files.Count * _repeat, machine.Name));
     }
 }

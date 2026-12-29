@@ -41,6 +41,12 @@ Pull requests whose commits lack a sign-off cannot be merged.
   - intention-revealing names and small methods.
 - **Machine logic belongs in `TinkerCNC.Host` or `TinkerCNC.Core`**, never in the Blazor UI. Components render state
   and forward actions; sequences that must survive a closed browser tab run in the host services.
+- **Every action is a tool.** What the dashboard changes, on a machine or in the app's data, it changes through a
+  tool of the app's MCP server (`src/TinkerCNC.MCP`), the same one an AI calls; a component never calls a changing
+  method of a service itself. A new action therefore starts as a tool, and every tool that changes something says
+  whose step it is: the user's (it waits for their click when an AI asks) or one an AI may make on its own. A step
+  that can make a machine move, cut, switch something on or forget an alarm, or that loses something for good, is
+  the user's. See [Working with an AI](docs/mcp.md#for-developers-adding-a-tool).
 - **.NET 10 everywhere** (`net10.0`, set centrally in `Directory.Build.props`).
 - **No switch cascades for dispatch.** Use polymorphism instead: a typed message per case plus a visitor
   (`IMachineMessage`/`IMachineMessageVisitor`, `IHostMessage`/`IHostMessageVisitor`), strategy objects, or

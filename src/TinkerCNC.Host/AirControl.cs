@@ -22,9 +22,42 @@ public sealed class AirControl(MachineSession session)
     public static bool CanSwitchOnIn(StatusReport? status) =>
         SwitchOnStates.Any(s => JobSuspension.HasState(status, s)) && !MachineSession.IsIdleInProgram(status);
 
+    /// <summary>
+    /// Switches the air on by hand: only while nothing moves under program control, and not into a bed cleaning, which
+    /// switches the air itself (<see cref="OnAsync"/>).
+    /// </summary>
+    public Task SwitchOnAsync()
+    {
+        EnsureCanSwitchOn();
+        return OnAsync();
+    }
+
+    /// <summary>Refuses what <see cref="SwitchOnAsync"/> refuses, for a step that asks the user first.</summary>
+    public void EnsureCanSwitchOn()
+    {
+        EnsureNotCleaning();
+        if (IsOn) throw new LocalizedException(HostTexts.Of("Air.OnAlready"));
+        RequireOutput();
+        if (!CanSwitchOnIn(session.Status)) throw new LocalizedException(HostTexts.Of("Air.NotInState", MachineSession.NotFreeState(session.Status)));
+    }
+
+    /// <summary>Switches off by hand what was switched on here; the air of a running program is the program's.</summary>
+    public Task SwitchOffAsync()
+    {
+        EnsureNotCleaning();
+        return IsOn ? OffAsync() : throw new LocalizedException(HostTexts.Of("Air.OffAlready"));
+    }
+
+    private void EnsureNotCleaning()
+    {
+        if (session.BedCleaning.IsRunning) throw new LocalizedException(HostTexts.Of("Air.Cleaning"));
+    }
+
+    private IAirOutput RequireOutput() => Output ?? throw new LocalizedException(session.Limits.Error ?? HostTexts.Of("Air.TypeUnknown"));
+
     public async Task OnAsync()
     {
-        var output = Output ?? throw new LocalizedException(session.Limits.Error ?? HostTexts.Of("Air.TypeUnknown"));
+        var output = RequireOutput();
         await session.SendAsync(output.OnCommand);
         SetOn(output);
     }

@@ -28,10 +28,10 @@
             @if (run.Interrupted is { } at)
             {
                 <BusyButton Variant="Variant.Text" Size="Size.Small" Icon="@AppIcons.Named("play")" Busy="@_runner.IsBusy(at.Index)" Disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgainFrom.Title"]"
-                            OnClick="() => _runner.RunAsync(() => Control.LoadLastRunAsync(at.Index), at.Index)">@T["Job.Empty.RunAgainFrom", at.DisplayLabel]</BusyButton>
+                            OnClick="() => _runner.RunAsync(() => LoadLastRunAsync(at.Index), at.Index)">@T["Job.Empty.RunAgainFrom", at.DisplayLabel]</BusyButton>
             }
             <BusyButton Size="Size.Small" Icon="@AppIcons.Named("reset")" Busy="@_runner.IsBusy(run)" Disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgain.Title"]"
-                        OnClick="() => _runner.RunAsync(() => Control.LoadLastRunAsync(), run)">@T["Job.Empty.RunAgain"]</BusyButton>
+                        OnClick="() => _runner.RunAsync(() => LoadLastRunAsync(null), run)">@T["Job.Empty.RunAgain"]</BusyButton>
         </div>
     </div>
 }
@@ -61,6 +61,8 @@
     private Task LoadLocalAsync(InputFileChangeEventArgs e) => _runner.RunAsync(async () =>
     {
         var file = await ProgramFiles.ReadAsync(e.File);
-        await Control.LoadLocalAsync(file.Name, file.Content);
+        await Dashboard.CallWithFile("load_program_file", file.Content, path => new { machine = Session.Address, path, name = file.Name });
     }, Local);
+
+    private Task LoadLastRunAsync(int? operation) => Dashboard.Call("load_last_run", new { machine = Session.Address, operation });
 }

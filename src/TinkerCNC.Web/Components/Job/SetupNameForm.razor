@@ -12,7 +12,7 @@
 
 @code {
     /// <summary>Saves under the name; throws (a <see cref="SetupNameTakenException"/> for a name that is taken) when it can't.</summary>
-    public delegate void Saver(string name, string notes);
+    public delegate Task Saver(string name, string notes);
 
     [Parameter] public string Name { get; set; } = "";
     [Parameter] public Text SaveLabel { get; set; } = Texts.Of("Common.Save");
@@ -40,7 +40,7 @@
         var name = _name ?? "";
         try
         {
-            Save(name, _notes ?? "");
+            await Save(name, _notes ?? "");
         }
         catch (Exception ex)
         {

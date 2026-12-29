@@ -150,6 +150,11 @@ public sealed class CameraService : IAsyncDisposable
         return path;
     }
 
+    /// <summary>The latest frame, for who asks for it by name: refused in words when the camera is off or has sent none yet.</summary>
+    public byte[] RequireFrame(string host) =>
+        _hub.Latest(SourceIdFor(host))
+        ?? throw new LocalizedException(Get(host).Running ? HostTexts.Of("Camera.NoFrame") : HostTexts.Of("Camera.Off"));
+
     /// <summary>Saves the latest frame as a still image and returns its path.</summary>
     public string? SaveSnapshot(string host, string? label = null)
     {
