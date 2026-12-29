@@ -1,3 +1,7 @@
+/* The notice that stands over everything while the window has no connection to the dashboard. It lies outside the controls'
+   theme, so its colours are the frame's own variables (Components/Shared/LookStyle). The framework says by a class on
+   the box which of its lines hold right now. The controls bring rules of their own for a box of this name, some of them
+   with !important, and have to be answered in kind. */
 .components-reconnect-first-attempt-visible,
 .components-reconnect-repeated-attempt-visible,
 .components-reconnect-failed-visible,
@@ -24,142 +28,107 @@
     display: none;
 }
 
-
 #components-reconnect-modal {
-    background-color: var(--panel);
+    box-sizing: border-box;
+    width: min(22rem, calc(100vw - 32px));
+    margin: 22vh auto auto;
+    padding: 28px 24px 24px;
+    background-color: var(--panel) !important;
     color: var(--text);
-    width: 20rem;
-    margin: 20vh auto;
-    padding: 2rem;
+    font-size: .9rem;
+    line-height: 1.5;
     border: 1px solid var(--line-2);
-    border-radius: var(--radius);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px -12px rgba(0, 0, 0, .28), 0 8px 20px -8px rgba(0, 0, 0, .16);
     outline: none; /* like the app's own dialogs: no focus ring around the whole box */
-    opacity: 0;
-    transition: display 0.5s allow-discrete, overlay 0.5s allow-discrete;
-    animation: components-reconnect-modal-fadeOutOpacity 0.5s both;
-    &[open]
-
-{
-    animation: components-reconnect-modal-slideUp 1.5s cubic-bezier(.05, .89, .25, 1.02) 0.3s, components-reconnect-modal-fadeInOpacity 0.5s ease-in-out 0.3s;
-    animation-fill-mode: both;
 }
 
+/* A connection that is back at once is not worth a word: the notice comes a moment later. */
+#components-reconnect-modal[open] {
+    animation: components-reconnect-modal-appear .25s ease-out .3s both;
 }
 
 #components-reconnect-modal::backdrop {
     background-color: var(--scrim);
-    animation: components-reconnect-modal-fadeInOpacity 0.5s ease-in-out;
-    opacity: 1;
+    animation: components-reconnect-modal-fade .25s ease-out .3s both;
 }
 
-@keyframes components-reconnect-modal-slideUp {
-    0% {
-        transform: translateY(30px) scale(0.95);
-    }
-
-    100% {
-        transform: translateY(0);
-    }
+@keyframes components-reconnect-modal-appear {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
 }
 
-@keyframes components-reconnect-modal-fadeInOpacity {
-    0% {
-        opacity: 0;
-    }
-
-    100% {
-        opacity: 1;
-    }
-}
-
-@keyframes components-reconnect-modal-fadeOutOpacity {
-    0% {
-        opacity: 1;
-    }
-
-    100% {
-        opacity: 0;
-    }
+@keyframes components-reconnect-modal-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .components-reconnect-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1rem;
+    gap: 16px;
 }
 
 #components-reconnect-modal p {
     margin: 0;
+    text-wrap: balance;
     text-align: center;
 }
 
+#components-reconnect-modal ::deep b {
+    display: block;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+#components-reconnect-modal ::deep #components-seconds-to-next-attempt {
+    font-variant-numeric: tabular-nums;
+}
+
 #components-reconnect-modal button {
+    height: 36px;
+    margin: 0 !important;
+    padding: 0 16px;
     border: 0;
+    border-radius: 8px;
     background-color: var(--accent);
     color: var(--accent-ink);
-    font: 700 13px var(--font);
-    padding: 8px 24px;
-    border-radius: 999px;
+    font: 500 .875rem var(--font);
+    letter-spacing: 0;
+    text-transform: none;
     cursor: pointer;
 }
 
-    #components-reconnect-modal button:hover {
-        background-color: color-mix(in srgb, var(--accent) 86%, var(--blue));
-    }
-
-    #components-reconnect-modal button:active {
-        background-color: var(--accent);
-    }
-
-.components-rejoining-animation {
-    position: relative;
-    width: 80px;
-    height: 80px;
+#components-reconnect-modal button:hover {
+    background-color: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
-    .components-rejoining-animation div {
-        position: absolute;
-        border: 3px solid var(--accent);
-        opacity: 1;
-        border-radius: 50%;
-        animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
-    }
+#components-reconnect-modal button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
 
-        .components-rejoining-animation div:nth-child(2) {
-            animation-delay: -0.5s;
-        }
+.components-rejoining-animation {
+    width: 28px;
+    height: 28px;
+    border: 3px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: components-rejoining-animation .9s linear infinite;
+}
 
 @keyframes components-rejoining-animation {
-    0% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 0;
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #components-reconnect-modal[open],
+    #components-reconnect-modal::backdrop {
+        animation-duration: 1ms;
     }
 
-    4.9% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 0;
-    }
-
-    5% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 1;
-    }
-
-    100% {
-        top: 0px;
-        left: 0px;
-        width: 80px;
-        height: 80px;
-        opacity: 0;
+    .components-rejoining-animation {
+        animation-duration: 6s;
     }
 }

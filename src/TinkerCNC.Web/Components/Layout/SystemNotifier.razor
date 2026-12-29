@@ -28,7 +28,7 @@
             notification.Id.ToString(),
             T[notification.Title],
             T["Layout.SystemNotification.Body", session.Name, notification.Message],
-            NavSidebar.MachineLink(session.Address),
+            MachineLinks.Of(session.Address),
             Sticky: notification.Actions.Count > 0);
         _ = InvokeAsync(() => ShowAsync(notification, shown));
     }

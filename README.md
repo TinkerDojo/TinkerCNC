@@ -32,7 +32,7 @@
 > portable Windows build. The macOS installer, running from source on macOS or Linux, the container image (Docker)
 > and the Z1 Pro are untested. See [What is tested](#what-is-tested).
 
-![TinkerCNC in 45 seconds, against the simulated machine: connect, start the camera, open a setup and one of its files on the machine, choose the work origin and save it to the setup, go on to the setup's next file, start the job and watch it in the 3D toolpath and on the tool timeline, queue two more files from the setup's page, open the controls, and switch to the dark theme](docs/images/demo.gif)
+![TinkerCNC in 45 seconds, against the simulated machine: connect, start the camera, open a setup and one of its files on the machine, choose the work origin and save it to the setup, go on to the setup's next file, start the job and watch it in the 3D toolpath and on the tool timeline, queue two more files from the setup's page, open the controls, and switch to dark](docs/images/demo.gif)
 
 <p align="center"><sub>Recorded against the bundled machine simulator, sped up. Every screen is the current dashboard.</sub></p>
 
@@ -40,7 +40,7 @@
 
 ### Start a job and know what will happen
 
-![The Job card with a setup's file loaded: tool timeline, work origin, Z probe, leveling, and the start panel listing what starting does](docs/images/job-setup.png)
+![The Job card with a setup's file loaded: the setup and its file, the tool timeline, work origin, Z probe, and the start panel listing what starting does](docs/images/job-setup.png)
 
 Pick a program from a **setup**, from the machine's SD card or from this computer. Choose the work origin (keep it,
 the bed corner, where the head is, or the XYZ probe block), the auto Z probe and its point, auto leveling, scan
@@ -75,12 +75,12 @@ again from any tool operation.
 
 ### Control the machine
 
-![The controls panel over a running job: positions, the machine view with the bed, go-to, and the queue behind it](docs/images/dashboard-controls.png)
+![The controls panel beside a running job, in dark: hold, resume, home, unlock and reset, positions, jog and go-to](docs/images/dashboard-controls.png)
 
 Positions in work and machine coordinates, jog, go-to with travel checks (typed or clicked in the top view), hold,
 resume, home, unlock and reset, a console with history, the spindle blower, and bed cleaning that pauses a running
-job, sweeps and resumes it. The panels slide in from the tool rail on the right; the navigation on the left
-collapses to icons when you want the room.
+job, sweeps and resumes it. The panels open from the top bar and stand beside the page in a wide window; the list
+of pages on the left folds to icons when you want the room.
 
 ### And the rest
 
@@ -89,7 +89,8 @@ collapses to icons when you want the room.
   `dotnet run` exist too, [untested](#what-is-tested). The dashboard can be opened from any browser, tablet or
   phone on your network.
 - **Speaks your language.** English, German, French and Italian, following the browser or the system.
-- **Light or dark.** Two themes from one palette, following the system or chosen under Settings.
+- **Five looks, light or dark.** Indigo, Studio, Primer, Sage and Ember, each in light and dark, following the
+  system or chosen under Settings.
 - **Camera.** Live picture shared by every viewer, snapshots, MP4 recordings, and a time-lapse of every job you ask
   for.
 - **Familiar if you have used a G-code sender** such as UGS, Candle or bCNC: TinkerCNC plays that role for the Z1,
@@ -144,7 +145,7 @@ It controls a machine tool, so read [Safety and liability](#safety-and-liability
 | Area | What you get |
 |---|---|
 | Machines | Discovery on the network with online/busy state, machines added by address, one shared connection per machine for every browser tab |
-| Control | Positions (X/Y/Z/A, work and machine), hold / resume / home / unlock / reset, jog, go-to with travel checks, console with history, alarm banner |
+| Control | Positions (X/Y/Z/A, work and machine), hold / resume / home / unlock / reset, jog, go-to with travel checks, console with history, an alarm notice with unlock and reset |
 | Machine views | Top view (tool, work origin, bed corner, program area, target), side view, 3D view with the Z1's bed as a model; heights of the tool's tip with the tool length offset taken out |
 | Toolpath | 3D toolpath coloured by tool, drawn in the machine at the work origin with the stock under it; Live (cut so far) and Preview (the whole job) |
 | Air | The Z1's spindle blower on/off, and bed cleaning in 1–3 passes that pauses and resumes a running job |
@@ -156,8 +157,8 @@ It controls a machine tool, so read [Safety and liability](#safety-and-liability
 | Tool timeline | One bar per tool operation, probing segment, cursor, predicted tool-change times, measured times replacing estimates after the first run |
 | Notifications | Manual tool changes to confirm (`M490.2`), alarms and the queue's go, collected server-side; optionally as the system's own notifications |
 | Feedback | Loading states instead of a frozen page, a short confirmation after every save, load and queue, a second click before anything is emptied or stopped, dialogs that work from the keyboard |
-| Layout | Collapsible navigation, panels that slide in from a tool rail, a start bar that stays in reach on tablets and phones |
-| Appearance | A light and a dark theme from one palette, following the system or chosen under Settings; the typeface is shipped with the app |
+| Layout | A list of pages that folds to icons, panels (controls, console, G-code, notifications) that open from the top bar and stand beside the page in a wide window, settings in a dialog over any page, a start bar that stays in reach on tablets and phones |
+| Appearance | Five looks (Indigo, Studio, Primer, Sage, Ember), each in light and dark, following the system or chosen under Settings; components and typeface are shipped with the app, nothing is loaded from the internet |
 | Languages | English, German, French and Italian, from the browser's or system's language or chosen under Settings |
 | Camera | Live MJPEG from the machine's camera, snapshots, MP4 recordings (H.264 encoded in-process, no ffmpeg), one-frame-a-second time-lapses of jobs that play 30× faster, time-lapse playback with seek |
 | Desktop app | Own window (WebView2 on Windows; WebKit on macOS, untested), per-user install without admin rights, in-app updates via Velopack |

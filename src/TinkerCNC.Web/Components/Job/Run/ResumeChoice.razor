@@ -1,0 +1,47 @@
+@* The chosen program resumes a stopped job at a line: what that does, what has to be done first, and whether the
+   tool is measured again. *@
+@inherits JobControlComponent
+
+@if (Control.Resuming is { } resuming)
+{
+    <div class="start-from">
+        <div>
+            <p class="start-from-title nums">@T["Job.Resume.At", resuming.Line, resuming.LineCount]</p>
+            <p class="start-note">@T["Job.Resume.Hint"]</p>
+        </div>
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T["Job.Resume.HomeFirst"]</MudAlert>
+        @if (Control.ResumeHeightMap is { } heightMap)
+        {
+            <p class="start-note nums">@T["Job.Resume.HeightMap", heightMap.Area.Columns, heightMap.Area.Rows, heightMap.LargestDeviation.ToString("0.###", CultureInfo.CurrentCulture)]</p>
+        }
+        else if (resuming.Leveled)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T["Job.Resume.Leveled"]</MudAlert>
+        }
+        <div>
+            <MudCheckBox T="bool" @key="_again" Value="@Control.ResumeMeasuresTool" ValueChanged="MeasureToolAsync" Disabled="@Control.IsBusy" Dense="true" Color="Color.Primary" UncheckedColor="Color.Default" Class="mode-check"
+                         AriaLabel="@T["Job.Resume.MeasureTool"]">
+                <span class="mode-name">@T["Job.Resume.MeasureTool"]</span>
+                <span class="mode-about">@T["Job.Resume.MeasureTool.Hint"]</span>
+            </MudCheckBox>
+        </div>
+        <CommandList Title="@T["Job.Resume.Commands"]" Lines="Control.ResumePreamble" Open="true" />
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.RestartAlt" Disabled="@Control.IsBusy" Class="start-whole"
+                   OnClick="() => _runner.RunAsync(() => Control.StartFromAsync(0))">@T["Job.Resume.FromBeginning"]</MudButton>
+        @if (_runner.Error is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@T[error]</MudAlert>
+        }
+    </div>
+}
+
+@code {
+    private readonly ActionRunner _runner = new();
+    private int _again;
+
+    // Refused, the box is made anew: it would go on showing what was not taken.
+    private async Task MeasureToolAsync(bool on)
+    {
+        if (!await _runner.RunAsync(() => Control.SetResumeMeasuresToolAsync(on))) _again++;
+    }
+}

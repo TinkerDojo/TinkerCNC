@@ -1,31 +1,32 @@
 @* The connected machine that a setup's files are opened and queued on; with several, one is chosen here. *@
 
-<div class="send-to">
+<div class="@($"setup-target {(Target is null ? "none" : null)}")">
     @if (Target is null)
     {
         <Icon Name="plug" />
-        <span class="muted small">@T.Html("Setups.Page.NoMachine")</span>
+        <span>@T.Html("Setups.Page.NoMachine")</span>
     }
     else
     {
         <Icon Name="cnc" />
-        <span class="small">@T["Setups.Page.SendTo"]</span>
+        <span>@T["Setups.Page.SendTo"]</span>
         @if (Machines.Count == 1)
         {
-            <a class="chip chip-ok" href="@Target.JobLink" title="@Target.Name">@Target.Name</a>
+            <a class="setup-target-name" href="@Target.JobLink">@Target.Name</a>
         }
         else
         {
-            <select class="input" value="@Target.Session.Address" aria-label="@T["Setups.Page.SendTo"]" @onchange="e => OnChosen.InvokeAsync((string?)e.Value)">
+            <MudSelect T="string" Value="@Target.Session.Address" ValueChanged="@(address => OnChosen.InvokeAsync(address))" ToStringFunc="@NameOf" Variant="Variant.Outlined" Margin="Margin.Dense"
+                       Class="setup-target-choice" aria-label="@T["Setups.Page.SendTo"]">
                 @foreach (var machine in Machines)
                 {
-                    <option value="@machine.Session.Address">@machine.Name</option>
+                    <MudSelectItem T="string" Value="@machine.Session.Address">@machine.Name</MudSelectItem>
                 }
-            </select>
+            </MudSelect>
         }
         @if (Target.Control.Setup is { } loaded)
         {
-            <span class="muted small">@T["Setups.Page.SendTo.Loaded", loaded.Name]</span>
+            <span>@T["Setups.Page.SendTo.Loaded", loaded.Name]</span>
         }
     }
 </div>
@@ -36,4 +37,6 @@
 
     /// <summary>Another machine was chosen, by its address.</summary>
     [Parameter] public EventCallback<string?> OnChosen { get; set; }
+
+    private string NameOf(string? address) => Machines.FirstOrDefault(m => m.Session.Address == address)?.Name ?? address ?? "";
 }

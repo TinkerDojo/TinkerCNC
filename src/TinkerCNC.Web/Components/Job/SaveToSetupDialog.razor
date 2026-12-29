@@ -1,6 +1,7 @@
 @* Saving the chosen program to a setup: as a file of an existing one (which then gives it its options, or takes the
    options as set here), or as the first file of a new one. Afterwards the program's options and its setup's agree. *@
 @using TinkerCNC.Programs
+@using TinkerCNC.Web.Components.Job.Card
 @inherits JobControlComponent
 @inject SetupLibrary Library
 
@@ -11,63 +12,45 @@
     var chosen = others.FirstOrDefault(e => e.Setup.Id == _setupId) ?? others.FirstOrDefault();
 }
 <Dialog Title="@T["Setups.SaveTo.Title"]" Icon="library" OnClose="OnClose">
-    <Tools>
-        <div class="seg seg-sm">
-            <button class="@(_existing ? "active" : "")" disabled="@(others.Count == 0)" @onclick="() => _existing = true">@T["Setups.SaveTo.Existing"]</button>
-            <button class="@(_existing ? "" : "active")" @onclick="() => _existing = false">@T["Setups.NewSetup"]</button>
+    @if (chosen is not null)
+    {
+        <MudToggleGroup T="bool" @bind-Value="_existing" SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small" Outlined="true" Delimiters="true" Class="mb-4"
+                        aria-label="@T["Setups.SaveTo.Title"]">
+            <MudToggleItem Value="true" Text="@T["Setups.SaveTo.Existing"]" />
+            <MudToggleItem Value="false" Text="@T["Setups.NewSetup"]" />
+        </MudToggleGroup>
+    }
+    @if (_existing && chosen is not null)
+    {
+        <div class="setup-form">
+            <p class="muted small">@T.Html("Setups.SaveTo.Added", fileName)</p>
+            <MudSelect T="long" Value="@chosen.Setup.Id" ValueChanged="@(id => _setupId = id)" ToStringFunc="@(id => others.FirstOrDefault(e => e.Setup.Id == id)?.Setup.Name)"
+                       Label="@T["Setups.SaveTo.Setup"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                @foreach (var entry in others)
+                {
+                    <MudSelectItem T="long" @key="entry.Setup.Id" Value="@entry.Setup.Id">@entry.Setup.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudRadioGroup T="bool" @bind-Value="_storeOptions" Class="save-options" aria-label="@T["Setups.StartOptions"]">
+                <p class="save-options-head">@T["Setups.StartOptions"]</p>
+                <MudRadio T="bool" Value="false" Color="Color.Primary" UncheckedColor="Color.Default" Dense="true">
+                    <span class="save-option">@T["Setups.SaveTo.UseSetupOptions"]
+                        <span class="muted small">@T["Setups.SaveTo.UseSetupOptions.Hint", SetupTexts.Options(T, chosen.Setup.Options)]</span></span>
+                </MudRadio>
+                <MudRadio T="bool" Value="true" Color="Color.Primary" UncheckedColor="Color.Default" Dense="true">
+                    <span class="save-option">@T["Setups.SaveTo.StoreOptions"]
+                        <span class="muted small">@T["Setups.SaveTo.StoreOptions.Hint"]</span></span>
+                </MudRadio>
+            </MudRadioGroup>
+            <FormFoot Error="_error" SaveLabel="@T["Common.Save"]" Busy="Control.IsBusy" OnSave="() => SaveAsync(chosen.Setup)" OnCancel="OnClose" />
         </div>
-    </Tools>
-    <ChildContent>
-        @if (_existing && chosen is not null)
-        {
-            <div class="save-form">
-                <label class="field save-form-extra">@T["Setups.SaveTo.Setup"]
-                    <select class="input" value="@chosen.Setup.Id" @onchange="e => _setupId = long.Parse((string)e.Value!, CultureInfo.InvariantCulture)">
-                        @foreach (var entry in others)
-                        {
-                            <option value="@entry.Setup.Id">@entry.Setup.Name</option>
-                        }
-                    </select>
-                </label>
-                <div class="field save-form-extra">
-                    <span>@T["Setups.SaveTo.WhatIsSaved"]</span>
-                    <p class="hint muted">@T.Html("Setups.SaveTo.Added", fileName)</p>
-                </div>
-                <fieldset class="field save-form-extra choice-list">
-                    <legend>@T["Setups.StartOptions"]</legend>
-                    <label class="choice">
-                        <input type="radio" name="save-options" checked="@(!_storeOptions)" @onchange="() => _storeOptions = false" />
-                        <span>
-                            <b>@T["Setups.SaveTo.UseSetupOptions"]</b>
-                            <small>@T["Setups.SaveTo.UseSetupOptions.Hint", SetupTexts.Options(T, chosen.Setup.Options)]</small>
-                        </span>
-                    </label>
-                    <label class="choice">
-                        <input type="radio" name="save-options" checked="@_storeOptions" @onchange="() => _storeOptions = true" />
-                        <span>
-                            <b>@T["Setups.SaveTo.StoreOptions"]</b>
-                            <small>@T["Setups.SaveTo.StoreOptions.Hint"]</small>
-                        </span>
-                    </label>
-                </fieldset>
-                <div class="save-form-foot">
-                    @if (_error is not null)
-                    {
-                        <span class="hint err">@T[_error]</span>
-                    }
-                    <span class="spacer"></span>
-                    <button class="btn btn-sm btn-primary" data-default disabled="@Control.IsBusy" @onclick="() => SaveAsync(chosen.Setup)">@T["Common.Save"]</button>
-                    <button class="btn btn-sm btn-ghost" @onclick="OnClose">@T["Common.Cancel"]</button>
-                </div>
-            </div>
-        }
-        else
-        {
-            <p class="muted small">@T.Html("Setups.SaveTo.NewHint", fileName)</p>
-            <SetupNameForm Name="@Path.GetFileNameWithoutExtension(fileName)" SaveLabel="@(Texts.Of("Setups.Create"))" Busy="Control.IsBusy"
-                           Save="(name, notes) => Control.SaveAsNewSetup(name, notes)" OnSaved="CreatedAsync" OnCancel="OnClose" />
-        }
-    </ChildContent>
+    }
+    else
+    {
+        <p class="muted small mb-4">@T.Html("Setups.SaveTo.NewHint", fileName)</p>
+        <SetupNameForm Name="@Path.GetFileNameWithoutExtension(fileName)" SaveLabel="@(Texts.Of("Setups.Create"))" Busy="Control.IsBusy"
+                       Save="(name, notes) => Control.SaveAsNewSetup(name, notes)" OnSaved="CreatedAsync" OnCancel="OnClose" />
+    }
 </Dialog>
 
 @code {

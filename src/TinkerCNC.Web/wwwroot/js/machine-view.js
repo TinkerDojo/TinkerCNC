@@ -7,9 +7,6 @@ import { MachineScene, StockBlock } from './machine-scene.js';
 import { createHead } from './toolpath-view.js';
 import { uiText } from './ui-texts.js';
 
-// As in app.css: the stage, and its dark theme's blue (--info) and green (--ok).
-const COLORS = { background: 0x171a30, job: 0x8fb3ff, target: 0x46d39a };
-
 export function createMachineView(container) {
     try {
         return new MachineView(container);
@@ -22,9 +19,12 @@ export function createMachineView(container) {
 class MachineView {
     constructor(container) {
         this.container = container;
+        // the look's dark tones, as the map has them (the container is .on-dark, css/controls.css)
+        const style = getComputedStyle(container);
+        const color = name => style.getPropertyValue(name).trim();
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.setPixelRatio(window.devicePixelRatio);
-        this.renderer.setClearColor(COLORS.background);
+        this.renderer.setClearColor(color('--bg'));
         container.appendChild(this.renderer.domElement);
 
         this.scene = new THREE.Scene();
@@ -43,11 +43,11 @@ class MachineView {
         this.scene.add(this.head);
         this.origin = new THREE.AxesHelper(30);
         this.scene.add(this.origin);
-        this.job = new THREE.Box3Helper(new THREE.Box3(), COLORS.job);
+        this.job = new THREE.Box3Helper(new THREE.Box3(), color('--info'));
         this.scene.add(this.job);
         this.stock = new StockBlock(this.scene);
         this.target = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12),
-            new THREE.MeshBasicMaterial({ color: COLORS.target, transparent: true, opacity: 0.7 }));
+            new THREE.MeshBasicMaterial({ color: color('--ok'), transparent: true, opacity: 0.7 }));
         this.scene.add(this.target);
 
         this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -88,7 +88,7 @@ class MachineView {
         if (!box) return;
         const centre = box.getCenter(new THREE.Vector3());
         const radius = box.getSize(new THREE.Vector3()).length() / 2;
-        this.camera.position.copy(centre).add(new THREE.Vector3(0.6, -1.2, 0.9).normalize().multiplyScalar(radius * 2.4));
+        this.camera.position.copy(centre).add(new THREE.Vector3(0.6, -1.2, 0.9).normalize().multiplyScalar(radius * 2.8));
         this.camera.near = radius / 100;
         this.camera.far = radius * 20;
         this.camera.updateProjectionMatrix();

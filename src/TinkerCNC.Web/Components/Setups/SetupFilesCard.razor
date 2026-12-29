@@ -1,68 +1,88 @@
-@* A setup's files on its page: each with its actions, adding more, and queueing all of them at once. *@
+@* A setup's files on its page: each with its actions, adding more, and queueing all of them at once. Deleted ones
+   stand folded away at the end. *@
 @using TinkerCNC.Programs
 @inject SetupLibrary Library
 @inject Toasts Toasts
 
 @{
     var locked = Entry.Setup.IsDeleted;
-    var files = Entry.Files.Where(f => _showDeleted || !f.File.IsDeleted).ToList();
-    var queueable = Entry.Files.Where(f => !f.File.IsDeleted && !f.FileMissing).ToList();
+    var files = Entry.Files.Where(f => !f.File.IsDeleted).ToList();
+    var deleted = Entry.Files.Where(f => f.File.IsDeleted).ToList();
+    var queueable = files.Where(f => !f.FileMissing).ToList();
 }
-<section class="card">
-    <div class="card-head">
-        <h2><Icon Name="file" /> @T["Setups.Files"] <span class="count">@Entry.Files.Count(f => !f.File.IsDeleted)</span></h2>
-        <div class="head-tools">
-            @if (Entry.Files.Any(f => f.File.IsDeleted))
-            {
-                <label class="check small"><input type="checkbox" @bind="_showDeleted" /> @T["Setups.List.ShowDeleted"]</label>
-            }
-            @if (!locked)
-            {
-                <label class="btn btn-sm file-btn @(_runner.Busy ? "disabled" : "")" title="@T["Setups.Item.AddFilesHint"]">
-                    <BusyIcon Name="plus" Busy="_runner.Busy" /> @(_runner.Busy ? T["Setups.Local.Reading"] : T["Setups.Item.AddFiles"])
-                    <InputFile OnChange="AddFilesAsync" accept="@ProgramFiles.Accept" multiple disabled="@_runner.Busy" />
-                </label>
-            }
-        </div>
-    </div>
-
-    @if (files.Count == 0)
-    {
-        <p class="muted small">@(locked ? T["Setups.Item.NoFiles"] : T["Setups.Item.NoFilesHint"])</p>
-    }
-    else
-    {
-        <div class="file-list">
+<Section Title="@T["Setups.Files"]" Icon="@AppIcons.Program" Class="setup-card" Flush="true">
+    <Beside>
+        @if (files.Count > 0)
+        {
+            <span class="count">@files.Count</span>
+        }
+    </Beside>
+    <Actions>
+        @if (!locked && files.Count > 0)
+        {
+            @AddButton
+        }
+    </Actions>
+    <ChildContent>
+        <FilePick @ref="_pick" Multiple="true" OnChosen="AddFilesAsync" />
+        @if (_runner.Error is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(_ => _runner.Clear())" Class="setup-alert">@T[error]</MudAlert>
+        }
+        @if (files.Count == 0)
+        {
+            <Empty Icon="@AppIcons.Program" Title="@T["Setups.Item.NoFiles"]" Text="@(locked ? null : T["Setups.Files.Empty"])">
+                @if (!locked)
+                {
+                    @AddButton
+                }
+            </Empty>
+        }
+        <div class="setup-files">
             @foreach (var file in files)
             {
                 <SetupFileRow Entry="file" Target="Target" Locked="locked" OnOpen="OnOpen" @key="file.File.Id" />
             }
         </div>
-    }
 
-    @if (!locked && queueable.Count > 1)
-    {
-        <div class="queue-all">
-            <span class="small">@T.Count("Setups.Files.QueueAll", queueable.Count)</span>
-            <label class="inline-field">@T["Job.QueueAdd.Runs"] <input class="input mono" type="number" min="1" max="@JobQueue.MaxRepeat" @bind="_repeat" /></label>
-            <button class="btn btn-sm" disabled="@(Target is null)" title="@(Target is null ? T["Setups.Page.NoMachine.Short"] : T["Setups.Files.QueueAll.Hint"])"
-                    @onclick="() => _runner.Run(() => QueueAll(queueable))">
-                <Icon Name="queue" /> @T["Setups.Files.QueueAll.Button"]
-            </button>
-        </div>
-    }
-    @if (_runner.Error is { } error)
-    {
-        <p class="hint err">@T[error]</p>
-    }
-</section>
+        @if (!locked && queueable.Count > 1)
+        {
+            <div class="setup-queue-all">
+                <NumberField @bind-Value="_repeat" Step="1" Min="1" Max="JobQueue.MaxRepeat" Spin="true" Label="@T["Job.QueueAdd.Runs"]" Class="setup-runs" />
+                <MudTooltip Text="@(Target is null ? T["Setups.Page.NoMachine.Short"] : T["Setups.Files.QueueAll.Hint"])">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Queue" Disabled="@(Target is null || _repeat is < 1 or > JobQueue.MaxRepeat)" OnClick="@(() => _runner.Run(() => QueueAll(queueable)))">
+                        @T.Count("Setups.Files.QueueAll", queueable.Count)
+                    </MudButton>
+                </MudTooltip>
+            </div>
+        }
+        @if (deleted.Count > 0)
+        {
+            <div class="setup-bin">
+                <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@AppIcons.Named(_showDeleted ? "down" : "right")" OnClick="@(() => _showDeleted = !_showDeleted)" aria-expanded="@(_showDeleted ? "true" : "false")">
+                    @T["Setups.Files.Deleted"] <span class="count">@deleted.Count</span>
+                </MudButton>
+            </div>
+            @if (_showDeleted)
+            {
+                <div class="setup-files">
+                    @foreach (var file in deleted)
+                    {
+                        <SetupFileRow Entry="file" Locked="locked" @key="file.File.Id" />
+                    }
+                </div>
+            }
+        }
+    </ChildContent>
+</Section>
 
 @code {
     private readonly ActionRunner _runner = new();
+    private FilePick _pick = default!;
     private bool _showDeleted;
     private int _repeat = 1;
 
-    /// <summary>The setup with all its files, deleted ones included (shown when asked for).</summary>
+    /// <summary>The setup with all its files, deleted ones included.</summary>
     [Parameter, EditorRequired] public SetupEntry Entry { get; set; } = default!;
 
     /// <summary>The machine the files are opened and queued on; null without a connected one.</summary>
@@ -71,6 +91,13 @@
     /// <summary>Opening a file on the machine was asked for.</summary>
     [Parameter] public EventCallback<SetupFile> OnOpen { get; set; }
 
+    /// <summary>In the card's head, or where the files will be while there are none.</summary>
+    private RenderFragment AddButton => @<MudTooltip Text="@T["Setups.Item.AddFilesHint"]">
+        <BusyButton Size="Size.Small" Icon="@Icons.Material.Outlined.Add" Busy="_runner.Busy" OnClick="@(() => _pick.OpenAsync())">
+            @(_runner.Busy ? T["Setups.Local.Reading"] : T["Setups.Item.AddFiles"])
+        </BusyButton>
+    </MudTooltip>;
+
     private async Task AddFilesAsync(InputFileChangeEventArgs e)
     {
         var added = 0;
@@ -78,7 +105,7 @@
         {
             foreach (var file in await ProgramFiles.ReadAllAsync(e))
             {
-                Library.AddFile(Entry.Setup.Id, file.Name, file.Content);
+                await Task.Run(() => Library.AddFile(Entry.Setup.Id, file.Name, file.Content));
                 added++;
             }
         });
@@ -89,8 +116,7 @@
     private void QueueAll(IReadOnlyList<SetupFileEntry> files)
     {
         var machine = Target ?? throw new LocalizedException(Texts.Of("Setups.Page.NoMachine.Short"));
-        var repeat = Math.Clamp(_repeat, 1, JobQueue.MaxRepeat);
-        foreach (var file in files) machine.Queue.AddSetupFile(file.File.Id, repeat);
-        Toasts.Done(Texts.OfCount("Setups.Toast.AllQueuedOn", files.Count * repeat, machine.Name));
+        foreach (var file in files) machine.Queue.AddSetupFile(file.File.Id, _repeat);
+        Toasts.Done(Texts.OfCount("Setups.Toast.AllQueuedOn", files.Count * _repeat, machine.Name));
     }
 }

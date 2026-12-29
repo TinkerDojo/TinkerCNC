@@ -108,6 +108,32 @@ measured times), `NotificationCenter`, `CameraService`. `HostServices.AddTinkerC
 - **Storage.** One SQLite file (`tinkercnc.db`) with a single ordered migration list in `AppDatabase`; files are
   referenced by name relative to the data folder so the folder can move; deletions are soft.
 
+## The dashboard's pages
+
+The dashboard is built from [MudBlazor](https://mudblazor.com) components (buttons, fields, menus, dialogs, tabs,
+drawers), shipped with the app like the typeface: nothing is loaded from the internet. A page says what it shows
+and forwards actions; machine logic stays in Host and Core.
+
+- **The frame** is `Components/Layout/MainLayout.razor`: the top bar, the list of pages (`NavList`), the place of
+  the side panels at the right, the bell (`NotificationBell`), the settings as a dialog (`SettingsDialog` with its
+  parts in `Layout/Settings`) and the toasts. A page brings its side panels along with `SidePanels` / `SidePanel`;
+  the scoped `Frame` service says which one is open and asks for the settings. `wwwroot/js/frame.js` keeps what the
+  browser remembers (the look, the folded list, the open panel).
+- **Shared pieces** are in `Components/Shared`: `PageHead`, `Section` (a card with icon, title, pill and tools),
+  `Dialog` (rendered while a page shows it: `@if (...) { <Dialog ...> }`), `BusyButton` and `BusyIcon`, `Pill`,
+  `StateBadge`, `MoreMenu` with `MenuAction`, `Empty`. Use them before writing a new one, and a MudBlazor component
+  before a hand-built control.
+- **Looks.** `Components/Shared/Look.cs` defines the five looks, each with a light and a dark palette;
+  `LookStyle.razor` hands the chosen one to MudBlazor and to the style sheets as variables, and `Appearance` keeps
+  the browser's choice in a cookie. Colours in a style sheet or a script come from those variables
+  (`var(--mud-palette-...)`, and the app's own in `wwwroot/app.css`), never as fixed values, so that every look
+  and both modes work; `LookTests` checks the contrast of each look.
+- **What stays dark** in every look (camera, 3D views, timeline, console, G-code) carries the class `on-dark` and
+  uses the `--stage-*` variables.
+- **Style sheets**: `wwwroot/app.css` holds what every page shares (variables, page, cards, sections, pills,
+  states, dialogs); `wwwroot/css/` has one sheet per area (`frame`, `settings`, `machines`, `machine`, `controls`,
+  `job`, `run`, `queue`, `setups`). Check a change in a light and a dark look and at a phone's width.
+
 ## Translations
 
 Every word the dashboard shows lives in one JSON file per language: `en.json` (English, also the fallback),
@@ -146,6 +172,8 @@ for translators and is not shown.
 - `TranslationTests` fail when a language misses a key, a translation has other placeholders than the English text,
   the code names a key that does not exist, or a key is no longer used. Keys must be written literally
   (`T["Category.Name"]`), so the test can find them.
+- French texts have a no-break space (U+00A0) before `:`, `;`, `?` and `!` and inside « », so that a line never
+  begins with the mark (the tests check it); the dashboard's texts have one on both sides of `×` ("5 × 5") too.
 - A new language: add it to `UiLanguages.All` and add a translated `<code>.json` next to every `en.json` (the tests
   list what is missing once it is in `TranslationTests.Languages`).
 
@@ -153,5 +181,5 @@ for translators and is not shown.
 
 The dashboard can be driven with Playwright (Chromium) against the simulator for screenshots and smoke tests: start
 the simulator with `--job`, start the dashboard, open `/`, click **Connect** on the simulated machine, and wait for
-the state badge to show `Run`. The screenshots and the demo GIF in `docs/images` were made this way (the GIF from the browser's screencast
-frames, encoded in the browser with gifenc).
+the state badge to show `Run`. The screenshots and the demo GIF in `docs/images` were made in a headless browser
+against the simulator at `--speed 2` (the GIF from single pictures, with a drawn pointer, put together with ffmpeg).

@@ -1,6 +1,7 @@
 @* The program chosen to start: the setup it runs with (and that setup's other files, to go on to the next piece),
    where it comes from, its size, and saving it to a setup. *@
 @using TinkerCNC.Programs
+@using TinkerCNC.Web.Components.Job.Card
 @inherits JobControlComponent
 @inject SetupLibrary Library
 @inject Toasts Toasts
@@ -9,63 +10,64 @@
     if (Control.Program is not { } program) return; // forgotten meanwhile (here or in another window); the card takes this away next
     var setup = Control.Setup;
     var files = setup is null ? [] : FilesOf(setup);
+    // A setup's own file, whole: the setup above says where it comes from. A part of it, or a file beside the setup's, does not.
+    var known = Control.SetupFile is not null && program.Source.FileName == Control.WholeFileName;
 }
-<div class="program-box">
+<div class="item program">
     @if (setup is not null)
     {
         <SetupBar Session="Session" FileCount="files.Count" />
     }
     <div class="program-strip">
-        <div class="program-id">
-            @if (setup is null)
-            {
-                <Icon Name="file" Size="20" />
-            }
-            <div class="program-text">
-                @if (setup is null)
-                {
-                    <div class="program-name">@program.Source.FileName</div>
-                }
-                else
+        <div class="program-words">
+            <div class="program-id">
+                @if (files.Count > (Control.SetupFile is null ? 0 : 1))
                 {
                     <SetupFileSwitcher Files="files" Current="Control.SetupFile" FileName="@program.Source.FileName" Busy="Control.IsBusy" OnPick="SwitchAsync" />
                 }
-                <div class="muted small">@T[program.Source.Describe()]</div>
+                else
+                {
+                    <span class="program-name mono">@program.Source.FileName</span>
+                }
+                @if (setup is null)
+                {
+                    <Pill title="@T["Setups.Program.SaveToHint"]">@T["Setups.Program.NoSetup"]</Pill>
+                }
+                else if (Control.SetupFile is null)
+                {
+                    <Pill title="@T["Setups.Program.OneOffHint"]">@T["Setups.Program.OneOff"]</Pill>
+                }
             </div>
-        </div>
-        <div class="program-facts">
-            @if (program.Bounds is { } b)
+            <ProgramFacts Program="program" />
+            @if (!known)
             {
-                <span class="tag mono" title="@T["Setups.Program.SizeHint"]">@Mm(b.Width) × @Mm(b.Depth) × @Mm(b.MaxZ - b.MinZ) mm</span>
-                <span class="tag mono" title="@T["Setups.Program.CornerHint"]">@T["Setups.Program.Corner", Mm(b.MinX), Mm(b.MinY)]</span>
-            }
-            <span class="tag">@T.Count("Setups.Program.Operations", program.Analysis.Segments.Count)</span>
-            @if (Job.Timeline is { } timeline)
-            {
-                <span class="tag" title="@T["Setups.Program.TimeHint"]"><Icon Name="stopwatch" Size="12" /> @TimeFormat.Duration(timeline.TotalSeconds)</span>
+                <p class="program-from muted small">@T[program.Source.Describe()]</p>
             }
         </div>
         <div class="program-save">
-            @if (setup is not null && Control.SetupFile is null)
+            @if (setup is null)
             {
-                <span class="tag" title="@T["Setups.Program.OneOffHint"]">@T["Setups.Program.OneOff"]</span>
-                <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Program.KeepHint"]" @onclick="() => Keep(setup)">
-                    <Icon Name="plus" /> @T["Setups.Program.Keep"]
-                </button>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Setup" Disabled="@Control.IsBusy" title="@T["Setups.Program.SaveToHint"]"
+                           OnClick="() => _dialog = true">@T["Setups.Program.SaveTo"]</MudButton>
             }
-            <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Setups.Program.SaveToHint"]" @onclick="() => _dialog = true">
-                <Icon Name="library" /> @(setup is null ? T["Setups.Program.SaveTo"] : T["Setups.Program.SaveToOther"])
-            </button>
+            else
+            {
+                @if (Control.SetupFile is null)
+                {
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Named("plus")" Disabled="@Control.IsBusy" title="@T["Setups.Program.KeepHint"]"
+                               OnClick="() => Keep(setup)">@T["Setups.Program.Keep"]</MudButton>
+                }
+                <MoreMenu What="@program.Source.FileName" Disabled="@Control.IsBusy">
+                    <MenuAction Icon="@AppIcons.Setup" OnClick="() => _dialog = true">@T["Setups.Program.SaveToOther"]</MenuAction>
+                </MoreMenu>
+            }
         </div>
     </div>
+    <Refusal Error="_runner.Error" OnClose="_runner.Clear" />
 </div>
 @if (_dialog)
 {
     <SaveToSetupDialog Session="Session" OnClose="() => _dialog = false" />
-}
-@if (_runner.Error is { } error)
-{
-    <p class="hint err">@T[error]</p>
 }
 
 @code {
@@ -105,6 +107,4 @@
     {
         if (_runner.Run(() => Control.SaveToSetup(setup.Id, storeOptions: false))) Toasts.Done(Texts.Of("Setups.Toast.SavedTo", setup.Name));
     }
-
-    private static string Mm(double value) => StartOptionsText.Mm(value);
 }

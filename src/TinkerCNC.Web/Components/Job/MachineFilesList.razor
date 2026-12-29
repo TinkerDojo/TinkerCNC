@@ -1,71 +1,56 @@
 @* The programs folder on the machine; choosing a file downloads it to analyse it. *@
 @using TinkerCNC.Transfer
+@using TinkerCNC.Web.Components.Job.Card
 @inherits JobControlComponent
 
-<div class="list-tools">
-    <input class="input list-search" placeholder="@T["Setups.Machine.Filter"]" @bind="_filter" @bind:event="oninput" />
-    <span class="muted small mono">@RemotePath.GCodeDirectory</span>
+<div class="pick-tools">
+    <FilterField Label="@T["Setups.Machine.Filter"]" @bind-Value="_filter" AutoFocus="AutoFocus" />
     <span class="spacer"></span>
-    <button class="btn btn-sm btn-ghost" disabled="@(!Connected || Control.ListingFiles)" title="@T["Setups.Machine.RefreshHint"]" @onclick="RefreshAsync">
-        @if (Control.ListingFiles)
-        {
-            <span class="spinner"></span>
-        }
-        else
-        {
-            <Icon Name="refresh" />
-        }
-        @T["Common.Refresh"]
-    </button>
+    <span class="muted small mono">@RemotePath.GCodeDirectory</span>
+    <BusyButton Variant="Variant.Text" Size="Size.Small" Icon="@AppIcons.Named("refresh")" Busy="Control.ListingFiles" Disabled="@(!Connected)" title="@T["Setups.Machine.RefreshHint"]"
+                OnClick="RefreshAsync">@T["Common.Refresh"]</BusyButton>
 </div>
 
+<Refusal Error="Error" Class="mb-3" />
 @if (!Connected)
 {
-    <p class="muted small pad">@T["Setups.Machine.NotConnected"]</p>
+    <Empty Inline="true" Icon="@AppIcons.Disconnect" Text="@T["Setups.Machine.NotConnected"]" />
 }
 else if (Control.MachineFiles is not { } files)
 {
-    <p class="muted small pad">@T["Setups.Machine.Listing"]</p>
+    @if (Error is null)
+    {
+        <p class="muted small" role="status">@T["Setups.Machine.Listing"]</p>
+    }
 }
 else
 {
     var shown = files.Where(Matches).ToList();
-    <div class="pick-list">
-        @if (shown.Count == 0)
-        {
-            <p class="muted small pad">@(files.Count == 0 ? T["Setups.Machine.NoFiles", RemotePath.GCodeDirectory] : T["Setups.Machine.NoMatch"])</p>
-        }
+    @if (shown.Count == 0)
+    {
+        <Empty Inline="true" Icon="@(files.Count == 0 ? AppIcons.Program : AppIcons.Named("search"))"
+               Text="@(files.Count == 0 ? T["Setups.Machine.NoFiles", RemotePath.GCodeDirectory] : T["Setups.Machine.NoMatch"])" />
+    }
+    <div class="pick-lines">
         @foreach (var file in shown)
         {
             var path = RemotePath.Combine(RemotePath.GCodeDirectory, file.Name);
-            <button class="pick-row @(IsChosen(path) ? "active" : "")" disabled="@Control.IsBusy" title="@T["Setups.Machine.Choose", file.Name]" @onclick="() => ChooseAsync(path)">
-                <span class="pick-name mono">@file.Name</span>
-                <span class="muted small">@ProgramFiles.Size(file.Size)</span>
-                <span class="muted small pick-date">@(file.Modified is { } modified ? DateText.Of(T, modified) : "")</span>
-                <span class="pick-go"><BusyIcon Name="check" Busy="_runner.IsBusy(path)" /> @(_runner.IsBusy(path) ? T["Setups.File.Loading"] : T["Setups.File.Load"])</span>
-            </button>
+            <FileLine @key="path" Name="@file.Name" Size="file.Size" About="@(file.Modified is { } modified ? DateText.Of(T, modified) : null)" Active="IsChosen(path)"
+                      Busy="_runner.IsBusy(path)" Disabled="Control.IsBusy" Hint="@T["Setups.Machine.Choose", file.Name]" OnPick="() => ChooseAsync(path)" />
         }
     </div>
-}
-
-@if (Control.Phase == JobControlPhase.Loading && Control.Download is { } dl)
-{
-    <div class="download" role="status">
-        <span class="muted small">@T["Setups.Machine.Reading", Math.Floor(dl.Fraction * 100).ToString("0", CultureInfo.InvariantCulture)]</span>
-        <div class="bar"><div style="width:@((dl.Fraction * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></div></div>
-    </div>
-}
-@if ((Control.LastError ?? _runner.Error) is { } error)
-{
-    <p class="hint err">@T[error]</p>
 }
 
 @code {
     private readonly ActionRunner _runner = new();
     private string _filter = "";
+    private bool _chose; // an error the machine kept from before (a start that failed) is not this list's
 
     /// <summary>A file was chosen and read; its name.</summary>
     [Parameter] public EventCallback<string> OnPicked { get; set; }
+
+    /// <summary>The cursor stands in the filter when the list opens.</summary>
+    [Parameter] public bool AutoFocus { get; set; }
 
     protected override void OnInitialized()
     {
@@ -74,12 +59,15 @@ else
 
     private Task RefreshAsync() => _runner.RunAsync(Control.RefreshFilesAsync);
 
+    private Text? Error => (_chose ? Control.LastError : null) ?? _runner.Error;
+
     private bool Matches(RemoteEntry file) => file.Name.Contains(_filter.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private bool IsChosen(string path) => Control.Program?.Source is MachineProgram { MachinePath: var p } && p == path;
 
     private async Task ChooseAsync(string path)
     {
+        _chose = true;
         var done = await _runner.RunAsync(() => Control.LoadFromMachineAsync(path), path);
         if (done && Control.LastError is null) await OnPicked.InvokeAsync(RemotePath.FileName(path));
     }

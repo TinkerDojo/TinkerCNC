@@ -1,0 +1,51 @@
+@* The side panels a page brings along. Each SidePanel inside adds a button to the bar at the top; pressing it opens
+   that panel at the right (one at a time): beside the page where the window is wide enough for both, over it where
+   not. All start closed; a panel that was open when the page was left opens again when one comes back. *@
+@implements IDisposable
+@inject Frame Frame
+
+<CascadingValue Value="this" IsFixed="true">
+    @ChildContent
+</CascadingValue>
+
+<SectionContent SectionName="@BarTools">
+    <div class="bar-group panels" role="group" aria-label="@T["Shared.Panels.Label"]">
+        @foreach (var panel in _panels)
+        {
+            var open = panel.Key == Frame.Panel;
+            <MudTooltip Text="@panel.Title" Disabled="@open" @key="panel.Key">
+                <MudIconButton Icon="@AppIcons.Named(panel.Icon)" Color="Color.Inherit" Class="@(open ? "pressed" : null)" OnClick="@(() => Frame.Toggle(panel.Key))"
+                               aria-label="@panel.Title" aria-pressed="@(open ? "true" : "false")" data-panel="@panel.Key" />
+            </MudTooltip>
+        }
+    </div>
+</SectionContent>
+
+@code {
+    /// <summary>Where the frame shows the buttons of a page's panels, and where the open panel (MainLayout).</summary>
+    public const string BarTools = "bar-tools", Place = "side-panel";
+
+    private readonly List<SidePanel> _panels = new();
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized() => Frame.Changed += Redraw;
+
+    internal void Register(SidePanel panel)
+    {
+        _panels.Add(panel);
+        Frame.Offer(panel.Key);
+        StateHasChanged();
+    }
+
+    internal void Unregister(SidePanel panel) => _panels.Remove(panel);
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Frame.Changed -= Redraw;
+        Frame.Withdraw(_panels.Select(panel => panel.Key).ToList());
+        _panels.Clear();
+    }
+}

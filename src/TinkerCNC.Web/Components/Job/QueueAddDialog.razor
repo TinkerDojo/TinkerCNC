@@ -1,93 +1,86 @@
 @* Adding to the queue: a setup, which of its files, files from this computer, and how often each runs. The ticks
    are those of the setup shown: choosing another setup starts them anew. *@
 @using TinkerCNC.Programs
+@using TinkerCNC.Web.Components.Job.Queue
 @inherits JobControlComponent
 @inject SetupLibrary Library
 
-@{ var setups = Library.List(includeDeleted: false); }
-<Dialog Title="@T["Job.QueueAdd.Title"]" Icon="queue" Class="dialog-wide" OnClose="OnClose">
+@{
+    var setups = Library.List(includeDeleted: false);
+    var setup = setups.FirstOrDefault(s => s.Setup.Id == _setupId) ?? setups.FirstOrDefault();
+}
+<Dialog Title="@T["Job.QueueAdd.Title"]" Icon="queue" Wide="true" OnClose="OnClose">
     <ChildContent>
-        @if (setups.Count == 0)
+        @if (setup is null)
         {
-            <p class="muted">@T["Job.QueueAdd.NoSetups"]</p>
+            <Empty Icon="@AppIcons.Setup" Title="@T["Setups.List.Empty.Title"]" Text="@T["Job.QueueAdd.NoSetups"]">
+                <MudButton Variant="Variant.Outlined" Href="@SetupLinks.List">@T["Setups.Page.Title"]</MudButton>
+            </Empty>
         }
         else
         {
-            var setup = setups.FirstOrDefault(s => s.Setup.Id == _setupId) ?? setups[0];
-            <div class="save-form">
-                <label class="field">@T["Job.QueueAdd.Setup"]
-                    <select class="input" @bind="_setupId" @bind:after="_ticked.Clear">
-                        @foreach (var s in setups)
-                        {
-                            <option value="@s.Setup.Id">@s.Setup.Name</option>
-                        }
-                    </select>
-                </label>
-                <label class="field">@T["Job.QueueAdd.Runs"]
-                    <input class="input mono" type="number" min="1" max="@JobQueue.MaxRepeat" @bind="_repeat" />
-                </label>
-                <div class="field save-form-extra">
-                    <span>@T["Job.QueueAdd.SetupFiles"]</span>
-                    @if (setup.Files.Count == 0)
+            <div class="queue-add">
+                <MudSelect T="long" Value="@setup.Setup.Id" ValueChanged="Choose" ToStringFunc="@(id => setups.FirstOrDefault(s => s.Setup.Id == id)?.Setup.Name ?? "")" Label="@T["Job.QueueAdd.Setup"]"
+                           Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var s in setups)
                     {
-                        <p class="hint muted">@T["Job.QueueAdd.NoFiles"]</p>
+                        <MudSelectItem T="long" Value="@s.Setup.Id">@s.Setup.Name</MudSelectItem>
                     }
-                    else
-                    {
-                        <div class="queue-pick">
-                            @foreach (var file in setup.Files)
-                            {
-                                var f = file.File;
-                                <label class="check @(file.FileMissing ? "disabled" : "")">
-                                    <input type="checkbox" checked="@_ticked.Contains(f.Id)" disabled="@file.FileMissing" @onchange="ev => Tick(f.Id, ev.Value is true)" />
-                                    <span class="mono">@f.OriginalFileName</span>
-                                    @if (file.FileMissing)
-                                    {
-                                        <span class="tag tag-err">@T["Job.FileMissing"]</span>
-                                    }
-                                </label>
-                            }
-                            <button class="btn btn-sm btn-ghost" @onclick="() => TickAll(setup)">@(_ticked.Count == setup.Files.Count(x => !x.FileMissing) ? T["Job.QueueAdd.TickNone"] : T["Job.QueueAdd.TickAll"])</button>
-                        </div>
-                    }
-                </div>
-                <div class="field save-form-extra">
-                    <span>@T["Job.QueueAdd.LocalFiles"]</span>
-                    <ChosenFilesList Files="_files" OnChanged="files => _files = files" />
-                </div>
-                <div class="save-form-foot">
-                    @if (_error is not null)
-                    {
-                        <span class="hint err">@T[_error]</span>
-                    }
-                    else
-                    {
-                        <span class="muted small">@Summary()</span>
-                    }
-                    <span class="spacer"></span>
-                    <button class="btn btn-sm btn-primary" data-default disabled="@(_ticked.Count + _files.Count == 0)" @onclick="() => AddAsync(setup.Setup.Id)">
-                        <Icon Name="plus" /> @T["Job.QueueAdd.Add"]
-                    </button>
-                    <button class="btn btn-sm btn-ghost" @onclick="OnClose">@T["Common.Cancel"]</button>
-                </div>
+                </MudSelect>
+                <NumberField @bind-Value="_repeat" Step="1" Min="1" Max="JobQueue.MaxRepeat" Spin="true" Label="@T["Job.QueueAdd.Runs"]" />
             </div>
+            <MudTabs Class="page-tabs" Elevation="0" Rounded="false" Color="Color.Transparent" SliderColor="Color.Secondary" MinimumTabWidth="0" KeepPanelsAlive="true" aria-label="@T["Setups.Files"]">
+                <MudTabPanel Text="@T["Job.QueueAdd.SetupFiles"]" BadgeData="@Number(_ticked.Count)" BadgeColor="Color.Dark">
+                    <QueuePick Files="setup.Files" Ticked="_ticked" OnTick="tick => Tick(tick.Id, tick.On)" OnTickAll="() => TickAll(setup)" />
+                </MudTabPanel>
+                <MudTabPanel Text="@T["Setups.Picker.Computer"]" BadgeData="@Number(_files.Count)" BadgeColor="Color.Dark">
+                    <p class="muted small queue-add-about">@T["Job.QueueAdd.LocalFiles"]</p>
+                    <ChosenFilesList Files="_files" OnChanged="files => _files = files" />
+                </MudTabPanel>
+            </MudTabs>
+            @if (_runner.Error is { } error)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(_ => _runner.Clear())">@T[error]</MudAlert>
+            }
         }
     </ChildContent>
+    <Footer>
+        @if (setup is not null)
+        {
+            <span class="queue-add-sum" role="status">@Summary()</span>
+            <MudButton Variant="Variant.Text" OnClick="OnClose">@T["Common.Cancel"]</MudButton>
+            <BusyButton Variant="Variant.Filled" Color="Color.Primary" Icon="@Icons.Material.Outlined.Add" Busy="_runner.Busy" Disabled="@(Chosen == 0 || !RunsFit)" OnClick="@(() => AddAsync(setup))" data-default>
+                @(Chosen == 0 ? T["Common.Add"] : T.Count("Job.QueueAdd.AddCount", Chosen))
+            </BusyButton>
+        }
+    </Footer>
 </Dialog>
 
 @code {
     private readonly HashSet<long> _ticked = [];
+    private readonly ActionRunner _runner = new();
     private IReadOnlyList<ChosenFile> _files = [];
     private long _setupId;
     private int _repeat = 1;
-    private Text? _error;
 
     [Parameter] public EventCallback OnClose { get; set; }
 
     [Inject] private Toasts Toasts { get; set; } = default!;
 
+    /// <summary>How many files are to be queued, of the setup and from this computer.</summary>
+    private int Chosen => _ticked.Count + _files.Count;
+
+    /// <summary>The queue takes that many runs; if not, the field says so.</summary>
+    private bool RunsFit => _repeat is >= 1 and <= JobQueue.MaxRepeat;
+
     protected override void OnInitialized() =>
         _setupId = Control.Setup?.Id ?? Library.List(includeDeleted: false).FirstOrDefault()?.Setup.Id ?? 0;
+
+    private void Choose(long setupId)
+    {
+        _setupId = setupId;
+        _ticked.Clear();
+    }
 
     private void Tick(long fileId, bool on)
     {
@@ -102,28 +95,38 @@
         else foreach (var id in all) _ticked.Add(id);
     }
 
-    private string Summary()
-    {
-        var files = _ticked.Count + _files.Count;
-        var runs = files * Math.Max(1, _repeat);
-        return files == 0 ? T["Job.QueueAdd.Summary.Nothing"]
-            : T["Job.QueueAdd.Summary", T.Count("Job.QueueAdd.Summary.Files", files), T.Count("Job.QueueAdd.Summary.Jobs", runs)];
-    }
+    /// <summary>A count for a tab; none is not worth a number.</summary>
+    private static object? Number(int count) => count > 0 ? count : null;
 
-    private async Task AddAsync(long setupId)
+    /// <summary>The number of jobs, where it is not the number of files that the button names.</summary>
+    private string? Summary() => Chosen == 0 ? T["Job.QueueAdd.Summary.Nothing"]
+        : RunsFit && _repeat > 1 ? T.Count("Job.QueueAdd.Summary.Jobs", Chosen * _repeat)
+        : null;
+
+    /// <summary>
+    /// Queues the files in the order shown. What is in the queue is no longer chosen, so that pressing again after a
+    /// refusal does not queue it twice.
+    /// </summary>
+    private async Task AddAsync(SetupEntry setup)
     {
-        _error = null;
-        try
+        var added = 0;
+        var done = await _runner.RunAsync(async () =>
         {
-            foreach (var id in _ticked) Queue.AddSetupFile(id, _repeat);
-            foreach (var file in _files) Queue.AddCopy(setupId, file.Name, file.Content, _repeat);
-        }
-        catch (Exception ex)
-        {
-            _error = Text.Of(ex);
-            return;
-        }
-        Toasts.Done(Texts.OfCount("Job.Toast.Queued", (_ticked.Count + _files.Count) * Math.Max(1, _repeat)));
+            foreach (var id in setup.Files.Select(f => f.File.Id).Where(_ticked.Contains).ToList())
+            {
+                await Task.Run(() => Queue.AddSetupFile(id, _repeat));
+                _ticked.Remove(id);
+                added++;
+            }
+            while (_files.FirstOrDefault() is { } file)
+            {
+                await Task.Run(() => Queue.AddCopy(setup.Setup.Id, file.Name, file.Content, _repeat));
+                _files = _files.Skip(1).ToList();
+                added++;
+            }
+        });
+        if (!done) return;
+        Toasts.Done(Texts.OfCount("Job.Toast.Queued", added * _repeat));
         await OnClose.InvokeAsync();
     }
 }

@@ -100,6 +100,20 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void A_query_takes_only_the_asked_machines_answer()
+    {
+        // The query listens on the port every machine announces itself on: another machine's datagram is not the answer.
+        Assert.True(MachineDiscovery.TryParse("Mill_A,192.168.1.42,2222,0", new IPEndPoint(IPAddress.Parse("192.168.1.42"), 3333), out var asked));
+        Assert.True(MachineDiscovery.TryParse("Mill_B,192.168.1.50,2222,0", new IPEndPoint(IPAddress.Parse("192.168.1.50"), 3333), out var other));
+        // A machine reached through another address than the one it reports still answers from the address asked.
+        Assert.True(MachineDiscovery.TryParse("Mill_C,10.0.0.7,2222,0", new IPEndPoint(IPAddress.Parse("192.168.1.42"), 3333), out var behind));
+
+        Assert.True(MachineDiscovery.IsFrom(asked!, "192.168.1.42"));
+        Assert.False(MachineDiscovery.IsFrom(other!, "192.168.1.42"));
+        Assert.True(MachineDiscovery.IsFrom(behind!, "192.168.1.42"));
+    }
+
+    [Fact]
     public async Task Machine_talks_to_a_fake_controller_over_tcp()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

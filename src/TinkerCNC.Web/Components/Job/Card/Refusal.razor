@@ -1,0 +1,16 @@
+@* Why an action did not go through, where it was started: nothing while there is nothing to say. With OnClose it can
+   be put away by hand; otherwise it goes with the next try. *@
+
+@if (Error is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="@Class" ShowCloseIcon="OnClose.HasDelegate" CloseIconClicked="@(() => OnClose.InvokeAsync())">@T[Error]</MudAlert>
+}
+
+@code {
+    [Parameter, EditorRequired] public Text? Error { get; set; }
+
+    /// <summary>It was read and put away.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+}

@@ -1,0 +1,90 @@
+/* The setups (Components/Setups, Components/Pages/Setups.razor and SetupPage.razor): the list of setups, one setup
+   with its files and options, and a setup at a glance wherever one is chosen. */
+
+/* ---------- a setup at a glance (SetupSummary): its name, its notes in one line, and the quiet facts ---------- */
+.setup-sum { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.setup-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-weight: 600; overflow-wrap: anywhere; }
+.setup-name > * { min-width: 0; }
+.setup-notes { font-size: .85rem; color: var(--mud-palette-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-matches { display: flex; align-items: center; gap: 6px; font-size: .8rem; overflow-wrap: anywhere; }
+.setup-matches > .icon { color: var(--mud-palette-text-secondary); }
+.setup-matches > .mono { min-width: 0; }
+
+/* ---------- the list of setups ---------- */
+.setup-list { overflow: hidden; }
+.setup-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 18px var(--card-pad) 14px; }
+.setup-tools .mud-input-control { margin: 0; }
+.setup-tools .setup-search { flex: 1 1 240px; max-width: 420px; }
+.setup-tools > .mud-select { flex: 0 1 180px; }
+.setup-tools .setup-deleted-too { flex: none; margin-left: auto; }
+.setup-deleted-too .mud-typography { font-size: .85rem; color: var(--mud-palette-text-secondary); }
+.setup-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; padding: 13px var(--card-pad); border-top: 1px solid var(--mud-palette-divider-light); }
+.setup-line:first-child { border-top: 0; }
+a.setup-line.setup-line { color: var(--mud-palette-text-primary); }
+a.setup-line.setup-line:hover { text-decoration: none; background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent); }
+a.setup-line.setup-line:focus-visible { outline-offset: -3px; border-radius: var(--inner-radius); }
+.setup-line.deleted .setup-name a { color: var(--mud-palette-text-secondary); }
+.setup-line > .icon { color: var(--mud-palette-text-secondary); }
+.setup-list > .setup-none { padding-left: var(--card-pad); padding-right: var(--card-pad); }
+.setup-list > .setup-none:not(.inline) { padding-top: 48px; padding-bottom: 56px; }
+.setup-list > .setup-none.inline { padding-top: 8px; padding-bottom: 20px; }
+.setup-storage { margin-top: 14px; font-size: .8rem; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+/* With room, the facts stand in columns at the right, so that the setups are compared by looking down. */
+@container (min-width: 900px) {
+    .setup-line:not(.deleted) .setup-sum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 510px); gap: 0 24px; align-items: center; }
+    .setup-line:not(.deleted) .setup-sum > * { grid-column: 1; }
+    .setup-line:not(.deleted) .setup-sum > .setup-name ~ :is(.setup-notes, .setup-matches) { margin-top: 3px; }
+    .setup-line:not(.deleted) .setup-sum > .setup-facts { grid-column: 2; grid-row: 1 / span 3; display: grid; grid-template-columns: 64px minmax(0, 1fr) 190px; gap: 0 16px; margin: 0; clip-path: none; }
+    .setup-line:not(.deleted) .setup-facts > span { padding: 0; }
+    .setup-line:not(.deleted) .setup-facts > span::before { content: none; }
+}
+
+/* A deleted setup's two ways on, and what went wrong with them below. */
+.setup-restore { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.setup-restore > .mud-alert { flex-basis: 100%; }
+
+/* ---------- the fields of a setup in a dialog ---------- */
+.setup-form { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+.setup-form .mud-input-control { margin: 0; }
+.setup-form-files { display: flex; flex-direction: column; gap: 8px; }
+.setup-form-name { font-size: .825rem; font-weight: 500; color: var(--mud-palette-text-secondary); }
+
+/* ---------- a setup's page ---------- */
+.setup-page-notes { margin-top: 6px; max-width: 80ch; white-space: pre-line; overflow-wrap: anywhere; }
+.setup-page-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.setup-page-line.setup-page-line { margin-bottom: 20px; }
+/* The machine the files are opened and queued on. */
+.setup-target { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: -4px 0 16px; font-size: .85rem; color: var(--mud-palette-text-secondary); }
+.setup-target.none { flex-wrap: nowrap; }
+.setup-target > * { min-width: 0; overflow-wrap: anywhere; }
+.setup-target-name { font-weight: 600; }
+.setup-target > .mud-select { flex: 0 1 240px; }
+.setup-target .setup-target-choice { margin: 0; }
+
+.setup-edit-on { min-width: 0; max-width: 24ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-options .muted { color: var(--mud-palette-text-secondary); }
+.setup-note { margin-top: 14px; font-size: .8rem; line-height: 1.45; color: var(--mud-palette-text-secondary); }
+.setup-alert { margin: 0 var(--card-pad) 12px; }
+
+/* The files: a line each, its name and facts at the left, what can be done with it at the right. */
+.setup-files { container-type: inline-size; }
+.setup-file { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; align-items: center; gap: 8px; padding: 11px 14px 11px var(--card-pad); border-top: 1px solid var(--mud-palette-divider-light); }
+.setup-file.loaded { background: color-mix(in srgb, var(--mud-palette-secondary) 4%, transparent); }
+.setup-file-words { min-width: 0; }
+.setup-file-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 2px; }
+.setup-file-name > * { min-width: 0; overflow-wrap: anywhere; }
+.setup-file-actions { display: flex; align-items: center; gap: 4px; }
+.setup-file:not(:has(.setup-file-more)) .setup-file-actions { grid-column: 2 / -1; }
+.setup-file-more { display: grid; place-items: center; }
+.setup-file-error { grid-column: 1 / -1; }
+.setup-queue-all { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px var(--card-pad) 16px; border-top: 1px solid var(--mud-palette-divider-light); }
+.setup-queue-all .setup-runs { flex: 0 0 150px; margin: 0; }
+.setup-bin { padding: 8px 14px; border-top: 1px solid var(--mud-palette-divider-light); }
+.setup-bin .mud-button-root { color: var(--mud-palette-text-secondary); }
+.setup-bin .count { margin-left: 8px; }
+@container (max-width: 520px) {
+    .setup-file { grid-template-columns: minmax(0, 1fr) 40px; }
+    .setup-file .setup-file-actions.setup-file-actions { grid-row: 2; grid-column: 1 / -1; }
+    .setup-line.deleted { grid-template-columns: minmax(0, 1fr); }
+    .setup-line.deleted .setup-restore { justify-content: flex-start; }
+}

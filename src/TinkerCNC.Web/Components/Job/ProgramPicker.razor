@@ -1,33 +1,24 @@
 @* Choosing a program to start: a setup's file, one on the machine, or a file from this computer. *@
 @using TinkerCNC.Programs
+@using TinkerCNC.Web.Components.Job.Card
 @inherits JobControlComponent
 
-@{ var current = Tabs.First(t => t.Key == _tab); }
-<Dialog Title="@T["Setups.Picker.Title"]" Icon="folder" Class="dialog-wide" OnClose="OnClose">
-    <Tools>
-        <div class="seg seg-sm">
-            @foreach (var tab in Tabs)
-            {
-                var t = tab;
-                <button class="@(t.Key == _tab ? "active" : "")" @onclick="() => _tab = t.Key"><Icon Name="@t.Icon" Size="14" /> @T[t.Label]</button>
-            }
-        </div>
-    </Tools>
-    <ChildContent>
-        @if (_pending is { } pending)
+<Dialog Title="@T["Setups.Picker.Title"]" Icon="folder" Wide="true" Class="program-picker" OnClose="OnClose">
+    @if (_pending is { } pending)
+    {
+        <UnsavedOptionsPrompt Control="Control" FileName="@pending.OriginalFileName" OnProceed="() => LoadAsync(pending)" OnCancel="() => _pending = null" />
+    }
+    <Refusal Error="_runner.Error" OnClose="_runner.Clear" Class="mb-3" />
+    <MudTabs Class="page-tabs" ActivePanelIndex="@Array.FindIndex(Tabs, tab => tab.Key == _tab)" ActivePanelIndexChanged="Show">
+        @foreach (var tab in Tabs)
         {
-            <UnsavedOptionsPrompt Control="Control" FileName="@pending.OriginalFileName" OnProceed="() => LoadAsync(pending)" OnCancel="() => _pending = null" />
+            <MudTabPanel @key="tab.Key" Text="@T[tab.Label]" Icon="@tab.Icon">@tab.Page(this)</MudTabPanel>
         }
-        @current.Page(this)
-        @if (Control.Phase == JobControlPhase.Loading && Control.LoadingFileName is { } loading && Control.Download is null)
-        {
-            <div class="busy-line" role="status"><span class="spinner"></span> @T["Job.Loading", loading] <span class="muted">@T["Job.Loading.Hint"]</span></div>
-        }
-        @if (_runner.Error is { } error)
-        {
-            <p class="hint err">@T[error]</p>
-        }
-    </ChildContent>
+    </MudTabs>
+    @if (Control.Phase == JobControlPhase.Loading && Control.LoadingFileName is { } loading)
+    {
+        <div class="picker-loading"><LoadingNote FileName="@loading" Download="Control.Download" /></div>
+    }
 </Dialog>
 
 @code {
@@ -35,16 +26,18 @@
 
     private static readonly TabPage[] Tabs =
     [
-        new(PickerTab.Setups, Texts.Of("Setups.Picker.Setups"), "library", p => p.SetupsPage),
-        new(PickerTab.Machine, Texts.Of("Setups.Picker.Machine"), "cnc", p => p.MachinePage),
-        new(PickerTab.Computer, Texts.Of("Setups.Picker.Computer"), "upload", p => p.ComputerPage),
+        new(PickerTab.Setups, Texts.Of("Setups.Picker.Setups"), AppIcons.Setup, p => p.SetupsPage),
+        new(PickerTab.Machine, Texts.Of("Setups.Picker.Machine"), AppIcons.Machine, p => p.MachinePage),
+        new(PickerTab.Computer, Texts.Of("Setups.Picker.Computer"), AppIcons.Named("upload"), p => p.ComputerPage),
     ];
 
     private readonly ActionRunner _runner = new();
     private PickerTab _tab;
+    private bool _opened; // the first list was shown: a tab chosen later leaves the focus where it is
     private SetupFile? _pending; // waits for the answer about the unsaved options
 
     [Inject] private Toasts Toasts { get; set; } = default!;
+    [Inject] private Frame Frame { get; set; } = default!;
 
     /// <summary>The tab to open on.</summary>
     [Parameter] public PickerTab Tab { get; set; }
@@ -52,9 +45,14 @@
 
     protected override void OnInitialized() => _tab = Tab;
 
+    /// <summary>One can type right away to find the program, except where that would bring up a keyboard over the list.</summary>
+    private bool TypeToFind => !_opened && !Frame.Touch;
+
+    private void Show(int index) => (_tab, _opened) = (Tabs[index].Key, true);
+
     private RenderFragment SetupsPage =>
-        @<SetupPickList OnPick="PickFileAsync" Busy="Control.IsBusy" ActiveSetupId="Control.Setup?.Id" ActiveFileId="Control.SetupFile?.Id" />;
-    private RenderFragment MachinePage => @<MachineFilesList Session="Session" OnPicked="PickedOnMachineAsync" />;
+        @<SetupPickList AutoFocus="TypeToFind" OnPick="PickFileAsync" Busy="Control.IsBusy" ActiveSetupId="Control.Setup?.Id" ActiveFileId="Control.SetupFile?.Id" />;
+    private RenderFragment MachinePage => @<MachineFilesList Session="Session" AutoFocus="TypeToFind" OnPicked="PickedOnMachineAsync" />;
     private RenderFragment ComputerPage => @<LocalFileDrop Busy="Control.IsBusy" OnFile="PickLocalAsync" />;
 
     /// <summary>A file of another setup would replace options changed here and not saved: the question comes first.</summary>

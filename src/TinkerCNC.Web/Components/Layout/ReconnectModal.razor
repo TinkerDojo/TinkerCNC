@@ -1,15 +1,15 @@
-﻿<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
 
-<dialog id="components-reconnect-modal" data-nosnippet>
-    <div class="components-reconnect-container">
-        <div class="components-rejoining-animation" aria-hidden="true">
-            <div></div>
-            <div></div>
-        </div>
+@* Shown by the framework's script while the browser has no connection to the dashboard; it says by a class on the box
+   which of the lines hold right now (ReconnectModal.razor.css). *@
+<dialog id="components-reconnect-modal" data-nosnippet aria-label="@T["Layout.Reconnect.Title"]">
+    <div class="components-reconnect-container" aria-live="polite">
+        <div class="components-rejoining-animation" aria-hidden="true"></div>
         <p class="components-reconnect-first-attempt-visible">
             @T["Layout.Reconnect.Rejoining"]
         </p>
-        <p class="components-reconnect-repeated-attempt-visible">
+        @* Not read out: it changes every second. *@
+        <p class="components-reconnect-repeated-attempt-visible" aria-live="off">
             @((MarkupString)T["Layout.Reconnect.RetryIn", SecondsToNextAttempt])
         </p>
         <p class="components-reconnect-failed-visible">
@@ -19,7 +19,7 @@
             @T["Common.Retry"]
         </button>
         <p class="components-pause-visible">
-            @T["Layout.Reconnect.Paused"]
+            @T.Html("Layout.Reconnect.Paused")
         </p>
         <p class="components-resume-failed-visible">
             @T.Html("Layout.Reconnect.ResumeFailed")

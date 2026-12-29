@@ -1,0 +1,130 @@
+@* Whether the system itself (Windows, the phone) also shows what a machine asks for, in this browser. *@
+@implements IDisposable
+@inject SystemNotifications System
+
+<PartHead Title="@T["Pages.Notifications.Title"]" Lead="@T["Pages.Notifications.Intro"]" />
+
+@if (_permission is null)
+{
+    <p class="set-note" role="status">@T["Pages.Notifications.Checking"]</p>
+}
+else
+{
+    @* The browser handles the click itself (SystemNotifications.WatchToggleAsync): only then may it ask for the
+       permission. So this is the browser's own checkbox, drawn as a switch (app.css), and not one of the controls. *@
+    <label class="set-row">
+        <span class="set-words">
+            <span class="set-name">@T["Pages.Notifications.Toggle"]</span>
+            <span class="set-help">@T["Pages.Notifications.ToggleHint"]</span>
+            @if (_permission == NotificationPermission.Default)
+            {
+                <span class="set-help">@T["Pages.Notifications.Permission.Default"]</span>
+            }
+        </span>
+        <span class="set-control">
+            <input type="checkbox" class="switch" role="switch" @ref="_toggle" checked="@_enabled" disabled="@(_permission == NotificationPermission.Unsupported)" />
+        </span>
+    </label>
+
+    @if (Blocked is { } blocked)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true" Class="set-below" role="status">
+            @T[blocked]
+            @if (_refusedWithoutAsking)
+            {
+                <div class="set-more">@T["Pages.Notifications.RefusedWithoutAsking"]</div>
+            }
+        </MudAlert>
+    }
+
+    @if (_enabled)
+    {
+        <SettingRow Name="@T["Pages.Notifications.Test"]" About="@T["Pages.Notifications.Permission.Granted"]">
+            <BusyButton Icon="@Icons.Material.Outlined.Send" Busy="@_testing" OnClick="TestAsync">@T["Pages.Notifications.Test.Send"]</BusyButton>
+        </SettingRow>
+        <div role="status">
+            @if (_test is { } outcome)
+            {
+                <MudAlert Severity="@TestLooks[outcome].Severity" Variant="Variant.Text" Dense="true">@T[TestLooks[outcome].Text]</MudAlert>
+            }
+        </div>
+    }
+}
+
+<p class="set-note">@T["Pages.Notifications.Stored"]</p>
+
+@code {
+    private sealed record Shown(Severity Severity, Text Text);
+
+    /// <summary>Why notifications cannot be had here; what is not in it stands in nobody's way.</summary>
+    private static readonly IReadOnlyDictionary<NotificationPermission, Text> Blocks =
+        new Dictionary<NotificationPermission, Text>
+        {
+            [NotificationPermission.Denied] = Texts.Of("Pages.Notifications.Permission.Denied"),
+            [NotificationPermission.Unsupported] = Texts.Of("Pages.Notifications.Permission.Unsupported"),
+        };
+
+    /// <summary>What the test notification did, in words.</summary>
+    private static readonly IReadOnlyDictionary<NotificationOutcome, Shown> TestLooks =
+        new Dictionary<NotificationOutcome, Shown>
+        {
+            [NotificationOutcome.Shown] = new(Severity.Success, Texts.Of("Pages.Notifications.Test.Shown")),
+            [NotificationOutcome.Silent] = new(Severity.Warning, Texts.Of("Pages.Notifications.Test.Silent")),
+            [NotificationOutcome.Failed] = new(Severity.Warning, Texts.Of("Pages.Notifications.Test.Failed")),
+            [NotificationOutcome.Blocked] = new(Severity.Warning, Texts.Of("Pages.Notifications.Permission.Denied")),
+        };
+
+    private NotificationPermission? _permission;
+    private bool _enabled;
+    private NotificationOutcome? _test;
+    private bool _testing;
+    private bool _refusedWithoutAsking;
+    private ElementReference _toggle;
+    private DotNetObjectReference<NotificationsPart>? _callback;
+
+    private Text? Blocked => _permission is { } permission ? Blocks.GetValueOrDefault(permission) : null;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _permission = await System.PermissionAsync();
+            // Blocked or unavailable since it was switched on: it is off, whatever was remembered.
+            _enabled = _permission == NotificationPermission.Granted && await System.IsEnabledAsync();
+            StateHasChanged();
+        }
+        else if (_callback is null && _permission is not null)
+        {
+            // The checkbox exists from the second render on (once the permission is known).
+            _callback = DotNetObjectReference.Create(this);
+            await System.WatchToggleAsync(_toggle, _callback);
+        }
+    }
+
+    [JSInvokable]
+    public async Task ToggledAsync(bool wanted, string permission, bool refusedWithoutAsking)
+    {
+        _permission = SystemNotifications.Parse(permission);
+        _refusedWithoutAsking = refusedWithoutAsking;
+        _enabled = wanted && _permission == NotificationPermission.Granted;
+        _test = null;
+        await System.SetEnabledAsync(_enabled);
+        StateHasChanged();
+    }
+
+    // A new tag every time: one already shown would only be replaced, quietly.
+    private async Task TestAsync()
+    {
+        _testing = true;
+        _test = null;
+        try
+        {
+            _test = await System.ShowAsync(new SystemNotification(
+                $"tinkercnc-test-{DateTime.UtcNow.Ticks}", T["Pages.Notifications.TestTitle"], T["Pages.Notifications.TestBody"],
+                "settings/notifications", Sticky: false));
+        }
+        finally { _testing = false; }
+    }
+
+    public void Dispose() => _callback?.Dispose();
+}

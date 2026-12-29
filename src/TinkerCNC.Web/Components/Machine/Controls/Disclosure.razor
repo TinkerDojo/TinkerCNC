@@ -1,0 +1,19 @@
+@* What is read now and then, behind a button in words: closed until it is asked for. *@
+<div class="disclosure">
+    <MudButton Variant="Variant.Text" Size="Size.Small" Class="disclosure-button" EndIcon="@(_open ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.ExpandMore)"
+               OnClick="@(() => _open = !_open)" aria-expanded="@(_open ? "true" : "false")" aria-label="@AriaLabel">@Label</MudButton>
+    <MudCollapse Expanded="@_open">
+        <div class="disclosure-body">@ChildContent</div>
+    </MudCollapse>
+</div>
+
+@code {
+    private bool _open;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>What the button is about, where its word alone ("More") does not say it.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

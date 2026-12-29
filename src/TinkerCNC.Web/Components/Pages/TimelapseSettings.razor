@@ -1,35 +1,9 @@
+@* The address the recordings had while they were a page of the settings: it leads to where they are now, on the page
+   of the machine it names, or of the one most likely meant. *@
 @page "/settings/timelapse"
-@inherits LiveComponent
 @inject MachineDirectory Directory
 @inject MachineSessionManager Sessions
 @inject NavigationManager Navigation
-
-<PageTitle>@T["Pages.Timelapse.PageTitle"]</PageTitle>
-
-<header class="page-head">
-    <div>
-        <h1>@T["Pages.Timelapse.Title"]</h1>
-        <p class="muted">@T["Pages.Timelapse.Intro"]</p>
-    </div>
-    <label class="field-inline">
-        <span class="muted small">@T["Common.Machine"]</span>
-        <select class="input" value="@Selected?.Address" @onchange="SelectMachine" disabled="@(Machines.Count == 0)">
-            @foreach (var machine in Machines)
-            {
-                <option value="@machine.Address">@machine.Name (@machine.Address)@(machine.Online ? "" : " · " + T["Common.Offline"])</option>
-            }
-        </select>
-    </label>
-</header>
-
-@if (Selected?.Host is { } host)
-{
-    <TimelapsePanel Host="@host" />
-}
-else
-{
-    <div class="empty">@T.Html("Pages.Timelapse.Empty")</div>
-}
 
 @code {
     /// <summary>Address of the machine, from the query string (<c>?machine=…</c>).</summary>
@@ -47,19 +21,7 @@ else
     private static bool Is(MachineEntry machine, string? address) =>
         string.Equals(machine.Address, address, StringComparison.OrdinalIgnoreCase);
 
-    protected override void OnInitialized()
-    {
-        Directory.Changed += RequestRender;
-        Sessions.Changed += RequestRender;
-        MinRenderInterval = TimeSpan.FromSeconds(1);
-    }
-
-    private void SelectMachine(ChangeEventArgs e) =>
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("machine", e.Value?.ToString()));
-
-    protected override void OnDispose()
-    {
-        Directory.Changed -= RequestRender;
-        Sessions.Changed -= RequestRender;
-    }
+    // Without a machine there is nothing to play: the list of machines says how to add one.
+    protected override void OnInitialized() =>
+        Navigation.NavigateTo(Selected?.Address is { } address ? $"{MachineLinks.Of(address)}?{MachinePage.RecordingsQuery}=true" : "", replace: true);
 }

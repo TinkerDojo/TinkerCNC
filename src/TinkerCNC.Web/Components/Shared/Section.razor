@@ -1,0 +1,48 @@
+@* A card of a page: a heading that says what it holds, a line about it where one helps, what can be done with all of
+   it at the right, and below that its content. *@
+<section class="@($"section {(Flush ? "flush" : null)} {Class}")" aria-label="@Title" @attributes="Attributes">
+    @if (Title is not null || Actions is not null || Beside is not null)
+    {
+        <header class="section-head">
+            @if (Icon is not null)
+            {
+                <span class="section-icon" aria-hidden="true"><MudIcon Icon="@Icon" Size="Size.Small" /></span>
+            }
+            <div class="section-words">
+                <h2 class="section-title">@Title @Beside</h2>
+                @if (About is not null)
+                {
+                    <p class="section-about">@About</p>
+                }
+            </div>
+            @if (Actions is not null)
+            {
+                <div class="section-actions">@Actions</div>
+            }
+        </header>
+    }
+    <div class="section-body">@ChildContent</div>
+</section>
+
+@code {
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>A line under the heading: what the card is for, or what its content means.</summary>
+    [Parameter] public string? About { get; set; }
+
+    /// <summary>A sign beside the heading, where a page has cards of different kinds side by side.</summary>
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>What stands in the line of the heading, right after it: the state of what the card shows, a count.</summary>
+    [Parameter] public RenderFragment? Beside { get; set; }
+
+    /// <summary>Without room around the content: for a list or a picture that runs from edge to edge.</summary>
+    [Parameter] public bool Flush { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>An id to jump to, aria-busy: handed on to the card.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

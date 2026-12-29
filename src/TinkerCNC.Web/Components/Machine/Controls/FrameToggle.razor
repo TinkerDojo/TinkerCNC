@@ -1,0 +1,16 @@
+@* Work or machine coordinates. *@
+@using TinkerCNC.Motion
+
+<MudToggleGroup T="CoordinateFrame" Value="Value" ValueChanged="ValueChanged" SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small"
+                Outlined="true" Delimiters="true" Class="part-toggle" aria-label="@Label">
+    <MudToggleItem Value="CoordinateFrame.Work" Text="@T["Machine.Frame.Work"]" />
+    <MudToggleItem Value="CoordinateFrame.Machine" Text="@T["Common.Machine"]" />
+</MudToggleGroup>
+
+@code {
+    [Parameter, EditorRequired] public CoordinateFrame Value { get; set; }
+    [Parameter] public EventCallback<CoordinateFrame> ValueChanged { get; set; }
+
+    /// <summary>What is given in these coordinates, for screen readers: the panel holds two of these choices.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+}

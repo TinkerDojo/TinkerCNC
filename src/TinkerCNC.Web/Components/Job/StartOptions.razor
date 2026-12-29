@@ -2,9 +2,9 @@
 @using TinkerCNC.Web.Components.Job.Options
 @inherits JobControlComponent
 
-<fieldset class="job-options" disabled="@Control.IsBusy" title="@(Control.IsBusy ? T["Job.Options.Fixed"] : null)">
+<div class="start-options" title="@(Control.IsBusy ? T["Job.Options.Fixed"] : null)">
     <WorkOriginRow Session="Session" />
     <ZProbeRow Session="Session" />
     <LevelingRow Session="Session" />
     <ModesRow Session="Session" />
-</fieldset>
+</div>

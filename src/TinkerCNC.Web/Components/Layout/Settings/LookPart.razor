@@ -1,0 +1,51 @@
+@* How the dashboard looks in this browser: one of a few looks, and light or dark. It is tried by choosing: the
+   window changes at once. *@
+@implements IDisposable
+@inject Appearance Appearance
+
+<PartHead Title="@T["Pages.Appearance.Title"]" Lead="@T["Pages.Appearance.Intro"]" />
+
+<SettingRow Name="@T["Pages.Appearance.Mode"]" About="@T["Pages.Appearance.Mode.Hint"]">
+    <MudToggleGroup T="LookMode" Value="@Appearance.Choice.Mode" ValueChanged="@(mode => Appearance.Choose(mode: mode))" SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small"
+                    Outlined="true" Delimiters="true" Class="look-mode" aria-label="@T["Pages.Appearance.Mode"]">
+        <MudToggleItem Value="LookMode.System" Text="@T["Pages.Appearance.System"]" />
+        <MudToggleItem Value="LookMode.Light" Text="@T["Pages.Appearance.Light"]" />
+        <MudToggleItem Value="LookMode.Dark" Text="@T["Pages.Appearance.Dark"]" />
+    </MudToggleGroup>
+</SettingRow>
+
+<SettingGroup Title="@T["Pages.Appearance.Look"]">
+    <MudRadioGroup T="string" Value="@Appearance.Choice.Look.Id" ValueChanged="@(id => Appearance.Choose(look: Look.Of(id)))" Class="look-group" aria-label="@T["Pages.Appearance.Look"]">
+        <div class="look-cards">
+            @foreach (var look in Look.All)
+            {
+                <MudRadio T="string" @key="look.Id" Value="@look.Id" Color="Color.Secondary" UncheckedColor="Color.Default" Dense="true" Class="@($"look-card {(look == Appearance.Choice.Look ? "chosen" : null)}")">
+                    <span class="look-shot" aria-hidden="true" style="@Colors(look.Of(Appearance.Dark))">
+                        <span class="look-shot-bar"><i></i><b></b></span>
+                        <span class="look-shot-nav"><i></i><i class="now"></i><i></i><i></i></span>
+                        <span class="look-shot-desk">
+                            <span class="look-shot-card"><span class="t"></span><span class="m"></span><span class="f"></span><span class="row-end"><span class="a"></span><span class="p"></span></span></span>
+                        </span>
+                    </span>
+                    <span class="look-name">@look.Name</span>
+                    <span class="look-about">@T[look.About]</span>
+                </MudRadio>
+            }
+        </div>
+    </MudRadioGroup>
+</SettingGroup>
+
+<p class="set-note">@T["Pages.Appearance.Stored"]</p>
+
+@code {
+    // The previews are drawn light or dark as the window is, and the system can switch that while this part is open.
+    protected override void OnInitialized() => Appearance.Changed += Redraw;
+
+    private void Redraw() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Appearance.Changed -= Redraw;
+
+    private static string Colors(Tones tones) =>
+        $"--g:{tones.Ground};--c:{tones.Card};--b:{tones.Bar};--bt:{tones.OnBar};--n:{tones.Nav};--nt:{tones.OnNav};--na:{tones.NavAccent};" +
+        $"--t:{tones.Text};--m:{tones.Muted};--l:{tones.Line};--fl:{tones.FieldLine};--p:{tones.Primary};--a:{tones.Accent};--o:{Look.Orange}";
+}

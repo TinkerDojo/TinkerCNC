@@ -15,7 +15,7 @@ public static class SetupTexts
 
     /// <summary>The options that are switched on, in a few words.</summary>
     public static string Options(Texts T, JobStartOptions options) => StartOptionsText.Summary(options).ToList() is { Count: > 0 } summary
-        ? string.Join(" · ", summary.Select(part => T[part]))
+        ? string.Join(", ", summary.Select(part => T[part]))
         : T["Setups.Item.DefaultOptions"];
 
     public static string Local(Texts T, DateTime utc) => DateText.OfUtc(T, utc);

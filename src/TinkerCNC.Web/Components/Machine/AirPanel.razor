@@ -1,63 +1,64 @@
 @* Compressed air: clean the whole bed one to three times (pausing a running program meanwhile), or switch it on and off. *@
+@using TinkerCNC.Web.Components.Machine.Controls
 @inherits SessionComponent
+@inject Frame Frame
 
 <PanelSection Title="@T["Machine.Air.Title"]">
     <Tools>
-        <span class="chip @(Air.IsOn || Busy ? "chip-ok" : "chip-dim")">@T[StateText]</span>
+        @if (Busy)
+        {
+            <Pill Color="Color.Info" Busy="true" role="status">@T[StateText]</Pill>
+        }
+        else
+        {
+            <span class="muted small">@T[StateText]</span>
+            <MudTooltip Text="@(Air.IsOn ? T["Machine.Air.SwitchOff"] : T["Machine.Air.SwitchOnTitle"])" Disabled="@Frame.Touch">
+                <MudSwitch T="bool" @key="_switched" Value="Air.IsOn" ValueChanged="SwitchAsync" Disabled="@(Air.IsOn ? !Connected : !CanSwitchOn)" Color="Color.Primary" Class="air-switch"
+                           AriaLabel="@T["Machine.Air.SwitchOn"]" />
+            </MudTooltip>
+        }
     </Tools>
     <ChildContent>
-        <div class="air-buttons">
-            @if (Busy)
-            {
-                <button class="btn btn-primary" disabled="@(!Connected)" title="@T["Machine.Air.StopTitle"]"
-                        @onclick="() => _runner.Run(Cleaning.Stop)">
-                    <Icon Name="stop" /> @T["Machine.Air.StopCleaning"]
-                </button>
-            }
-            else
-            {
-                @for (var passes = 1; passes <= BedCleaning.MaxPasses; passes++)
+        @* Stop stands where the words were, not in place of the buttons: when the sweep ends under a finger on its
+           way to it, that finger must not find a button that starts the next one. *@
+        <div class="air-clean">
+            <div class="grow">
+                @if (Busy)
                 {
-                    var count = passes;
-                    <button class="btn btn-ghost" disabled="@(!CanClean)" title="@CleanTitle(count)"
-                            @onclick="() => _runner.Run(() => Cleaning.Start(count))">
-                        <Icon Name="wind" /> @T["Machine.Air.CleanBed", count]
-                    </button>
-                }
-                @if (Air.IsOn)
-                {
-                    <button class="btn btn-primary" disabled="@(!Connected)" @onclick="() => _runner.RunAsync(Air.OffAsync)">
-                        <Icon Name="stop" /> @T["Machine.Air.SwitchOff"]
-                    </button>
+                    <MudTooltip Text="@T["Machine.Air.StopTitle"]" Disabled="@Frame.Touch">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Stop" Disabled="@(!Connected)"
+                                   OnClick="@(() => _runner.Run(Cleaning.Stop))">@T["Machine.Air.StopCleaning"]</MudButton>
+                    </MudTooltip>
                 }
                 else
                 {
-                    <button class="btn btn-ghost" disabled="@(!CanSwitchOn)" title="@T["Machine.Air.SwitchOnTitle"]" @onclick="() => _runner.RunAsync(Air.OnAsync)">
-                        <Icon Name="wind" /> @T["Machine.Air.SwitchOn"]
-                    </button>
+                    @T["Machine.Air.CleanBed"]
                 }
+            </div>
+            @for (var passes = 1; passes <= BedCleaning.MaxPasses; passes++)
+            {
+                var count = passes;
+                <MudTooltip Text="@CleanTitle(count)" Disabled="@Frame.Touch">
+                    <MudButton Variant="Variant.Outlined" Class="air-passes" Disabled="@(Busy || !CanClean)" aria-label="@CleanTitle(count)" OnClick="@(() => _runner.Run(() => Cleaning.Start(count)))">@(count)×</MudButton>
+                </MudTooltip>
             }
         </div>
         @if (Connected && !Busy && !Air.IsOn && !BedCleaning.CanStartIn(Session.Status))
         {
-            <p class="hint warn">@T.Html("Machine.Air.CantCleanInState", Session.Status?.State ?? T["Common.Unknown"])</p>
+            <p class="muted small part-line"><Icon Name="info" Size="12" /> @T.Html("Machine.Air.CantCleanInState", Session.Status?.State is { } state ? StateBadge.Named(T, state) : T["Common.Unknown"])</p>
         }
         else if (Connected && Session.Limits.Travel is null)
         {
-            <p class="hint muted">@T["Machine.Air.NeedsLimits", LimitsState]</p>
+            <p class="muted small part-line"><Icon Name="info" Size="12" /> @T["Machine.Air.NeedsLimits", LimitsState]</p>
         }
-        @if ((Cleaning.LastError ?? _runner.Error) is { } error)
-        {
-            <p class="hint err">@T[error]</p>
-        }
-        <p class="hint muted">
-            @T.Html("Machine.Air.CleanHint", JobSuspension.SuspendCommand, JobSuspension.ResumeCommand)
+        <PartError Error="@(Cleaning.LastError ?? _runner.Error)" />
+        <Disclosure Label="@T["Common.More"]" AriaLabel="@T["Common.MoreFor", T["Machine.Air.Title"]]">
+            <p>@T.Html("Machine.Air.CleanHint", JobSuspension.SuspendCommand, JobSuspension.ResumeCommand)</p>
             @if (Air.Output is { } output)
             {
-                @* a space of its own: the one in the markup before a block is dropped *@
-                @(" ")<span>@T.Html("Machine.Air.OutputHint", output.Description, output.OnCommand, output.OffCommand)</span>
+                <p>@T.Html("Machine.Air.OutputHint", output.Description, output.OnCommand, output.OffCommand)</p>
             }
-        </p>
+        </Disclosure>
     </ChildContent>
 </PanelSection>
 
@@ -75,6 +76,7 @@
         };
 
     private readonly ActionRunner _runner = new();
+    private int _switched; // how often the switch was moved
 
     private AirControl Air => Session.Air;
     private BedCleaning Cleaning => Session.BedCleaning;
@@ -90,4 +92,14 @@
     private string CleanTitle(int passes) => BedCleaning.PausesJobIn(Session.Status)
         ? T["Machine.Air.PauseAndCleanTitle", passes]
         : T["Machine.Air.CleanTitle", passes];
+
+    /// <summary>
+    /// The switch shows what the air does, not what was asked for: drawn anew once the machine was told, it does not
+    /// stay on when switching on failed.
+    /// </summary>
+    private async Task SwitchAsync(bool on)
+    {
+        await _runner.RunAsync(on ? Air.OnAsync : Air.OffAsync);
+        _switched++;
+    }
 }

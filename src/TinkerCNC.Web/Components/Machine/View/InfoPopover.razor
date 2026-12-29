@@ -1,0 +1,26 @@
+@* A longer explanation behind a question mark. It opens at a press and not under the pointer, so that it can be read
+   with a finger too. Escape closes only this, not the dialog it may stand in. *@
+
+<span class="info-popover" @onkeydown="Keyed" @onkeydown:stopPropagation="_open">
+    <MudTooltip Text="@Title">
+        <MudIconButton Icon="@Icons.Material.Outlined.HelpOutline" Size="Size.Small" OnClick="@(() => _open = !_open)" aria-label="@Title" aria-expanded="@(_open ? "true" : "false")" />
+    </MudTooltip>
+    <MudPopover Open="_open" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="info-words">
+        <div role="note" aria-label="@Title">@ChildContent</div>
+    </MudPopover>
+</span>
+<MudOverlay Visible="_open" LockScroll="false" OnClick="@(() => _open = false)" />
+
+@code {
+    /// <summary>What it explains: the button's tooltip and name.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool _open;
+
+    private void Keyed(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _open = false;
+    }
+}

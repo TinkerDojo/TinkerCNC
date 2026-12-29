@@ -1,0 +1,21 @@
+@* A notice that asks for a decision: what happened as its heading, the facts under it, and the choices as buttons;
+   beside the words where there is room, below them otherwise. *@
+
+<MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true" Class="ask-notice">
+    <div class="ask-row">
+        <div class="ask-words">
+            @if (Heading is not null)
+            {
+                <p class="ask-title">@Heading</p>
+            }
+            @ChildContent
+        </div>
+        <div class="ask-actions">@Actions</div>
+    </div>
+</MudAlert>
+
+@code {
+    [Parameter] public RenderFragment? Heading { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter, EditorRequired] public RenderFragment Actions { get; set; } = default!;
+}

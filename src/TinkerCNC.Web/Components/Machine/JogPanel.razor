@@ -1,39 +1,47 @@
+@* Moves the head step by step: a cross for X and Y, a pair for Z and one for the rotary axis. *@
+@using TinkerCNC.Web.Components.Machine.Controls
 @inherits SessionComponent
+@inject Frame Frame
 
 <PanelSection Title="@T["Machine.Jog.Title"]">
     <Tools>
-        <div class="seg seg-sm">
-            @foreach (var s in Steps)
+        <MudToggleGroup T="double" @bind-Value="_step" SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small"
+                        Outlined="true" Delimiters="true" Class="part-toggle jog-steps" aria-label="@T["Machine.Jog.Step"]">
+            @foreach (var step in Steps)
             {
-                <button class="@(_step == s ? "active" : "")" @onclick="() => _step = s">@s.ToString(CultureInfo.InvariantCulture)</button>
+                <MudToggleItem Value="step" Text="@Number(step)" />
             }
-        </div>
+        </MudToggleGroup>
     </Tools>
     <ChildContent>
         <div class="jog">
             @foreach (var move in JogMove.All)
             {
-                <button class="jog-btn jog-@move.Slot" disabled="@Disabled" title="@move.Label"
-                        @onclick="() => _runner.RunAsync(() => move.ExecuteAsync(Session, _step))">
-                    <Icon Name="@move.Icon" Size="20" /><small>@move.Label</small>
-                </button>
+                <MudTooltip Text="@Describe(move)" RootClass="@($"jog-{move.Slot}")" Disabled="@Frame.Touch">
+                    <MudButton Variant="Variant.Outlined" Class="tile jog-button" Disabled="@Disabled" aria-label="@Describe(move)"
+                               OnClick="@(() => _runner.RunAsync(() => move.ExecuteAsync(Session, _step)))">
+                        <MudIcon Icon="@IconOf(move)" aria-hidden="true" />
+                        <span>@move.Label</span>
+                    </MudButton>
+                </MudTooltip>
             }
-            <span class="jog-center mono">@_step.ToString(CultureInfo.InvariantCulture)<small>mm</small></span>
+            <span class="jog-center">@Number(_step)<small>mm</small></span>
         </div>
 
-        @if (Connected && MachineSession.IsIdleInProgram(Session.Status))
-        {
-            <p class="hint warn">@T[MachineSession.JogRefusedInProgram]</p>
-        }
-        else if (Connected && !CanJog)
-        {
-            <p class="hint warn">@T.Html("Machine.Jog.DisabledInState", Session.Status?.State ?? T["Common.Unknown"])</p>
-        }
-        @if (_runner.Error is not null)
-        {
-            <p class="hint err">@T[_runner.Error]</p>
-        }
-        <p class="hint muted">@T.Html("Machine.Jog.Hint")</p>
+        <SteadyNote Blocked="@(Connected && !CanJog)">
+            <Hint>@T.Html("Machine.Jog.Hint")</Hint>
+            <Reason>
+                @if (MachineSession.IsIdleInProgram(Session.Status))
+                {
+                    @T[MachineSession.JogRefusedInProgram]
+                }
+                else
+                {
+                    @T.Html("Machine.Jog.DisabledInState", Session.Status?.State is { } state ? StateBadge.Named(T, state) : T["Common.Unknown"])
+                }
+            </Reason>
+        </SteadyNote>
+        <PartError Error="_runner.Error" />
     </ChildContent>
 </PanelSection>
 
@@ -48,4 +56,12 @@
     private bool Disabled => !Connected || !CanJog;
 
     protected override void OnInitialized() => MinRenderInterval = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>What a press does with the step as chosen: "X +1 mm"; the rotary axis turns by degrees.</summary>
+    private string Describe(JogMove move) => $"{move.Label[..1]} {move.Label[1..]}{Number(_step)}{(move.A == 0 ? " mm" : "°")}";
+
+    // both turns come with the same sign; the way back turns the other way
+    private static string IconOf(JogMove move) => move.A < 0 ? Icons.Material.Outlined.RotateLeft : AppIcons.Named(move.Icon);
+
+    private static string Number(double step) => step.ToString(CultureInfo.InvariantCulture);
 }

@@ -1,0 +1,53 @@
+@* What else is known of the running job, in a quiet row: the operation now, the next tool change, the feed. *@
+@inherits JobControlComponent
+
+<dl class="run-facts">
+    <div class="wide">
+        <dt>@T["Job.Progress.Tool"]</dt>
+        <dd>
+            @if (Position is { Preparing: true } && Timeline.Preparation is not null)
+            {
+                @T[JobPreparation.Label]
+            }
+            else if (Position?.Line is { } line && Timeline.Analysis.SegmentAt(line) is { } segment)
+            {
+                <span class="swatch" style="background:@ToolPalette.ColorFor(segment.ToolNumber)" aria-hidden="true"></span>
+                @T[segment.DisplayLabel]
+            }
+            else
+            {
+                <text>—</text>
+            }
+        </dd>
+    </div>
+    <div class="wide">
+        <dt>@T["Job.Progress.NextToolChange"]</dt>
+        @if (Schedule?.Next is { } next)
+        {
+            var tool = next.Operation.Segment;
+            <dd title="@T["Job.Progress.NextToolChange.Title", tool.DisplayLabel, tool.StartLine]">
+                <span class="swatch" style="background:@ToolPalette.ColorFor(tool.ToolNumber)" aria-hidden="true"></span>
+                <span>@T[tool.DisplayLabel]</span>
+                <span class="run-facts-when">@TimeFormat.Clock(next.ClockUtc!.Value, T.Culture) · @T["Job.Progress.In", TimeFormat.Duration(next.InSeconds!.Value)]</span>
+            </dd>
+        }
+        else
+        {
+            <dd>@T["Job.Progress.NoneLeft"]</dd>
+        }
+    </div>
+    <div>
+        <dt>@T["Job.Progress.Feed.Title"]</dt>
+        <dd>@Job.FeedOverridePercent.ToString("0", CultureInfo.InvariantCulture) %</dd>
+    </div>
+    <div>
+        <dt>@T["Job.Progress.Measured.Label"]</dt>
+        <dd title="@T["Job.Progress.Measured.Title"]">@T["Job.Progress.DoneOf", Timeline.MeasuredCount, Timeline.Segments.Count]</dd>
+    </div>
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public JobTimeline Timeline { get; set; } = default!;
+    [Parameter] public TimelinePosition? Position { get; set; }
+    [Parameter] public ToolChangeSchedule? Schedule { get; set; }
+}

@@ -1,0 +1,16 @@
+@* One thing that is done before or during the job, or not: a box to tick with what it does below its name. *@
+<MudCheckBox T="bool" Value="@Value" ValueChanged="ValueChanged" Disabled="@Disabled" Dense="true" Color="Color.Primary" UncheckedColor="Color.Default" Class="mode-check" AriaLabel="@Name" title="@Commands">
+    <span class="mode-name">@Name</span>
+    <span class="mode-about">@About</span>
+</MudCheckBox>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string About { get; set; } = "";
+    [Parameter] public bool Value { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>What switches it on and off on the machine, for whoever looks closer (the start panel lists what is sent).</summary>
+    [Parameter] public string? Commands { get; set; }
+}

@@ -1,0 +1,10 @@
+@* What belongs together in a part of the settings, under a heading of its own. *@
+<section class="set-group" aria-label="@Title">
+    <h3 class="set-title">@Title</h3>
+    @ChildContent
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

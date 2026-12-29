@@ -1,160 +1,82 @@
 @* Whether the job can start, what starting it will do, and the button that does it. *@
+@using TinkerCNC.Web.Components.Job.Run
 @inherits JobControlComponent
 
 @{
     var (plan, planError) = PlanOrError();
-    var why = Control.WhyNotStart;
-    var blocked = why is not null || planError is not null;
+    var why = Control.WhyNotStart ?? planError;
+    var blocked = why is not null;
 }
-<aside class="start-panel">
-    <div class="start-status @(blocked ? "warn" : "ok")">
-        <Icon Name="@(blocked ? "alert" : "check")" />
-        <span>@(why is not null ? T[why] : planError is not null ? T[planError] : T["Job.Start.Ready"])</span>
-    </div>
-
-    @if (Job.Timeline is { } timeline)
-    {
-        <div class="start-estimate">
-            <span class="k">@T["Job.Start.Estimated"]</span>
-            <span class="v">@TimeFormat.Duration(timeline.TotalSeconds)</span>
-            @if (timeline.Preparation is { } preparation)
-            {
-                <span class="muted small">@T["Job.Start.InclProbing", TimeFormat.Duration(preparation.Seconds)]</span>
-            }
+<aside class="start-panel" aria-label="@T["Job.Start.Start"]">
+    <div class="start-box">
+        <div role="status">
+            <StartState Why="@why" Busy="@Control.IsBusy" />
         </div>
-    }
 
-    @if (Control.Resuming is { } resuming)
-    {
-        <div class="start-from">
-            <p class="hint warn">@T["Job.Resume.Hint", resuming.Line, resuming.LineCount]</p>
-            <label class="check">
-                <input type="checkbox" checked="@Control.ResumeMeasuresTool" disabled="@Control.IsBusy"
-                       @onchange="e => _runner.RunAsync(() => Control.SetResumeMeasuresToolAsync(e.Value is true))" />
-                @T["Job.Resume.MeasureTool"]
-            </label>
-            <p class="hint muted">@T["Job.Resume.MeasureTool.Hint"]</p>
-            @if (Control.ResumeHeightMap is { } heightMap)
-            {
-                <p class="hint">@T["Job.Resume.HeightMap", heightMap.Area.Columns, heightMap.Area.Rows, heightMap.LargestDeviation.ToString("0.###", CultureInfo.CurrentCulture)]</p>
-            }
-            else if (resuming.Leveled)
-            {
-                <p class="hint warn">@T["Job.Resume.Leveled"]</p>
-            }
-            <details class="start-plan" open>
-                <summary>@T["Job.Resume.Commands"]</summary>
-                <pre>@string.Join('\n', Control.ResumePreamble)</pre>
-            </details>
-            <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" @onclick="() => _runner.RunAsync(() => Control.StartFromAsync(0))">
-                <Icon Name="reset" /> @T["Job.Resume.FromBeginning"]
-            </button>
-        </div>
-    }
-    else if (Control.Operations.Count > 1)
-    {
-        var interrupted = InterruptedLastTime;
-        <div class="start-from">
-            @if (interrupted is { } at)
-            {
-                <p class="hint warn">@T["Job.Start.EndedEarly", at.DisplayLabel]</p>
-            }
-            <label class="inline-field">@T["Job.Start.From"]
-                <select class="input" value="@(Control.StartSegment?.Index ?? 0)" disabled="@Control.IsBusy"
-                        @onchange="e => _runner.RunAsync(() => Control.StartFromAsync(int.Parse((string)e.Value!, CultureInfo.InvariantCulture)))">
-                    <option value="0">@T["Job.Start.From.Beginning"]</option>
-                    @foreach (var op in Control.Operations.Skip(1))
+        @if (Job.Timeline is { } timeline)
+        {
+            <div>
+                <h3 class="start-head">@T["Job.Start.Estimated"]</h3>
+                <p class="start-time">
+                    <span class="start-time-value nums">@TimeFormat.Duration(timeline.TotalSeconds)</span>
+                    @if (timeline.Preparation is { } preparation)
                     {
-                        <option value="@op.Index">@(interrupted?.Index == op.Index ? T["Job.Start.From.OperationInterrupted", op.DisplayLabel, op.StartLine] : T["Job.Start.From.Operation", op.DisplayLabel, op.StartLine])</option>
+                        <span class="muted small nums">@T["Job.Start.InclProbing", TimeFormat.Duration(preparation.Seconds)]</span>
                     }
-                </select>
-            </label>
-            @if (Control.StartSegment is { } segment)
-            {
-                <p class="hint muted">@T["Job.Start.From.Hint", segment.DisplayLabel]</p>
-                @if (Control.RestartDroppedLeveling && !Options.Leveling)
-                {
-                    <p class="hint warn">@T["Job.Start.From.Leveled"]</p>
-                }
-            }
-        </div>
-    }
+                </p>
+            </div>
+        }
 
-    <div>
-        <div class="start-steps-head">@T["Job.Start.Steps"]</div>
-        <ol class="start-steps">
-            @foreach (var step in Steps(plan))
-            {
-                <li>@step</li>
-            }
-        </ol>
-    </div>
-
-    @if (Options.UsesProbe)
-    {
-        <p class="hint muted">
-            @T["Job.Start.ProbeHint"]
-        </p>
-    }
-
-    @if (Control.Phase == JobControlPhase.Uploading && Control.Upload is { } up)
-    {
-        <div class="download">
-            <span class="muted small">@T["Job.Start.Uploading", Percent(up.Fraction)]</span>
-            <div class="bar"><div style="width:@Css(up.Fraction * 100)%"></div></div>
-        </div>
-    }
-    else if (Control.Phase == JobControlPhase.Starting)
-    {
-        <div class="start-busy"><span class="spinner"></span> @T["Job.Start.Starting"]</div>
-    }
-    else
-    {
-        <button class="btn btn-primary btn-lg btn-block start-main" disabled="@blocked" @onclick="StartAsync">
-            <Icon Name="play" Size="18" /> @T["Job.Start.Start"]
-        </button>
-    }
-
-    @if (Control.LastError is { } lastError)
-    {
-        <p class="hint err">@T[lastError]</p>
-    }
-    else if (_runner.Error is { } error)
-    {
-        <p class="hint err">@T[error]</p>
-    }
-    @if (Control.Timelapse.LastPath is { } path)
-    {
-        <p class="hint muted">@T["Job.Start.LastTimelapse"] <a href="@($"recordings/{Uri.EscapeDataString(Path.GetFileName(path))}")" target="_blank">@Path.GetFileName(path)</a></p>
-    }
-
-    <details class="start-plan">
-        <summary>@T["Job.Start.Commands"]</summary>
+        <StartSteps Session="Session" Plan="plan" />
+        @if (Options.UsesProbe)
+        {
+            <p class="start-note with-icon"><MudIcon Icon="@AppIcons.Probe" Size="Size.Small" aria-hidden="true" /> <span>@T["Job.Start.ProbeHint"]</span></p>
+        }
         @if (plan is not null)
         {
-            <pre>@string.Join('\n', plan.Commands)</pre>
+            <CommandList Title="@T["Job.Start.Commands"]" Lines="plan.Commands" />
         }
-    </details>
+
+        @if (Control.Resuming is not null)
+        {
+            <ResumeChoice Session="Session" />
+        }
+        else if (Control.Operations.Count > 1)
+        {
+            <StartFrom Session="Session" />
+        }
+
+        @if ((Control.LastError ?? _runner.Error) is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@T[error]</MudAlert>
+        }
+        @if (Control.Phase == JobControlPhase.Uploading && Control.Upload is { } upload)
+        {
+            <div>
+                <p class="start-note nums">@T["Job.Start.Uploading", Percent(upload.Fraction)]</p>
+                <MudProgressLinear Value="@(upload.Fraction * 100)" Color="Color.Primary" Rounded="true" Size="Size.Small" aria-label="@T["Job.State.Uploading"]" />
+            </div>
+        }
+        else if (Control.Phase == JobControlPhase.Starting)
+        {
+            <p class="start-note" role="status">@T["Job.Start.Starting"]</p>
+        }
+        <div class="start-go">
+            <StartButton Phase="Control.Phase" Blocked="@blocked" OnStart="StartAsync" Size="Size.Large" FullWidth="true" />
+        </div>
+        @if (Control.Timelapse.LastPath is { } path)
+        {
+            <p class="start-note">@T["Job.Start.LastTimelapse"] <a href="@($"recordings/{Uri.EscapeDataString(Path.GetFileName(path))}")" target="_blank">@Path.GetFileName(path)</a></p>
+        }
+    </div>
 </aside>
 
-@* Where the panel sits below the options (narrow windows), the start stays in reach at the bottom of the window. *@
-<div class="start-bar">
-    <div class="start-status @(blocked ? "warn" : "ok")">
-        <Icon Name="@(blocked ? "alert" : "check")" />
-        <span>@(why is not null ? T[why] : planError is not null ? T[planError] : T["Job.Start.Ready"])</span>
+@* Where the panel sits below the options (narrow cards), the start stays in reach at the bottom of the window. *@
+<div class="start-float">
+    <div class="start-bar">
+        <StartState Why="@why" Busy="@Control.IsBusy" Short="true" />
+        <StartButton Phase="Control.Phase" Blocked="@blocked" OnStart="StartAsync" />
     </div>
-    @if (Control.Phase == JobControlPhase.Uploading)
-    {
-        <div class="start-busy"><span class="spinner"></span> @T["Job.State.Uploading"]</div>
-    }
-    else if (Control.Phase == JobControlPhase.Starting)
-    {
-        <div class="start-busy"><span class="spinner"></span> @T["Job.Start.Starting"]</div>
-    }
-    else
-    {
-        <button class="btn btn-primary" disabled="@blocked" @onclick="StartAsync"><Icon Name="play" /> @T["Job.Start.Start"]</button>
-    }
 </div>
 
 @code {
@@ -164,44 +86,9 @@
 
     private static string Percent(double fraction) => Math.Floor(fraction * 100).ToString("0", CultureInfo.InvariantCulture);
 
-    /// <summary>The operation the last run of this file ended in, when it ended early.</summary>
-    private ToolSegment? InterruptedLastTime =>
-        Job.LastRun is { EndedEarly: true } run && run.FileName == Control.WholeFileName ? run.Interrupted : null;
-
     private (JobStartPlan? Plan, Text? Error) PlanOrError()
     {
         try { return (Control.Plan(), null); }
         catch (JobStartException ex) { return (null, Text.Of(ex)); }
     }
-
-    /// <summary>What happens when the job starts, in order, in plain words.</summary>
-    private IEnumerable<string> Steps(JobStartPlan? plan)
-    {
-        if (Control.Program is not { } program) yield break; // forgotten meanwhile
-        var source = program.Source;
-        if (source.NeedsUpload) yield return T["Job.Start.Step.Upload", source.FileName, source.MachinePath];
-        if (Control.Modes.Count > 0) yield return ModesText();
-        if (Options.WorkOrigin is WorkOriginChoice.BedCorner or WorkOriginChoice.HeadPosition)
-            yield return T["Job.Start.Step.WorkOrigin", T[WorkOrigins.For(Options.WorkOrigin).Describe(Options)]];
-        foreach (var step in plan?.Preparation?.Steps ?? []) yield return T[step.Label];
-        var tools = program.Analysis.Segments.Select(s => s.ToolNumber).Distinct().Count();
-        yield return T["Job.Start.Step.Run", source.FileName,
-            T.Count("Job.Start.Step.Operations", program.Analysis.Segments.Count), T.Count("Job.Start.Step.Tools", tools)];
-        if (Options.Timelapse)
-            yield return T["Job.Start.Step.Timelapse", JobTimelapse.Interval.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture),
-                JobTimelapse.SpeedUp.ToString("0", CultureInfo.InvariantCulture)];
-    }
-
-    private string ModesText()
-    {
-        var on = Control.Modes.Where(Options.IsOn).ToList();
-        var off = Control.Modes.Where(m => !Options.IsOn(m)).ToList();
-        return on.Count == 0 ? T["Job.Start.Step.ModesAllOff", ModeNames(off)]
-            : off.Count == 0 ? T["Job.Start.Step.ModesOn", ModeNames(on)]
-            : T["Job.Start.Step.ModesOnAndOff", ModeNames(on), ModeNames(off)];
-    }
-
-    private string ModeNames(IEnumerable<JobMode> modes) => string.Join(", ", modes.Select(m => T[m.Name]));
-
-    private static string Css(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
 }

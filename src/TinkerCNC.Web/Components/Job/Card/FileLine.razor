@@ -1,0 +1,47 @@
+@* A program in a list to choose from, whether a setup's or one on the machine: its name, how large it is, what else
+   is known about it, and "Load" at the end. *@
+
+<PickLine Active="Active" Working="Busy" Disabled="@(Disabled || Missing || Busy)" Hint="@Hint" OnClick="OnPick">
+    <ChildContent>
+        <span class="pick-title">
+            <span class="mono">@Name</span>
+            @if (Active)
+            {
+                <Pill Color="Color.Primary">@T["Setups.File.Loaded"]</Pill>
+            }
+            @if (Missing)
+            {
+                <Pill Color="Color.Error">@T["Setups.File.Missing"]</Pill>
+            }
+        </span>
+        <span class="pick-about nums">@string.Join(" · ", new[] { Size is { } size ? ProgramFiles.Size(size) : "", About }.Where(fact => !string.IsNullOrEmpty(fact)))</span>
+    </ChildContent>
+    <End>
+        @if (Busy)
+        {
+            <MudProgressCircular Indeterminate="true" Class="busy-ring" aria-hidden="true" />
+        }
+        @(Busy ? T["Setups.File.Loading"] : T["Setups.File.Load"])
+    </End>
+</PickLine>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public long? Size { get; set; }
+
+    /// <summary>What else is known: when it was changed, how often it ran.</summary>
+    [Parameter] public string? About { get; set; }
+
+    /// <summary>It is the program that is loaded.</summary>
+    [Parameter] public bool Active { get; set; }
+
+    /// <summary>Its copy is gone from the disk: it stays listed and cannot be loaded.</summary>
+    [Parameter] public bool Missing { get; set; }
+
+    /// <summary>It is being loaded.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public EventCallback OnPick { get; set; }
+}

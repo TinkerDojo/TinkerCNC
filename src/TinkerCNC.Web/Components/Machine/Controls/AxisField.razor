@@ -1,0 +1,36 @@
+@* One axis of the position to go to. The allowed range stands under the field and is not handed to it as its limits:
+   the field would quietly turn a number outside them into another one, and the tool would go there. The keyboard of
+   a phone is the one with letters: the one for numbers has no minus sign on every phone. *@
+
+<div class="axis-field">
+    <MudNumericField T="double?" Value="Shown" TextChanged="TypedAsync" Immediate="true" Label="@Label" Placeholder="@Placeholder" ShrinkLabel="true"
+                     Converter="Numbers" Step="0.1" HideSpinButtons="true" InputMode="InputMode.text" Error="Invalid" HelperId="@RangeId"
+                     Variant="Variant.Outlined" Margin="Margin.Dense" />
+    <span id="@RangeId" class="axis-range @(Invalid ? "err" : null)">@Range</span>
+</div>
+
+@code {
+    private static readonly IReversibleConverter<double?, string?> Numbers = new DecimalConverter<double>();
+
+    /// <summary>What was typed is no number. It lies in no range, so the position is refused instead of the axis being left out.</summary>
+    private const double Unreadable = double.NaN;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public double? Value { get; set; }
+    [Parameter] public EventCallback<double?> ValueChanged { get; set; }
+
+    /// <summary>The current position, shown while nothing is entered.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    [Parameter] public string? Range { get; set; }
+    [Parameter] public bool Invalid { get; set; }
+
+    // the field itself knows numbers only; what cannot be read stays in it as it was typed
+    private double? Shown => Value is { } value && double.IsFinite(value) ? value : null;
+
+    private string RangeId => $"goto-range-{Label}";
+
+    private Task TypedAsync(string? text) => ValueChanged.InvokeAsync(Read(text));
+
+    private static double? Read(string? text) => string.IsNullOrWhiteSpace(text) ? null : Numbers.ConvertBack(text) ?? Unreadable;
+}

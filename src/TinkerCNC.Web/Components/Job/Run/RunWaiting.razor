@@ -1,0 +1,41 @@
+@* The running job waits for someone: a queued job for the go, or the machine for a tool. It says what to do, and a
+   tool change is confirmed here as in the notifications (the same action). *@
+@inherits JobControlComponent
+@inject NotificationCenter Center
+
+@if (Queue.WaitingForGo && Queue.CurrentItem is { } waiting)
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Icon="@Icons.Material.Outlined.PanTool" Class="run-waiting">@T.Html("Job.Queue.Gate", waiting.Label)</MudAlert>
+}
+else if (ManualToolChange.IsWaiting(Session.LiveStatus))
+{
+    var note = Center.Get(Session).Items.OfType<ToolChangeNotification>().FirstOrDefault(n => n.Resolution is null);
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Icon="@AppIcons.Tool" Class="run-waiting">
+        <div class="run-waiting-line">
+            <div class="run-waiting-words">
+                @if (note is null)
+                {
+                    <text>@T["Job.Progress.ToolChange"]</text>
+                }
+                else
+                {
+                    <b>@T[note.Title]</b>
+                    <span>@T[note.Message]</span>
+                }
+            </div>
+            @foreach (var action in note?.Actions ?? [])
+            {
+                <BusyButton @key="action.Label.Key" Variant="Variant.Filled" Color="Color.Primary" Icon="@AppIcons.Named(action.Icon)" Busy="@_runner.IsBusy(action)" Disabled="@(!Connected)"
+                            OnClick="() => _runner.RunAsync(() => Center.Get(Session).ExecuteAsync(note!, action), action)">@T[action.Label]</BusyButton>
+            }
+        </div>
+    </MudAlert>
+}
+@if (_runner.Error is { } error)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@T[error]</MudAlert>
+}
+
+@code {
+    private readonly ActionRunner _runner = new();
+}

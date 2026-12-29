@@ -1,13 +1,19 @@
-@* Position and machine view, moves (go to, jog), machine commands and air together in one side rail panel. *@
+@* The machine's commands, where the tool is, the moves (jog, go to, a click on the map) and air, in one side panel.
+   What stops the machine comes first and stays in view while the rest scrolls; then what is read and pressed most.
+   Go to stands right above the map, which shows its target. *@
+@using TinkerCNC.Web.Components.Machine.Controls
 
-<RailPanel Title="@T["Machine.Controls.Title"]" Icon="move" Key="controls">
-    <PositionPanel Session="Session" />
-    <MachineViewPanel Session="Session" Preview="_preview" />
-    <GoToPanel Session="Session" Preview="_preview" />
-    <MachineControlPanel Session="Session" />
-    <JogPanel Session="Session" />
-    <AirPanel Session="Session" />
-</RailPanel>
+<SidePanel Title="@T["Machine.Controls.Title"]" Icon="move" Key="controls">
+    <Tools><PanelState Session="Session" /></Tools>
+    <ChildContent>
+        <MachineControlPanel Session="Session" />
+        <PositionPanel Session="Session" />
+        <JogPanel Session="Session" />
+        <GoToPanel Session="Session" Preview="_preview" />
+        <MachineViewPanel Session="Session" Preview="_preview" />
+        <AirPanel Session="Session" />
+    </ChildContent>
+</SidePanel>
 
 @code {
     [Parameter, EditorRequired] public MachineSession Session { get; set; } = default!;

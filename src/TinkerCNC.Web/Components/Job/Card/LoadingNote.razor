@@ -1,0 +1,26 @@
+@* A program is being read: which one, and how far where it comes from the machine. *@
+@using TinkerCNC.Transfer
+
+<div class="loading-note">
+    <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" aria-hidden="true" />
+    <div class="loading-words">
+        <span class="loading-name" role="status">@T["Job.Loading", FileName]</span>
+        @if (Download is { } download)
+        {
+            var percent = Math.Floor(download.Fraction * 100);
+            <span class="muted small nums">@T["Setups.Machine.Reading", percent.ToString("0", CultureInfo.InvariantCulture)]</span>
+            <MudProgressLinear Color="Color.Primary" Rounded="true" Value="percent" aria-label="@T["Job.Loading", FileName]" />
+        }
+        else
+        {
+            <span class="muted small">@T["Job.Loading.Hint"]</span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string FileName { get; set; } = "";
+
+    /// <summary>The download from the machine; null while the file is analysed, or when it was here already.</summary>
+    [Parameter] public DownloadProgress? Download { get; set; }
+}

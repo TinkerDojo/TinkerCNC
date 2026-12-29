@@ -1,0 +1,200 @@
+/* Starting a job and watching it run (Components/Job: StartOptions, StartPanel, OptionRow, Options/, JobProgress,
+   ToolTimeline, JobRunButtons, Run/): the start options, the start panel with its plan, the progress and the tools
+   over time. These are blocks inside the job's card: they fill the width they are given and measure themselves by it. */
+
+/* ---------- the start options ----------
+   The names in a column at the left, the controls in one beside it, so that they are read down in two lines; the
+   controls come below the name where there is no room for that. */
+.start-options { container-type: inline-size; min-width: 0; }
+.option { --names: 270px; --gap: 28px; padding: 18px 0; border-top: 1px solid var(--mud-palette-divider-light); display: grid; grid-template-columns: var(--names) minmax(0, 1fr); gap: 0 var(--gap); }
+.option:first-child { padding-top: 2px; border-top: 0; }
+.option:last-child { padding-bottom: 0; }
+.option-words { display: flex; flex-direction: column; min-width: 0; }
+.option-name { display: block; font-size: .9rem; font-weight: 600; line-height: 1.5; color: var(--mud-palette-text-primary); }
+.option-hint { display: block; margin-top: 1px; font-size: .8rem; font-weight: 400; line-height: 1.45; color: var(--mud-palette-text-secondary); }
+.option-body { grid-column: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+/* Beside the words, right below the switch: both share the row, whichever is higher. */
+.option-switch + .option-body { grid-row: 1; margin-top: 38px; }
+.option-note { font-size: .8rem; line-height: 1.5; max-width: 72ch; color: var(--mud-palette-text-secondary); }
+.option-body > .mud-alert { max-width: 72ch; }
+.option-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.option-label { font-size: .825rem; }
+.option-fields { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding-top: 6px; }
+.option-fields .number-field { flex: 0 1 140px; width: 140px; margin: 0; }
+.option-fields .number-field input { font-variant-numeric: tabular-nums; }
+.option-fields .field-button { height: 38px; margin-top: 8px; } /* in line with the fields, whose label stands out above them */
+/* As wide as its words, whatever the longest of them is. */
+.run-choice.mud-toggle-group { display: inline-flex; flex: none; max-width: 100%; }
+.run-choice .mud-toggle-item.mud-toggle-item { flex: 1 0 auto; padding: 4px 14px; }
+/* The switch of an option: its words are its label, so the whole line turns it. */
+.option-switch.mud-input-control { grid-column: 1 / -1; grid-row: 1; margin: 0; }
+.option-switch .mud-switch.mud-switch { display: grid; grid-template-columns: var(--names) auto; justify-content: start; align-items: start; gap: 0 calc(var(--gap) - 6px); width: 100%; margin: 0; }
+.option-switch .mud-switch > :not(.mud-switch-span) { grid-column: 1; grid-row: 1; margin: 0; padding: 0; min-width: 0; }
+.option-switch .mud-switch > .mud-switch-span { grid-column: 2; grid-row: 1; margin: -7px 0; }
+/* Narrower than this the four work origins do not fit beside the names in every language. */
+@container (max-width: 760px) {
+    .option { grid-template-columns: minmax(0, 1fr); padding: 16px 0; }
+    .option-body { grid-column: 1; margin-top: 12px; }
+    .option-switch + .option-body { grid-row: 2; margin-top: 12px; }
+    .option-switch .mud-switch.mud-switch { grid-template-columns: minmax(0, 1fr) auto; min-height: 40px; }
+    .option-switch .mud-switch > .mud-switch-span { margin-right: -7px; } /* its knob ends where the card's content does */
+}
+@container (max-width: 480px) {
+    .option-fields { width: 100%; }
+    .option-fields .number-field { flex: 1 1 120px; }
+    .option-fields .mud-tooltip-root { flex: 1 1 100%; }
+    .option-fields .field-button { width: 100%; min-height: 40px; }
+    .origin-choice.mud-toggle-group { width: 100%; }
+}
+/* A choice wider than its place breaks into two lines instead of cutting its words. */
+@container (max-width: 400px) {
+    .origin-choice.mud-toggle-group { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+    .origin-choice .mud-toggle-item:nth-child(n+3) { border-top: 1px solid var(--mud-palette-lines-inputs) !important; }
+    .origin-choice .mud-toggle-item:nth-child(3) { border-inline-start-color: transparent !important; }
+    .origin-choice .mud-toggle-item.mud-toggle-item { padding: 4px 6px; }
+}
+
+/* What is done before and during the job: a box to tick, with what it does below its name. */
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px 24px; width: 100%; }
+.mode-check.mud-input-control { margin: 0; }
+.mode-check .mud-checkbox.mud-checkbox { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 10px; margin: 0; width: 100%; }
+.mode-check .mud-checkbox > .mud-icon-button { padding: 0; margin: -1px 0 0 -2px; }
+.mode-check .mud-checkbox > :not(.mud-icon-button) { margin: 0; padding: 0; min-width: 0; }
+.mode-name { display: block; font-size: .875rem; line-height: 1.5; }
+.mode-about { display: block; font-size: .8rem; line-height: 1.45; color: var(--mud-palette-text-secondary); }
+
+/* ---------- the start panel ----------
+   Beside the options it stays in view while they are scrolled, and Start stays in view in it. */
+.start-panel { container-type: inline-size; min-width: 0; position: sticky; top: calc(var(--mud-appbar-height, 56px) + 16px); }
+.start-box { display: flex; flex-direction: column; gap: 16px; padding: 18px; border-radius: 12px; background: var(--well); }
+.start-state { display: flex; align-items: flex-start; gap: 8px; font-size: .875rem; font-weight: 500; line-height: 1.45; min-width: 0; }
+.start-state > .mud-icon-root { flex: none; }
+.start-state > .busy-ring { margin: 3px 3px 0 1px; }
+.start-state.ready > .mud-icon-root { color: var(--mud-palette-success); }
+.start-state.blocked > .mud-icon-root { color: var(--mud-palette-warning); }
+.start-box .mud-alert { font-weight: 500; }
+.start-box .start-head { font-size: .8rem; font-weight: 500; line-height: 1.4; color: var(--mud-palette-text-secondary); }
+.start-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.start-time-value { font-size: 1.9rem; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; }
+/* A step names files and paths on the machine: a long one breaks instead of running out of the panel. */
+.start-steps { margin: 6px 0 0; padding-left: 20px; font-size: .85rem; line-height: 1.45; display: flex; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+.start-steps li::marker { color: var(--mud-palette-text-secondary); font-variant-numeric: tabular-nums; }
+.start-note { font-size: .8rem; line-height: 1.5; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.start-note.with-icon { display: flex; gap: 8px; }
+.start-note.with-icon .mud-icon-root { flex: none; }
+.start-note + .mud-progress-linear { margin-top: 6px; }
+.start-from { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.start-from .mud-input-control { margin: 0; }
+.start-from-title { font-weight: 600; margin-bottom: 2px !important; }
+.start-whole { align-self: flex-start; }
+.commands { min-width: 0; margin: -4px 0; }
+.commands-toggle.mud-button-root { margin-left: -6px; padding: 4px 8px 4px 6px; color: var(--mud-palette-text-secondary); text-align: left; }
+.commands-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 4px; padding: 10px 12px; max-height: 260px; overflow: auto; border-radius: var(--inner-radius); background: var(--bg); font-size: .75rem; line-height: 1.6; }
+.start-go { position: sticky; bottom: 0; z-index: 1; margin: -8px -18px -18px; padding: 8px 18px 18px; border-radius: 0 0 12px 12px; background: linear-gradient(var(--well), var(--well)), var(--mud-palette-surface); } /* the panel's tint, closed */
+.start-go .start-button { min-height: 46px; }
+
+/* Where the panel sits below the options, Start floats at the bottom of the window as long as options or panel are in
+   view, and comes to rest at the panel's end, which keeps the room for it. Whether that is so is read off the width of
+   the last column of the card's grid (.job-setup): the narrow one beside the options, or the whole card. A layer over
+   that column carries the bar; it takes no part in the grid and lets everything under it be pressed. */
+.job-setup:has(> .start-float) { position: relative; }
+.start-float { position: absolute; inset: 0; grid-column: -2 / -1; container-type: inline-size; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; z-index: 4; }
+.start-bar { display: none; position: sticky; bottom: 12px; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 0 12px 12px; padding: 10px 10px 10px 14px; border-radius: 14px; pointer-events: auto;
+    background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); box-shadow: 0 12px 32px -8px rgba(0, 0, 0, .28), 0 4px 10px -4px rgba(0, 0, 0, .14); }
+.start-bar .start-state { font-size: .825rem; }
+.start-bar .start-state > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.start-bar .start-button { flex: none; min-height: 42px; }
+@container (min-width: 380px) {
+    .start-bar { display: flex; }
+    .start-go { display: none; } /* the bar starts the job here */
+    .start-box { padding-bottom: 104px; }
+}
+@media (max-width: 700px) {
+    .start-bar { display: flex; margin: 0 8px 8px; gap: 10px; padding-left: 12px; }
+    .start-bar .start-state { gap: 6px; font-size: .8rem; line-height: 1.35; }
+    .start-bar .start-button { padding: 6px 12px; }
+    /* The words beside Start are for the reason why it is off. That all is ready, the button itself says. */
+    .start-bar:has(> .ready) > .start-button { flex: 1; }
+    .start-bar > .ready { display: none; }
+    .start-go { display: none; }
+    .start-box { padding-bottom: 104px; }
+}
+/* Beside the button the reason would be a tall column of single words. */
+@container (max-width: 420px) {
+    .start-bar:not(:has(> .ready)) { flex-direction: column; align-items: stretch; }
+}
+
+/* ---------- the running job ----------
+   The time that is left is what one looks for, from across the room; everything else steps back. */
+.run { container-type: inline-size; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.run-waiting.mud-alert { padding: 12px 16px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-warning) 45%, transparent); }
+.run-waiting .mud-alert-message { flex: 1; min-width: 0; font-size: .925rem; }
+.run-waiting-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.run-waiting-words { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.run-waiting-words b { font-size: 1.05rem; font-weight: 650; }
+.run-hero { display: flex; align-items: flex-end; gap: 16px 40px; }
+.run-left { display: flex; align-items: flex-end; gap: 4px 12px; flex: none; }
+.run-left-value { font-size: 3rem; font-weight: 650; line-height: 1; letter-spacing: -.03em; }
+.run-left-words { display: flex; flex-direction: column; font-size: .825rem; line-height: 1.4; color: var(--mud-palette-text-secondary); }
+.run-left-words span:first-child { font-weight: 600; color: var(--mud-palette-text-primary); }
+.run-bar { flex: 1; min-width: 0; padding-bottom: 4px; }
+.run-bar-words { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.run-bar-words b { font-size: 1.05rem; font-weight: 600; }
+.run-facts { display: flex; flex-wrap: wrap; gap: 14px 40px; font-size: .875rem; font-variant-numeric: tabular-nums; }
+.run-facts > div { min-width: 0; }
+.run-facts dt { font-size: .8rem; line-height: 1.4; color: var(--mud-palette-text-secondary); }
+.run-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 0; font-weight: 500; }
+.run-facts-when { font-weight: 400; color: var(--mud-palette-text-secondary); }
+.swatch { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--mud-palette-text-primary) 20%, transparent); }
+.run-timing { display: flex; align-items: baseline; gap: 8px; margin-top: -8px !important; font-size: .8rem; color: var(--mud-palette-text-secondary); }
+.run-timing b { font-weight: 600; }
+.timing-dot { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--err); animation: pulse 2s ease-in-out infinite; }
+.run-phase { display: flex; align-items: center; gap: 10px; color: var(--mud-palette-text-secondary); }
+@container (max-width: 640px) {
+    .run-hero { flex-direction: column; align-items: stretch; }
+    .run-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+    .run-facts .wide { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .timing-dot { animation: none; } }
+
+/* ---------- the tools over time ----------
+   A band of the dark their colours are chosen for, in light too: each part a tint of its tool's colour with the colour
+   itself along its upper edge, so that the words on it are read on every one of them. */
+.timeline { container-type: inline-size; min-width: 0; }
+.tl-track { position: relative; height: 50px; border-radius: var(--inner-radius); overflow: hidden; background: var(--bg); }
+/* Positioned by time (left and width in %) like the cursor; the 1px borders are the gaps between tools. */
+.tl-seg { position: absolute; top: 0; bottom: 0; box-sizing: border-box; container-type: inline-size; min-width: 3px; margin: 0; padding: 3px 0 0; border: 0 solid var(--bg); border-width: 0 1px; border-radius: 0;
+    display: flex; flex-direction: column; justify-content: center; align-items: stretch; overflow: hidden; text-align: left; font-family: inherit; cursor: pointer;
+    color: var(--text); background: color-mix(in srgb, var(--tool) 36%, var(--bg)); box-shadow: inset 0 3px 0 var(--tool); transition: background .12s; }
+.tl-seg:hover { background: color-mix(in srgb, var(--tool) 43%, var(--bg)); }
+.tl-seg.active { background: color-mix(in srgb, var(--tool) 48%, var(--bg)); }
+.tl-seg:focus-visible { outline: 2px solid var(--text) !important; outline-offset: -3px !important; }
+.tl-name, .tl-number, .tl-time { position: relative; z-index: 2; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; } /* above what is done */
+.tl-name, .tl-number { font-size: .8rem; font-weight: 600; }
+.tl-number { display: none; }
+.tl-time { font-size: .75rem; opacity: .85; }
+.tl-time .icon { vertical-align: -.15em; }
+.tl-time :is(.icon, .timing-dot) { margin-right: 3px; }
+/* A name without room gives way to the tool's number, and that to nothing: a squeezed word reads as its neighbour's. */
+@container (max-width: 96px) {
+    .tl-name { display: none; }
+    .tl-number { display: block; }
+    .tl-name, .tl-number, .tl-time { padding: 0 6px; }
+}
+@container (max-width: 72px) { .tl-time { display: none; } }
+@container (max-width: 30px) { .tl-number { display: none; } }
+/* The probing before the program: not a tool, so neutral and striped, and without a number that could stand for its name. */
+@container (min-width: 72.01px) { .tl-prep .tl-name { display: block; } }
+.tl-seg.tl-prep { --tool: var(--muted); cursor: default;
+    background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 20%, var(--bg)) 0 6px, color-mix(in srgb, var(--muted) 30%, var(--bg)) 6px 12px); }
+.tl-done { position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; background: color-mix(in srgb, var(--bg) 55%, transparent); pointer-events: none; }
+.tl-cursor { position: absolute; z-index: 3; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 1px var(--bg); pointer-events: none; }
+/* The time now stands above the band at the cursor, the ends below it: so the three never meet. */
+.tl-now { position: relative; height: 18px; font-size: .775rem; font-weight: 600; line-height: 16px; }
+.tl-now span { position: absolute; white-space: nowrap; } /* shifted by its own position, so it never leaves the band */
+.tl-axis { display: flex; justify-content: space-between; gap: 12px; margin-top: 5px; font-size: .775rem; color: var(--mud-palette-text-secondary); }
+
+/* ---------- pause, resume and stop ---------- */
+.run-keys { display: inline-flex; flex-wrap: nowrap; gap: 8px; flex: none; }
+.run-keys .mud-button-root { white-space: nowrap; }
+.run-error { display: inline-flex; align-items: center; gap: 6px; font-size: .825rem; color: var(--mud-palette-error); }

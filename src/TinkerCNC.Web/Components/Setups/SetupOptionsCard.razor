@@ -2,45 +2,43 @@
    machine in view; the button takes one of the setup's files there. *@
 @using TinkerCNC.Programs
 
-<section class="card">
-    <div class="card-head">
-        <h2><Icon Name="settings" /> @T["Setups.StartOptions"]</h2>
+<Section Title="@T["Setups.StartOptions"]" Icon="@Icons.Material.Outlined.Tune" Class="setup-card">
+    <Actions>
         @if (OnEdit.HasDelegate)
         {
-            <div class="head-tools">
-                <button class="btn btn-sm btn-ghost" disabled="@(!CanEdit)" title="@T["Setups.Options.EditHint"]" @onclick="OnEdit">
-                    <Icon Name="pencil" /> <span class="btn-text">@(Machine is null ? T["Setups.Options.Edit"] : T["Setups.Options.EditOn", Machine])</span>
-                </button>
-            </div>
+            <MudTooltip Text="@(WhyNot is { } reason ? T[reason] : T["Setups.Options.EditHint"])">
+                <BusyButton Size="Size.Small" Icon="@Icons.Material.Outlined.Edit" Disabled="@(!CanEdit)" Busy="Busy" OnClick="OnEdit">
+                    <span class="setup-edit-on">@(Machine is null ? T["Setups.Options.Edit"] : T["Setups.Options.EditOn", Machine])</span>
+                </BusyButton>
+            </MudTooltip>
         }
-    </div>
-    <dl class="option-readout">
-        @foreach (var line in StartOptionsText.Lines(Setup.Options))
-        {
-            <div class="@(line.On ? "" : "off")">
+    </Actions>
+    <ChildContent>
+        <dl class="facts setup-options">
+            @foreach (var line in StartOptionsText.Lines(Setup.Options))
+            {
                 <dt>@T[line.Label]</dt>
-                <dd>@T[line.Value]</dd>
-            </div>
-        }
-    </dl>
-    @if (FileCount > 0)
-    {
-        <p class="hint muted">@T.Count("Setups.Options.AppliesTo", FileCount)</p>
-    }
-    <p class="hint muted">@T["Setups.Options.EditedWhere"]</p>
-</section>
+                <dd class="@(line.On ? null : "muted")">@T[line.Value]</dd>
+            }
+        </dl>
+        <p class="setup-note">@T["Setups.Options.Note"]</p>
+    </ChildContent>
+</Section>
 
 @code {
     [Parameter, EditorRequired] public Setup Setup { get; set; } = default!;
-
-    /// <summary>How many files run with these options.</summary>
-    [Parameter] public int FileCount { get; set; }
 
     /// <summary>The machine the options would be edited on; null without a connected one.</summary>
     [Parameter] public string? Machine { get; set; }
 
     /// <summary>Whether a file can be taken to that machine right now.</summary>
     [Parameter] public bool CanEdit { get; set; }
+
+    /// <summary>What is missing before they can be edited there, when it is something the user can do.</summary>
+    [Parameter] public Text? WhyNot { get; set; }
+
+    /// <summary>The file is on its way to the machine.</summary>
+    [Parameter] public bool Busy { get; set; }
 
     /// <summary>Editing was asked for; without it there is no button (a deleted setup).</summary>
     [Parameter] public EventCallback OnEdit { get; set; }

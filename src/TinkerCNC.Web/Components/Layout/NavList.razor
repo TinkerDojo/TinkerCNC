@@ -1,0 +1,47 @@
+@* The list of pages at the left: the machines and the setups, then every connected machine with its state. As a
+   strip of icons (Names false) a machine's state is a dot on its icon, and the names are tooltips. *@
+@inherits LiveComponent
+@inject MachineSessionManager Sessions
+
+<MudNavMenu Bordered="false" Rounded="false" Color="Color.Default" aria-label="@T["Layout.Nav.Pages"]">
+    <MudTooltip Text="@T["Layout.Nav.Machines"]" Placement="Placement.Right" Disabled="@Names" RootClass="nav-item">
+        <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@AppIcons.Machines" aria-label="@T["Layout.Nav.Machines"]">@T["Layout.Nav.Machines"]</MudNavLink>
+    </MudTooltip>
+    <MudTooltip Text="@T["Layout.Nav.Setups"]" Placement="Placement.Right" Disabled="@Names" RootClass="nav-item">
+        <MudNavLink Href="setups" Match="NavLinkMatch.Prefix" Icon="@AppIcons.Setup" aria-label="@T["Layout.Nav.Setups"]">@T["Layout.Nav.Setups"]</MudNavLink>
+    </MudTooltip>
+
+    <div class="nav-caption" aria-hidden="true">@T["Layout.Nav.Connected"]</div>
+    @if (Sessions.Connected.Count == 0)
+    {
+        <p class="nav-empty">@T["Layout.Nav.NoConnections"]</p>
+    }
+    @foreach (var session in Sessions.Connected)
+    {
+        var state = session.LiveStatus?.State;
+        var words = state is null ? session.Name : $"{session.Name} · {StateBadge.Named(T, state)}";
+        <MudTooltip @key="session.Address" Text="@words" Placement="Placement.Right" Disabled="@Names" RootClass="nav-item">
+            <MudNavLink Href="@MachineLinks.Of(session.Address)" Match="NavLinkMatch.Prefix" Icon="@AppIcons.Machine" Class="@($"nav-machine {StateBadge.ClassOf(state)}")" aria-label="@words">
+                <span class="nav-machine-name">@session.Name</span>
+                @if (state is not null)
+                {
+                    <StateBadge State="@state" Small="true" />
+                }
+            </MudNavLink>
+        </MudTooltip>
+    }
+</MudNavMenu>
+
+@code {
+    /// <summary>The names are shown beside the icons.</summary>
+    [Parameter] public bool Names { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Sessions.Changed += RequestRender;
+        MinRenderInterval = TimeSpan.FromMilliseconds(500);
+        StartTicker(TimeSpan.FromSeconds(5));
+    }
+
+    protected override void OnDispose() => Sessions.Changed -= RequestRender;
+}

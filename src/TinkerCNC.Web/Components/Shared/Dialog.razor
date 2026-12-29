@@ -1,85 +1,78 @@
-@* A modal dialog over the page. It closes on the backdrop, the × and Escape; the focus stays inside it, and Enter in
-   a field presses the button marked data-default (wwwroot/js/dialog.js). *@
-@implements IAsyncDisposable
-@inject IJSRuntime JS
+@* A dialog over the page, shown for as long as it is rendered: the page decides with an @if, and takes it away in
+   OnClose (the ×, Escape, a click beside it) or by itself (its own Cancel or Save). The focus stays inside it and
+   goes back where it was; Enter in a one-line field presses the button marked data-default (wwwroot/js/frame.js).
+   On a touch screen the focus goes to the dialog itself: a focused field would bring up the keyboard at once.
 
-<div class="dialog-backdrop" @onclick="Close">
-    <div class="dialog @Class" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" @ref="_dialog"
-         @onclick:stopPropagation="true" @onkeydown="OnKeyDown">
-        <header class="dialog-head">
-            @if (Icon is not null)
-            {
-                <Icon Name="@Icon" Size="18" />
-            }
-            <h2>@Title</h2>
-            @if (Tools is not null)
-            {
-                <div class="head-tools">@Tools</div>
-            }
-            <div class="spacer"></div>
-            <button class="btn btn-icon btn-sm" title="@T["Common.Close"]" @onclick="Close"><Icon Name="x" /></button>
-        </header>
-        <div class="dialog-body">@ChildContent</div>
-        @if (Footer is not null)
-        {
-            <footer class="dialog-foot">@Footer</footer>
-        }
-    </div>
-</div>
+   What is drawn of it is drawn by the frame, above every page (DialogBox, through the dialog service): this
+   component only says what it holds, and tells the box to draw again when the page has something new to show. *@
+@implements IDisposable
+@inject IDialogService Dialogs
+@inject Frame Frame
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The name of an icon (<see cref="AppIcons.Named"/>) in front of the title.</summary>
     [Parameter] public string? Icon { get; set; }
+
+    /// <summary>For content that needs room: two columns, a list with details.</summary>
+    [Parameter] public bool Wide { get; set; }
+
     [Parameter] public string? Class { get; set; }
-    [Parameter] public RenderFragment? Tools { get; set; }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The buttons at the end, the one that goes on last.</summary>
     [Parameter] public RenderFragment? Footer { get; set; }
+
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private ElementReference _dialog;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _keys;
-    private bool _closed;
+    private IDialogReference? _shown;
+    private DialogBox? _box;
+    private bool _gone;
 
-    /// <summary>
-    /// Focus goes into the dialog, so Escape closes it right away and typing lands in its first field. A dialog that
-    /// was closed before its script had loaded has nothing to attach to; and one whose script fails still works with
-    /// the mouse, so neither may end the page.
-    /// </summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnInitializedAsync()
     {
-        if (!firstRender) return;
-        try
+        var options = new DialogOptions
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/dialog.js");
-            if (!_closed) _keys = await _module.InvokeAsync<IJSObjectReference?>("attachDialog", _dialog);
-            if (_closed) await DetachAsync(); // closed while it was being attached
-        }
-        catch (JSDisconnectedException) { }
-        catch (JSException) { }
+            MaxWidth = Wide ? MaxWidth.Medium : MaxWidth.Small,
+            FullWidth = true,
+            CloseButton = true,
+            CloseOnEscapeKey = true,
+            BackdropClick = true,
+            DefaultFocus = Frame.Touch ? DefaultFocus.Element : DefaultFocus.FirstChild,
+        };
+        // A page can come with a dialog open (its address asks for it). The move to the page is over first: at its end
+        // every open dialog is closed, this one too.
+        await Task.Yield();
+        if (_gone) return;
+        _shown = await Dialogs.ShowAsync<DialogBox>(null, new DialogParameters<DialogBox> { { box => box.Of, this } }, options);
+        // The page may have taken the dialog away again while it was being put up.
+        if (_gone) _shown.Close();
+        _ = TellWhenClosedAsync(_shown);
     }
 
-    public async ValueTask DisposeAsync()
+    // The page has drawn again: what it shows in here may have changed with it.
+    protected override void OnParametersSet() => _box?.Refresh();
+
+    internal void Attach(DialogBox box) => _box = box;
+
+    internal void Detach(DialogBox box)
     {
-        _closed = true;
-        try { await DetachAsync(); }
-        catch (JSDisconnectedException) { }
-        catch (JSException) { }
+        if (ReferenceEquals(_box, box)) _box = null;
     }
 
-    private async Task DetachAsync()
+    // Closed by the ×, Escape or a click beside it: the page hears it and takes the dialog away.
+    private async Task TellWhenClosedAsync(IDialogReference shown)
     {
-        var (keys, module) = (_keys, _module);
-        (_keys, _module) = (null, null);
-        if (keys is not null)
-        {
-            await keys.InvokeVoidAsync("dispose");
-            await keys.DisposeAsync();
-        }
-        if (module is not null) await module.DisposeAsync();
+        await shown.Result;
+        if (!_gone) await InvokeAsync(OnClose.InvokeAsync);
     }
 
-    private Task Close() => OnClose.InvokeAsync();
-
-    private Task OnKeyDown(KeyboardEventArgs e) => e.Key == "Escape" ? Close() : Task.CompletedTask;
+    // Taken away by the page itself: what the frame drew of it goes too.
+    public void Dispose()
+    {
+        _gone = true;
+        _shown?.Close();
+    }
 }

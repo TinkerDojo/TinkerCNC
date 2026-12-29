@@ -1,0 +1,19 @@
+@* Choosing G-code files from this computer behind a button or an entry of a menu: the browser's own field stays out
+   of sight, and OpenAsync opens its dialog. The field has to stand where it is not taken away with the menu. *@
+@inject IJSRuntime Js
+
+<InputFile @ref="_field" OnChange="OnChosen" accept="@ProgramFiles.Accept" multiple="@Multiple" hidden />
+
+@code {
+    private InputFile? _field;
+
+    /// <summary>Several files at once.</summary>
+    [Parameter] public bool Multiple { get; set; }
+
+    [Parameter] public EventCallback<InputFileChangeEventArgs> OnChosen { get; set; }
+
+    public async Task OpenAsync()
+    {
+        if (_field?.Element is { } element) await Js.InvokeVoidAsync("HTMLElement.prototype.click.call", element);
+    }
+}

@@ -3,9 +3,8 @@
 @using TinkerCNC.Programs
 
 @{ var s = Entry.Setup; }
-<span class="setup-info">
-    <span class="setup-title">
-        <Icon Name="library" Size="16" />
+<span class="setup-sum">
+    <span class="setup-name">
         <span>@s.Name</span>
         @Tags
     </span>
@@ -13,15 +12,15 @@
     {
         <span class="setup-notes">@s.Notes</span>
     }
-    <span class="setup-meta">
-        <span>@T.Count("Setups.Item.FileCount", Entry.Files.Count)</span>
+    <span class="setup-facts">
+        <span>@T.Count("Setups.Item.FileCount", SetupSearch.FilesOf(Entry).Count())</span>
         <span>@SetupTexts.Options(T, s.Options)</span>
         <span>@SetupTexts.Runs(T, s.RunCount, s.LastStartedUtc)</span>
     </span>
     @if (SetupSearch.MatchingFiles(Entry, Filter).ToList() is { Count: > 0 } matching)
     {
-        <span class="setup-meta setup-matches">
-            <Icon Name="file" Size="13" />
+        <span class="setup-matches">
+            <Icon Name="file" Size="12" />
             <span class="mono">@string.Join(", ", matching.Select(f => f.File.OriginalFileName))</span>
         </span>
     }

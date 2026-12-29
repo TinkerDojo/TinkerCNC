@@ -1,21 +1,13 @@
-@* Name and notes of a setup, to create one or to change one. Extra fields go in between. *@
+@* Name and notes of a new setup, in the dialog that saves the chosen program to one. *@
+@using TinkerCNC.Web.Components.Job.Card
 
-<div class="save-form">
-    <label class="field">@T["Setups.Form.Name"]<input class="input" maxlength="@SetupLibrary.MaxNameLength" @bind="_name" /></label>
-    <label class="field">@T["Setups.Form.Notes"]<textarea class="input" rows="2" placeholder="@T["Setups.Form.NotesPlaceholder"]" @bind="_notes"></textarea></label>
-    @if (ChildContent is not null)
-    {
-        <div class="save-form-extra">@ChildContent</div>
-    }
-    <div class="save-form-foot">
-        @if (_error is not null)
-        {
-            <span class="hint err">@T[_error]</span>
-        }
-        <span class="spacer"></span>
-        <button class="btn btn-sm btn-primary" data-default disabled="@Busy" @onclick="SaveAsync">@T[SaveLabel]</button>
-        <button class="btn btn-sm btn-ghost" @onclick="OnCancel">@T["Common.Cancel"]</button>
-    </div>
+@{ var refused = _error is not null && _nameRefused; }
+<div class="setup-form">
+    <MudTextField T="string" Value="_name" ValueChanged="Named" Immediate="true" Label="@T["Setups.Form.Name"]" MaxLength="SetupLibrary.MaxNameLength" Variant="Variant.Outlined" Margin="Margin.Dense" AutoFocus="@(!Frame.Touch)"
+                  Error="refused" ErrorText="@(refused ? T[_error] : null)" />
+    <MudTextField T="string" @bind-Value="_notes" Label="@T["Setups.Form.Notes"]" Placeholder="@T["Setups.Form.NotesPlaceholder"]" ShrinkLabel="true" Lines="3" Sizing="InputSizing.Auto" MaxLines="10"
+                  Variant="Variant.Outlined" Margin="Margin.Dense" />
+    <FormFoot Error="@(refused ? null : _error)" SaveLabel="@T[SaveLabel]" Busy="Busy" OnSave="SaveAsync" OnCancel="OnCancel" />
 </div>
 
 @code {
@@ -23,33 +15,39 @@
     public delegate void Saver(string name, string notes);
 
     [Parameter] public string Name { get; set; } = "";
-    [Parameter] public string Notes { get; set; } = "";
     [Parameter] public Text SaveLabel { get; set; } = Texts.Of("Common.Save");
     [Parameter] public bool Busy { get; set; }
     [Parameter, EditorRequired] public Saver Save { get; set; } = default!;
     /// <summary>It was saved, under this name.</summary>
     [Parameter] public EventCallback<string> OnSaved { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
-    [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    private string _name = "";
-    private string _notes = "";
+    private string? _name; // a cleared field hands over null
+    private string? _notes;
     private Text? _error;
+    private bool _nameRefused; // the name is taken or empty: said at its field, not under the form
 
-    protected override void OnInitialized() => (_name, _notes) = (Name, Notes);
+    [Inject] private Frame Frame { get; set; } = default!;
+
+    protected override void OnInitialized() => _name = Name;
+
+    /// <summary>What was wrong was said about the name before.</summary>
+    private void Named(string? name) => (_name, _error) = (name, null);
 
     private async Task SaveAsync()
     {
         _error = null;
+        var name = _name ?? "";
         try
         {
-            Save(_name, _notes);
+            Save(name, _notes ?? "");
         }
         catch (Exception ex)
         {
             _error = Text.Of(ex);
+            _nameRefused = ex is SetupNameTakenException || string.IsNullOrWhiteSpace(name);
             return;
         }
-        await OnSaved.InvokeAsync(_name.Trim());
+        await OnSaved.InvokeAsync(name.Trim());
     }
 }

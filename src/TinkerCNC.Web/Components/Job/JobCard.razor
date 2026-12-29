@@ -1,125 +1,81 @@
 @* The job of the machine, in one card: what runs now (progress, timeline, pause and stop), or the program chosen
    to start next with its setup, or how to choose one. A job started on the machine itself shows up here too. *@
+@using TinkerCNC.Web.Components.Job.Card
 @inherits JobControlComponent
 
 @{
     var look = Looks.First(l => l.Applies(this)).Look;
     var loading = Control.Phase == JobControlPhase.Loading ? Control.LoadingFileName : null;
+    var chosen = !Playing && Control.Program is not null;
 }
-<section class="card job-card" id="@MachineTarget.JobAnchor" aria-busy="@(loading is not null ? "true" : "false")">
-    <div class="card-head">
-        <h2><Icon Name="film" /> @T["Job.Card.Title"]</h2>
-        <div class="head-tools">
-            <span class="chip @look.Chip">@T[look.Label]</span>
-            @if (Playing && Queue.Current is not null)
+<Section Title="@T["Job.Card.Title"]" Icon="@AppIcons.Job" Class="@($"job-card {(Playing ? "running" : null)}")" About="@(Playing || chosen ? null : T["Job.Empty.Intro"])"
+         id="@MachineTarget.JobAnchor" aria-busy="@(loading is not null ? "true" : "false")">
+    <Beside>
+        <Pill Color="@look.Color" Dot="@(look.Color != Color.Default)" Busy="@look.Busy">@T[look.Label]</Pill>
+        @if (Playing)
+        {
+            <JobCardRun Session="Session" />
+        }
+    </Beside>
+    <Actions>
+        @if (Playing)
+        {
+            <MudTooltip Text="@T["Job.Card.Refetch.Title"]">
+                <MudIconButton Icon="@AppIcons.Named("refresh")" Size="Size.Small" Disabled="@(!Connected || _runner.IsBusy(Refetch))" aria-label="@T["Job.Card.Refetch.Title"]"
+                               OnClick="() => _runner.RunAsync(Job.RefreshAsync, Refetch)" />
+            </MudTooltip>
+            @* Pause and stop stay side by side when the head wraps. *@
+            <span class="run-buttons"><JobRunButtons Session="Session" /></span>
+        }
+        else if (chosen)
+        {
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@AppIcons.Named("folder")" Disabled="@Control.IsBusy" title="@T["Job.Card.ChangeProgram.Title"]"
+                       OnClick="() => OpenPicker(PickerTab.Setups)">@T["Job.Card.ChangeProgram"]</MudButton>
+            <MudTooltip Text="@T["Job.Card.Forget.Title"]">
+                <MudIconButton Icon="@AppIcons.Named("x")" Size="Size.Small" Disabled="@Control.IsBusy" aria-label="@T["Job.Card.Forget.Title"]" OnClick="() => _runner.Run(Control.Clear)" />
+            </MudTooltip>
+        }
+    </Actions>
+    <ChildContent>
+        <div class="job-parts">
+            <Refusal Error="_runner.Error" OnClose="_runner.Clear" />
+
+            @if (!Playing && Recovery.Snapshot is { } stopped && Control.Resuming?.RecordedUtc != stopped.RecordedUtc)
             {
-                <span class="chip chip-accent" title="@T["Job.Card.FromQueue.Title"]">@T["Job.Card.FromQueue", Queue.JobsDone + 1, Queue.JobsTotal]</span>
+                var program = Recovery.SnapshotProgram;
+                <ResumeOffer Stopped="stopped" Program="program" Main="@(!chosen)" Busy="_runner.IsBusy(stopped)" Disabled="@(Control.IsBusy || Session.Limits.Travel is null)"
+                             OnResume="() => _runner.RunAsync(() => Control.LoadResumeAsync(stopped, program!), stopped)" OnDismiss="Recovery.Discard" />
             }
+
             @if (Playing)
             {
-                @if (Job.File is { } file)
-                {
-                    <span class="mono small" title="@file.Path">@file.FileName</span>
-                }
-                @if (Control.Timelapse.Recording)
-                {
-                    <span class="chip chip-err" title="@T["Job.Card.Timelapse.Title"]"><span class="rec-dot sm"></span> @T["Job.Card.Timelapse"]</span>
-                }
-                <button class="btn btn-sm btn-icon" disabled="@(!Connected)" title="@T["Job.Card.Refetch.Title"]"
-                        @onclick="() => _runner.RunAsync(Job.RefreshAsync)">
-                    <Icon Name="refresh" />
-                </button>
-                @* Pause and stop stay side by side when the tools wrap. *@
-                <span class="run-buttons"><JobRunButtons Session="Session" /></span>
+                <div><JobProgress Session="Session" Focus="Focus" /></div>
             }
-            else if (Control.Program is not null)
+            else if (chosen)
             {
-                <button class="btn btn-sm btn-ghost" disabled="@Control.IsBusy" title="@T["Job.Card.ChangeProgram.Title"]" @onclick="() => OpenPicker(PickerTab.Setups)">
-                    <Icon Name="folder" /> @T["Job.Card.ChangeProgram"]
-                </button>
-                <button class="btn btn-sm btn-icon" disabled="@Control.IsBusy" title="@T["Job.Card.Forget.Title"]" @onclick="() => _runner.Run(Control.Clear)">
-                    <Icon Name="x" />
-                </button>
+                <ProgramStrip Session="Session" />
+                @if (Job.Timeline is { } timeline)
+                {
+                    <ToolTimeline Timeline="timeline" Schedule="Job.Schedule(DateTime.UtcNow)" SegmentSelected="FocusSegment" />
+                }
+                <div class="job-setup">
+                    <StartOptions Session="Session" />
+                    <StartPanel Session="Session" />
+                </div>
+            }
+            else
+            {
+                <JobEmptyState Session="Session" OnPick="OpenPicker" />
             }
         </div>
-    </div>
 
-    @if (_runner.Error is { } error)
-    {
-        <div class="notice notice-err dismissable" @onclick="_runner.Clear">@T[error] <Icon Name="x" /></div>
-    }
-
-    @if (!Playing && Recovery.Snapshot is { } stopped && Control.Resuming?.RecordedUtc != stopped.RecordedUtc)
-    {
-        var program = Recovery.SnapshotProgram;
-        <div class="notice notice-warn resume-offer">
-            <span>
-                <Icon Name="alert" />
-                @T["Job.Resume.Offer", stopped.FileName, stopped.Line, stopped.LineCount, (stopped.Fraction * 100).ToString("0", CultureInfo.InvariantCulture),
-                    T[TimeFormat.Ago(stopped.RecordedUtc)]]
-                @if (program?.SegmentAt(stopped.Line) is { } operation)
-                {
-                    @(" ")<span class="muted">· @T[operation.DisplayLabel]</span>
-                }
-                @if (program is null)
-                {
-                    @(" ")<span class="muted">· @T["Job.Resume.ProgramGone"]</span>
-                }
-            </span>
-            <span class="resume-actions">
-                @if (program is not null)
-                {
-                    <button class="btn btn-sm btn-primary" disabled="@(Control.IsBusy || Session.Limits.Travel is null)" title="@T["Job.Resume.Load.Title"]"
-                            @onclick="() => _runner.RunAsync(() => Control.LoadResumeAsync(stopped, program))">
-                        <Icon Name="play" /> @T["Job.Resume.Load", stopped.Line]
-                    </button>
-                }
-                <button class="btn btn-sm btn-ghost" title="@T["Job.Resume.Discard.Title"]" @onclick="Recovery.Discard">@T["Common.Dismiss"]</button>
-            </span>
-        </div>
-    }
-
-    @if (Playing)
-    {
-        <JobProgress Session="Session" Focus="Focus" />
-    }
-    else if (Control.Program is not null)
-    {
-        <ProgramStrip Session="Session" />
-        @if (Job.Timeline is { } timeline)
+        @if (loading is not null)
         {
-            <ToolTimeline Timeline="timeline" Schedule="Job.Schedule(DateTime.UtcNow)" SegmentSelected="FocusSegment" />
+            @* Over the card, and only once the load takes long enough to be noticed (the style delays it). *@
+            <div class="job-loading"><LoadingNote FileName="@loading" Download="Control.Download" /></div>
         }
-        <div class="job-setup">
-            <StartOptions Session="Session" />
-            <StartPanel Session="Session" />
-        </div>
-    }
-    else
-    {
-        <JobEmptyState Session="Session" OnPick="OpenPicker" />
-    }
-
-    @if (loading is not null)
-    {
-        @* Over the card, and only once the load takes long enough to be noticed (the style delays it). *@
-        <div class="card-busy" role="status">
-            <span class="spinner lg"></span>
-            <div class="card-busy-text">
-                <b>@T["Job.Loading", loading]</b>
-                @if (Control.Download is { } download)
-                {
-                    <span class="muted small">@T["Setups.Machine.Reading", Math.Floor(download.Fraction * 100).ToString("0", CultureInfo.InvariantCulture)]</span>
-                    <div class="bar"><div style="width:@((download.Fraction * 100).ToString("0.#", CultureInfo.InvariantCulture))%"></div></div>
-                }
-                else
-                {
-                    <span class="muted small">@T["Job.Loading.Hint"]</span>
-                }
-            </div>
-        </div>
-    }
-</section>
+    </ChildContent>
+</Section>
 
 @if (_picker is { } tab)
 {
@@ -127,32 +83,33 @@
 }
 
 @code {
-    private sealed record Look(string Chip, Text Label);
+    private sealed record Look(Text Label, Color Color, bool Busy = false);
 
-    /// <summary>The state chip: the first rule that applies.</summary>
+    /// <summary>The state in the card's head: the first rule that applies.</summary>
     private static readonly (Func<JobCard, bool> Applies, Look Look)[] Looks =
     [
-        (c => c.Playing && c.Queue.WaitingForGo, new("chip-warn", Texts.Of("Job.State.WaitingForGo"))),
+        (c => c.Playing && c.Queue.WaitingForGo, new(Texts.Of("Job.State.WaitingForGo"), Color.Warning)),
         // Paused comes first: a job held before its first line would otherwise read "Probing" beside a Resume button.
-        (c => c.Playing && c.Control.CanResume, new("chip-warn", Texts.Of("Job.State.Paused"))),
+        (c => c.Playing && c.Control.CanResume, new(Texts.Of("Job.State.Paused"), Color.Warning)),
         // What waits for someone comes before what merely goes on: a tool to change is one also before the first line.
-        (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Hold"), new("chip-warn", Texts.Of("Job.State.Hold"))),
-        (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Tool"), new("chip-warn", Texts.Of("Job.State.ToolChange"))),
+        (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Hold"), new(Texts.Of("Job.State.Hold"), Color.Warning)),
+        (c => c.Playing && JobSuspension.HasState(c.Session.Status, "Tool"), new(Texts.Of("Job.State.ToolChange"), Color.Warning)),
         // Before the program's first line: probing when the job has any (as on the timeline), otherwise just starting
         // (the first tool change is still line 0).
-        (c => c.Playing && c.Job.Preparing && c.Job.Timeline?.Preparation is not null, new("chip-warn", Texts.Of("Job.State.Probing"))),
-        (c => c.Playing && c.Job.Preparing, new("chip-warn", Texts.Of("Job.State.Starting"))),
-        (c => c.Playing, new("chip-info", Texts.Of("Job.State.Running"))),
-        (c => c.Control.Phase == JobControlPhase.Loading, new("chip-warn", Texts.Of("Job.State.Loading"))),
-        (c => c.Control.Phase == JobControlPhase.Uploading, new("chip-warn", Texts.Of("Job.State.Uploading"))),
-        (c => c.Control.Phase == JobControlPhase.Starting, new("chip-warn", Texts.Of("Job.State.Starting"))),
-        (c => c.Control.Program is not null && c.Control.WhyNotStart is null, new("chip-ok", Texts.Of("Job.State.ReadyToStart"))),
-        (c => c.Control.Program is not null, new("chip-accent", Texts.Of("Job.State.SettingUp"))),
-        (_ => true, new("chip-dim", Texts.Of("Job.State.NoJob"))),
+        (c => c.Playing && c.Job.Preparing && c.Job.Timeline?.Preparation is not null, new(Texts.Of("Job.State.Probing"), Color.Info)),
+        (c => c.Playing && c.Job.Preparing, new(Texts.Of("Job.State.Starting"), Color.Info, Busy: true)),
+        (c => c.Playing, new(Texts.Of("Job.State.Running"), Color.Info)),
+        (c => c.Control.Phase == JobControlPhase.Loading, new(Texts.Of("Job.State.Loading"), Color.Info, Busy: true)),
+        (c => c.Control.Phase == JobControlPhase.Uploading, new(Texts.Of("Job.State.Uploading"), Color.Info, Busy: true)),
+        (c => c.Control.Phase == JobControlPhase.Starting, new(Texts.Of("Job.State.Starting"), Color.Info, Busy: true)),
+        (c => c.Control.Program is not null && c.Control.WhyNotStart is null, new(Texts.Of("Job.State.ReadyToStart"), Color.Success)),
+        (c => c.Control.Program is not null, new(Texts.Of("Job.State.SettingUp"), Color.Default)),
+        (_ => true, new(Texts.Of("Job.State.NoJob"), Color.Default)),
     ];
 
     private readonly ActionRunner _runner = new();
     private PickerTab? _picker;
+    private const string Refetch = nameof(Refetch); // the key its button is busy under
 
     [Inject] private JobRecoveries Recoveries { get; set; } = default!;
 

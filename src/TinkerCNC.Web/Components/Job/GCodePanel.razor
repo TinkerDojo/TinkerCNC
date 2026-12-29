@@ -1,11 +1,11 @@
-@* The program around the line being executed, or around an operation picked on the timeline, in the side rail. *@
+@* The program around the line being executed, or around an operation picked on the timeline, in the side panels. *@
 @inherits JobComponent
 
-<RailPanel Title="@T["Setups.GCode.Title"]" Icon="code" Key="@Key" Wide="true">
+<SidePanel Title="@T["Setups.GCode.Title"]" Icon="code" Key="@Key" Wide="true">
     <Tools>
         @if (Job.Timeline is { } timeline)
         {
-            <span class="muted small">
+            <span class="muted small nums">
                 @if (Job.CurrentLine is { } current)
                 {
                     <text>@T.Html("Setups.GCode.LineOf", current.ToString("N0"), timeline.Analysis.LineCount.ToString("N0"))</text>
@@ -17,7 +17,9 @@
             </span>
             @if (!Focus.Follow && Job.CurrentLine is not null)
             {
-                <button class="btn btn-sm btn-ghost" title="@T["Setups.GCode.FollowHint"]" @onclick="Focus.FollowMachine">@T["Setups.GCode.Follow"]</button>
+                <MudTooltip Text="@T["Setups.GCode.FollowHint"]">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.MyLocation" OnClick="Focus.FollowMachine">@T["Setups.GCode.Follow"]</MudButton>
+                </MudTooltip>
             }
         }
     </Tools>
@@ -28,15 +30,15 @@
         }
         else
         {
-            <p class="muted small pad">@T["Setups.GCode.NoProgram"]</p>
+            <Empty Icon="@AppIcons.GCode" Title="@T["Setups.GCode.NoProgram"]" />
         }
     </ChildContent>
-</RailPanel>
+</SidePanel>
 
 @code {
     private const string Key = "gcode";
 
-    [CascadingParameter] public SideRail Rail { get; set; } = default!;
+    [Inject] private Frame Frame { get; set; } = default!;
 
     /// <summary>Shared with the timeline, which picks the line to show.</summary>
     [Parameter, EditorRequired] public GCodeFocus Focus { get; set; } = default!;
@@ -48,9 +50,9 @@
     }
 
     /// <summary>Picking an operation opens this panel on its code.</summary>
-    private void OnLinePicked() => _ = InvokeAsync(async () =>
+    private void OnLinePicked() => _ = InvokeAsync(() =>
     {
-        await Rail.OpenAsync(Key);
+        Frame.Show(Key);
         StateHasChanged();
     });
 

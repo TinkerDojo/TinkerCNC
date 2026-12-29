@@ -7,33 +7,29 @@
     var next = at >= 0 && at < Files.Count - 1 ? Files[at + 1] : null;
 }
 <div class="file-switch">
-    <button class="btn btn-sm btn-icon" disabled="@(!CanPick(previous))" title="@T["Setups.Switch.Previous"]" aria-label="@T["Setups.Switch.Previous"]"
-            @onclick="() => OnPick.InvokeAsync(previous!.File)">
-        <Icon Name="left" />
-    </button>
-    <select class="input mono" value="@(Current?.Id ?? NoFile)" disabled="@Busy" title="@T["Setups.Switch.File"]" aria-label="@T["Setups.Switch.File"]"
-            @onchange="PickedAsync">
-        @if (at < 0)
-        {
-            <option value="@NoFile" disabled>@FileName</option>
-        }
+    <MudTooltip Text="@T["Setups.Switch.Previous"]">
+        <MudIconButton Icon="@AppIcons.Named("left")" Size="Size.Small" Disabled="@(!CanPick(previous))" aria-label="@T["Setups.Switch.Previous"]" OnClick="() => OnPick.InvokeAsync(previous!.File)" />
+    </MudTooltip>
+    <MudSelect @key="_attempt" T="long" Value="@(Current?.Id ?? NoFile)" ValueChanged="PickedAsync" ToStringFunc="NameOf" Disabled="@Busy" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+               aria-label="@T["Setups.Switch.File"]" OuterClass="file-switch-field">
         @foreach (var file in Files)
         {
-            <option value="@file.File.Id" disabled="@file.FileMissing">@file.File.OriginalFileName</option>
+            <MudSelectItem T="long" @key="file.File.Id" Value="@file.File.Id" Disabled="@file.FileMissing"><span class="mono">@file.File.OriginalFileName</span></MudSelectItem>
         }
-    </select>
-    <button class="btn btn-sm btn-icon" disabled="@(!CanPick(next))" title="@T["Setups.Switch.Next"]" aria-label="@T["Setups.Switch.Next"]"
-            @onclick="() => OnPick.InvokeAsync(next!.File)">
-        <Icon Name="right" />
-    </button>
+    </MudSelect>
+    <MudTooltip Text="@T["Setups.Switch.Next"]">
+        <MudIconButton Icon="@AppIcons.Named("right")" Size="Size.Small" Disabled="@(!CanPick(next))" aria-label="@T["Setups.Switch.Next"]" OnClick="() => OnPick.InvokeAsync(next!.File)" />
+    </MudTooltip>
     @if (at >= 0)
     {
-        <span class="muted small file-switch-at">@T["Setups.Switch.Position", at + 1, Files.Count]</span>
+        <span class="muted small nums file-switch-at">@T["Setups.Switch.Position", at + 1, Files.Count]</span>
     }
 </div>
 
 @code {
     private const long NoFile = 0;
+
+    private int _attempt;
 
     /// <summary>The setup's files, in the order they are gone through.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<SetupFileEntry> Files { get; set; } = [];
@@ -49,8 +45,12 @@
 
     private bool CanPick(SetupFileEntry? file) => file is { FileMissing: false } && !Busy;
 
-    private Task PickedAsync(ChangeEventArgs e) =>
-        long.TryParse((string?)e.Value, CultureInfo.InvariantCulture, out var id) && Files.FirstOrDefault(f => f.File.Id == id) is { } file
-            ? OnPick.InvokeAsync(file.File)
-            : Task.CompletedTask;
+    private string NameOf(long id) => Files.FirstOrDefault(f => f.File.Id == id)?.File.OriginalFileName ?? FileName;
+
+    private async Task PickedAsync(long id)
+    {
+        if (id == Current?.Id || Files.FirstOrDefault(f => f.File.Id == id) is not { } file) return;
+        await OnPick.InvokeAsync(file.File);
+        if (Current?.Id != id) _attempt++; // it was not loaded: the field shows the file that still is, not the one asked for
+    }
 }

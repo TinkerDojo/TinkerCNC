@@ -1,0 +1,67 @@
+@* One machine's notifications: what it asks for, with the buttons that answer it, and below that, quieter, what was
+   answered. *@
+@inherits SessionComponent
+@inject NotificationCenter Center
+
+<ul class="notes">
+    @foreach (var note in _notifications.Items.OrderByDescending(n => n.IsOpen))
+    {
+        <li class="note note-@note.Kind @(note.IsOpen ? "open" : "answered")" @key="note.Id">
+            <span class="note-icon" aria-hidden="true"><MudIcon Icon="@AppIcons.Named(note.IsOpen ? note.Icon : "check")" Size="Size.Small" /></span>
+            <div class="note-body">
+                <div class="note-head">
+                    <span class="note-title">@T[note.Title]</span>
+                    <span class="muted small nums" title="@note.RaisedUtc.ToLocalTime().ToString("G", T.Culture)">@TimeFormat.Clock(note.RaisedUtc, T.Culture)</span>
+                </div>
+                <p>@T[note.Message]</p>
+                @if (note.IsOpen)
+                {
+                    <div class="note-actions">
+                        @foreach (var action in note.Actions)
+                        {
+                            var look = ActionLook.Named(action.Css);
+                            <BusyButton Variant="@look.Variant" Color="@look.Color" Size="Size.Small" Icon="@AppIcons.Named(action.Icon)" Busy="@_runner.IsBusy((note.Id, action))"
+                                        Disabled="@(!Connected)" OnClick="@(() => _runner.RunAsync(() => _notifications.ExecuteAsync(note, action), (note.Id, action)))">
+                                @T[action.Label]
+                            </BusyButton>
+                        }
+                        <MudTooltip Text="@T["Machine.Notifications.DismissTitle"]">
+                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => _notifications.Dismiss(note))">@T["Common.Dismiss"]</MudButton>
+                        </MudTooltip>
+                    </div>
+                }
+                else
+                {
+                    <p class="note-answer nums">@T[note.Resolution!] · @TimeFormat.Clock(note.ResolvedUtc!.Value, T.Culture)</p>
+                }
+            </div>
+        </li>
+    }
+</ul>
+@if (_runner.Error is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="notes-error" role="alert">@T[_runner.Error]</MudAlert>
+}
+
+@code {
+    private readonly ActionRunner _runner = new();
+    private MachineNotifications _notifications = default!;
+
+    protected override void OnParametersSet()
+    {
+        var notifications = Center.Get(Session);
+        if (!ReferenceEquals(notifications, _notifications))
+        {
+            if (_notifications is not null) _notifications.Changed -= RequestRender;
+            _notifications = notifications;
+            _notifications.Changed += RequestRender;
+        }
+        base.OnParametersSet();
+    }
+
+    protected override void OnDispose()
+    {
+        if (_notifications is not null) _notifications.Changed -= RequestRender;
+        base.OnDispose();
+    }
+}

@@ -1,0 +1,87 @@
+@* A machine added by hand: its address, and a name if one wants another than the address. The address can be asked
+   for its name first; a machine that answers is in the list from then on. *@
+@inject MachineDirectory Directory
+@inject DiscoveryService Discovery
+@inject Toasts Toasts
+
+<Dialog Title="@T["Pages.Machines.Add"]" Icon="cnc" Class="add-machine" OnClose="OnClose">
+    <ChildContent>
+        <p class="muted">@T["Pages.Machines.AddIntro"]</p>
+        <div class="add-address">
+            <MudTextField T="string" Value="_address" ValueChanged="AddressChanged" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Label="@T["Pages.Machines.Address"]"
+                          Placeholder="@T["Pages.Machines.AddressPlaceholder"]" ShrinkLabel="true" autocomplete="off" autocapitalize="none" spellcheck="false" />
+            <MudTooltip Text="@T["Pages.Machines.QueryHint"]" Placement="Placement.Top">
+                <BusyButton Icon="@Icons.Material.Outlined.Search" Busy="@_busy" Disabled="@(!HasAddress)" OnClick="ProbeAsync">@T["Pages.Machines.Query"]</BusyButton>
+            </MudTooltip>
+        </div>
+        <MudTextField T="string" @bind-Value="_name" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Label="@T["Pages.Machines.Name"]"
+                      Placeholder="@T["Pages.Machines.NamePlaceholder"]" ShrinkLabel="true" autocomplete="off" />
+        <div role="status">
+            @if (_answer is { } answer)
+            {
+                <MudAlert Severity="@answer.Severity" Variant="Variant.Text" Dense="true">@T[answer.Text]</MudAlert>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <MudButton Variant="Variant.Text" OnClick="OnClose">@T["Common.Cancel"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_busy || !HasAddress)" OnClick="AddAsync" data-default>@T["Common.Add"]</MudButton>
+    </Footer>
+</Dialog>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private sealed record Answer(Severity Severity, Text Text);
+
+    private string? _address;
+    private string? _name;
+    private Answer? _answer;
+    private bool _busy;
+
+    private bool HasAddress => !string.IsNullOrWhiteSpace(_address);
+
+    // What was answered belongs to the address it was asked for.
+    private void AddressChanged(string? address) => (_address, _answer) = (address, null);
+
+    private async Task ProbeAsync()
+    {
+        if (!HasAddress) return;
+        _busy = true;
+        _answer = null;
+        try
+        {
+            var host = TinkerCNC.Transport.TcpTransport.Parse(_address!).Host;
+            var m = await Discovery.QueryAsync(host);
+            _answer = m is null
+                ? new(Severity.Warning, Texts.Of("Pages.Machines.NoAnswer"))
+                : new(Severity.Success, m.Busy
+                    ? Texts.Of("Pages.Machines.FoundBusy", m.Name, m.ConnectAddress)
+                    : Texts.Of("Pages.Machines.Found", m.Name, m.ConnectAddress));
+            if (m is not null && string.IsNullOrWhiteSpace(_name)) _name = m.Name;
+        }
+        catch (Exception ex)
+        {
+            _answer = new(Severity.Error, Text.Of(ex));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        try
+        {
+            var added = Directory.AddManual(_address!, _name);
+            Toasts.Done(Texts.Of("Pages.Machines.Toast.Added", added.Name));
+        }
+        catch (Exception ex)
+        {
+            _answer = new(Severity.Error, Text.Of(ex));
+            return;
+        }
+        await OnClose.InvokeAsync();
+    }
+}

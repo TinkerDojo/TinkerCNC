@@ -1,6 +1,6 @@
 using TinkerCNC.Host;
 using TinkerCNC.Programs;
-using TinkerCNC.Web.Components.Layout;
+using TinkerCNC.Web.Components.Shared;
 
 namespace TinkerCNC.Web.Components.Setups;
 
@@ -10,7 +10,7 @@ public sealed record MachineTarget(MachineSession Session, JobControl Control, J
     public string Name => Session.Name;
 
     /// <summary>Its page, at the Job card.</summary>
-    public string JobLink => NavSidebar.MachineLink(Session.Address) + "#" + JobAnchor;
+    public string JobLink => MachineLinks.Of(Session.Address) + "#" + JobAnchor;
 
     /// <summary>The id of the Job card on a machine's page.</summary>
     public const string JobAnchor = "job";

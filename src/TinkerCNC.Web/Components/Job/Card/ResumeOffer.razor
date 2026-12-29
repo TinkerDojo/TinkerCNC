@@ -1,0 +1,44 @@
+@* The machine's last job did not run to its end: what stopped, where and when, and going on from that line. *@
+@using TinkerCNC.Recovery
+
+<AskNotice>
+    <Heading>@T.Html("Job.Resume.Title", Stopped.FileName)</Heading>
+    <ChildContent>
+        <p class="nums">@string.Join(" · ", Facts())</p>
+        @if (Program is null)
+        {
+            <p>@T["Job.Resume.ProgramGone"]</p>
+        }
+    </ChildContent>
+    <Actions>
+        @if (Program is not null)
+        {
+            <BusyButton Icon="@AppIcons.Named("play")" Size="Size.Small" Variant="@(Main ? Variant.Filled : Variant.Outlined)" Color="@(Main ? Color.Primary : Color.Default)"
+                        Busy="@Busy" Disabled="@Disabled" title="@T["Job.Resume.Load.Title"]" OnClick="OnResume">@T["Job.Resume.Load", Stopped.Line]</BusyButton>
+        }
+        <MudButton Size="Size.Small" Variant="Variant.Text" title="@T["Job.Resume.Discard.Title"]" OnClick="OnDismiss">@T["Common.Dismiss"]</MudButton>
+    </Actions>
+</AskNotice>
+
+@code {
+    [Parameter, EditorRequired] public JobSnapshot Stopped { get; set; } = default!;
+
+    /// <summary>Its program; null when it is no longer kept, and it cannot be resumed.</summary>
+    [Parameter] public GCodeAnalysis? Program { get; set; }
+
+    /// <summary>Resuming is the main thing to do on the card; with a program chosen, that is its start.</summary>
+    [Parameter] public bool Main { get; set; }
+
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnResume { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    /// <summary>The line it stopped at, the operation that line belongs to, and when that was.</summary>
+    private IEnumerable<string> Facts()
+    {
+        yield return T["Job.Resume.Where", Stopped.Line, Stopped.LineCount, (Stopped.Fraction * 100).ToString("0", CultureInfo.InvariantCulture)];
+        if (Program?.SegmentAt(Stopped.Line) is { } operation) yield return T[operation.DisplayLabel];
+        yield return T[TimeFormat.Ago(Stopped.RecordedUtc)];
+    }
+}

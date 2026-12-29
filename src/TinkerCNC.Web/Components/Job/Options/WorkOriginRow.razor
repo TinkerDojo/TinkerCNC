@@ -3,26 +3,27 @@
 
 @{ var look = WorkOriginLooks.For(Options.WorkOrigin); }
 <OptionRow Title="@T["Job.Options.WorkOrigin"]" Hint="@T["Job.Options.WorkOrigin.Hint"]">
-    <div class="seg seg-sm seg-wrap">
+    <MudToggleGroup T="WorkOriginChoice" Value="@Options.WorkOrigin" ValueChanged="@(choice => Options.WorkOrigin = choice)" Disabled="@Control.IsBusy"
+                    SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small" Outlined="true" Delimiters="true"
+                    Class="run-choice origin-choice" aria-label="@T["Job.Options.WorkOrigin"]">
         @foreach (var (choice, item) in WorkOriginLooks.All)
         {
-            var c = choice;
-            <button class="@(Options.WorkOrigin == c ? "active" : "")" @onclick="() => Options.WorkOrigin = c">@T[item.Label]</button>
+            <MudToggleItem @key="choice" Value="@choice" Text="@T[item.Label]" />
         }
-    </div>
-    <p class="hint muted">@T[look.Hint]</p>
+    </MudToggleGroup>
+    <p class="option-note">@T[look.Hint]</p>
     @if (look.Offset)
     {
-        <div class="opt-line">
-            <label class="inline-field">@T["Job.Options.WorkOrigin.OffsetX"] <input class="input mono" type="number" step="0.1" @bind="Options.OriginOffsetX" /> mm</label>
-            <label class="inline-field">@T["Job.Options.WorkOrigin.OffsetY"] <input class="input mono" type="number" step="0.1" @bind="Options.OriginOffsetY" /> mm</label>
+        <div class="option-fields">
+            <NumberField Label="@T["Job.Options.WorkOrigin.OffsetX"]" Unit="mm" Step="0.1" @bind-Value="Options.OriginOffsetX" Disabled="@Control.IsBusy" />
+            <NumberField Label="@T["Job.Options.WorkOrigin.OffsetY"]" Unit="mm" Step="0.1" @bind-Value="Options.OriginOffsetY" Disabled="@Control.IsBusy" />
         </div>
     }
     @if (look.ProbeBlock)
     {
-        <div class="opt-line">
-            <label class="inline-field">@T["Job.Options.WorkOrigin.BlockHeight"] <input class="input mono" type="number" step="0.1" min="0" @bind="Options.XyzProbeHeight" /> mm</label>
-            <label class="inline-field">@T["Job.Options.WorkOrigin.ToolDiameter"] <input class="input mono" type="number" step="0.001" min="0" @bind="Options.XyzProbeToolDiameter" /> mm</label>
+        <div class="option-fields">
+            <NumberField Label="@T["Job.Options.WorkOrigin.BlockHeight"]" Unit="mm" Step="0.1" Min="0" @bind-Value="Options.XyzProbeHeight" Disabled="@Control.IsBusy" />
+            <NumberField Label="@T["Job.Options.WorkOrigin.ToolDiameter"]" Unit="mm" Step="0.001" Min="0" @bind-Value="Options.XyzProbeToolDiameter" Disabled="@Control.IsBusy" />
         </div>
     }
 </OptionRow>

@@ -1,0 +1,39 @@
+@* The few colours the frame needs beside the controls' own theme, as variables: the ground before the controls are
+   there, the "connection lost" notice (which stands outside the theme), the list of pages, and the dark tones of
+   what is judged against dark (the camera picture, the 3D views, code). Written twice: once by the page itself for
+   the first moment (both light and dark; a script in App.razor says which holds), and once by the frame for what
+   holds now, which comes later in the page and so wins. *@
+@if (Dark is { } dark)
+{
+    <style>:root, :root[data-theme] { @Variables(Of.Of(dark), dark) }</style>
+}
+else
+{
+    <style>:root { @Variables(Of.Light, false) } :root[data-theme="dark"] { @Variables(Of.Dark, true) }</style>
+}
+
+@code {
+    [Parameter, EditorRequired] public LookTheme Of { get; set; } = default!;
+
+    /// <summary>Light or dark; both, chosen by the page's data-theme, when not given.</summary>
+    [Parameter] public bool? Dark { get; set; }
+
+    // The camera picture, the 3D views and code are judged against dark, whatever the window looks like: what stands
+    // around them (.on-dark in app.css) takes the dark tones of the look in light as well.
+    private string Stage =>
+        $"--stage-ground: {Of.Dark.Ground}; --stage-card: {Of.Dark.Card}; --stage-sunk: {Of.Dark.Sunk}; --stage-text: {Of.Dark.Text}; " +
+        $"--stage-muted: {Of.Dark.Muted}; --stage-line: {Of.Dark.Line}; --stage-line-2: {Of.Dark.FieldLine}; --stage-accent: {Of.Dark.Primary}; " +
+        $"--stage-accent-ink: {Of.Dark.OnPrimary}; --stage-link: {Of.Dark.Accent}; ";
+
+    // Only colours the app itself wrote (Look.cs) go in here.
+    private string Variables(Tones tones, bool dark) => Stage +
+        $"--ground: {tones.Ground}; --ink: {tones.Text}; --panel: {tones.Card}; --text: {tones.Text}; --line-2: {tones.FieldLine}; " +
+        $"--scrim: {(dark ? "rgba(0, 0, 0, .65)" : "rgba(15, 15, 20, .45)")}; --accent: {tones.Primary}; --accent-ink: {tones.OnPrimary}; " +
+        $"--nav-now: {tones.NavNow}; --nav-accent: {tones.NavAccent}; color-scheme: {(dark ? "dark" : "light")}; " +
+        // Depth: on a light ground a card casts a soft shadow; on a dark one a shadow is not seen, so its upper edge
+        // catches a little light instead. What is grouped inside a card stands on the ground's tint.
+        $"--well: {(dark ? Look.Faint(tones.Text, 0.045) : tones.Ground)}; " +
+        (dark
+            ? "--card-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); --field-shadow: none;"
+            : "--card-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 4px 12px -6px rgba(16, 24, 40, .08); --field-shadow: 0 1px 2px rgba(16, 24, 40, .05);");
+}

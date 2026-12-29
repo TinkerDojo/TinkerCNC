@@ -1,0 +1,31 @@
+@* A few words that say what state something is in: a small chip on a tint of its colour, with a dot or a turning
+   ring in front where the state is a connection or something going on. Never the only carrier of meaning: the words
+   say it too. *@
+<MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="@Color" Class="@($"pill {Class}")" @attributes="Attributes">
+    @if (Busy)
+    {
+        <MudProgressCircular Indeterminate="true" Class="busy-ring in-pill" aria-hidden="true" />
+    }
+    else if (Dot)
+    {
+        <span class="pill-dot" aria-hidden="true"></span>
+    }
+    @ChildContent
+</MudChip>
+
+@code {
+    /// <summary>Success: all is well or done. Warning: waits for someone. Error: wrong. Info: going on. Primary: this one, now. Default: nothing to say.</summary>
+    [Parameter] public Color Color { get; set; } = Color.Default;
+
+    /// <summary>A dot in the chip's colour in front of the words.</summary>
+    [Parameter] public bool Dot { get; set; }
+
+    /// <summary>A turning ring in front of the words: this is going on right now.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>A title that says more: handed on to the chip.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

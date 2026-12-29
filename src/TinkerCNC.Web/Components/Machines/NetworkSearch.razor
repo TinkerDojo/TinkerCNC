@@ -1,0 +1,28 @@
+@* Whether the search for machines on the network works: a small sign, with how much it has heard behind it. That it
+   does not work is said in full, with the reason (SearchFailure), and not here. *@
+@if (Status.Error is null)
+{
+    <MudTooltip Text="@Detail" Disabled="@(Detail is null)" Placement="Placement.Bottom">
+        <Pill Color="@Shown.Color" Dot="@Shown.Dot" Busy="@(!Shown.Dot)" Class="search-sign" role="status" tabindex="0">@T[Shown.Label]</Pill>
+    </MudTooltip>
+}
+
+@code {
+    [Parameter, EditorRequired] public DiscoveryStatus Status { get; set; } = default!;
+
+    private sealed record Rule(Func<DiscoveryStatus, bool> Applies, Color Color, bool Dot, Text Label);
+
+    // First matching rule wins.
+    private static readonly Rule[] Rules =
+    [
+        new(s => !s.Listening, Color.Default, false, Texts.Of("Pages.Machines.Search.Starting")),
+        new(s => s.Packets == 0, Color.Default, true, Texts.Of("Pages.Machines.Search.Quiet")),
+        new(_ => true, Color.Success, true, Texts.Of("Pages.Machines.Search.On")),
+    ];
+
+    private Rule Shown => Rules.First(rule => rule.Applies(Status));
+
+    private string? Detail => Status.Packets == 0
+        ? null
+        : T.Count("Pages.Machines.Announcements", Status.Packets, TimeFormat.Ago(Status.LastPacketUtc));
+}

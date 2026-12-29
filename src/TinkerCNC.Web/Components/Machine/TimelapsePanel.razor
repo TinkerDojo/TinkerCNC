@@ -1,80 +1,72 @@
+@* Plays a recording stored on the machine, by its path: a part of the recordings (View/RecordingsDialog.razor). *@
+@using TinkerCNC.Web.Components.Machine.View
 @inherits LiveComponent
 @inject TimelapseService Timelapses
 
-<section class="card video-card">
-    <div class="card-head">
-        <h2><Icon Name="film" /> @T["Machine.Timelapse.Title"]</h2>
-        <div class="head-tools">
-            <span class="chip @StateChips[_player.State]">@T[StateTexts[_player.State]]</span>
-            <span class="mono small muted">ws://@Host:82/ws_preview</span>
-        </div>
-    </div>
+<div class="row nowrap path-line">
+    <MudTextField T="string" @bind-Value="_path" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Label="@T["Machine.Timelapse.Path"]" />
+    <BusyButton Variant="Variant.Filled" Color="Color.Primary" Icon="@AppIcons.Named("play")" Busy="@_runner.IsBusy(OpenKey)" data-default="true"
+                Disabled="@(string.IsNullOrWhiteSpace(_path) || LoadingStates.Contains(_player.State))" OnClick="OpenAsync">@T["Machine.Timelapse.Open"]</BusyButton>
+    <InfoPopover Title="@T["Machine.Recordings.OnMachine"]">
+        <p>@T["Machine.Timelapse.Hint"]</p>
+        <p class="mono">@_player.Uri</p>
+    </InfoPopover>
+</div>
 
-    <form class="path-form" @onsubmit="OpenAsync">
-        <input class="input mono" placeholder="@T["Machine.Timelapse.Path"]" @bind="_path" @bind:event="oninput" />
-        <button class="btn btn-primary" type="submit" disabled="@(string.IsNullOrWhiteSpace(_path) || LoadingStates.Contains(_player.State))">
-            <Icon Name="play" /> @T["Machine.Timelapse.Open"]
-        </button>
-    </form>
-
-    @if (_player.State is not TimelapseState.Idle)
-    {
-        <div class="video-stage small-stage">
+@if (_player.State is not TimelapseState.Idle)
+{
+    <div class="stage player on-dark" tabindex="-1" role="region" aria-label="@T["Machine.Timelapse.Image"]" @ref="_stage">
+        <div class="picture">
             <img class="video" src="@($"video/{TimelapseService.SourceIdFor(Host)}/stream?n={_nonce}")" alt="@T["Machine.Timelapse.Image"]" />
             @if (_player.FramesReceived == 0 && LoadingStates.Contains(_player.State))
             {
-                <div class="video-overlay"><span class="spinner lg"></span><span>@T[StateTexts[_player.State]]…</span></div>
+                <div class="picture-over" role="status"><BusyIcon Name="film" Busy="true" Size="28" /><span>@T[StateTexts[_player.State]]…</span></div>
             }
         </div>
+    </div>
 
-        <input class="seek" type="range" min="0" max="1000" title="@T["Machine.Timelapse.Seek"]"
-               value="@((int)(_player.Progress * 1000))" disabled="@(_player.Info is null)"
-               @onchange="SeekAsync" />
+    <MudSlider T="int" Min="0" Max="1000" Value="@((int)(_player.Progress * 1000))" ValueChanged="SeekAsync" Immediate="false" Size="Size.Small"
+               Disabled="@(_player.Info is null)" aria-label="@T["Machine.Timelapse.Seek"]" />
 
-        <div class="video-bar">
-            @if (TransportActions.TryGetValue(_player.State, out var action))
-            {
-                <button class="btn btn-ghost" @onclick="() => _runner.RunAsync(() => action.Execute(_player))">
-                    <Icon Name="@action.Icon" /> @T[action.Label]
-                </button>
-            }
-            <button class="btn btn-ghost" @onclick="() => _runner.RunAsync(() => _player.StopAsync())"><Icon Name="stop" /> @T["Common.Close"]</button>
-            <div class="spacer"></div>
-            @if (_player.Info is { } info)
-            {
-                <span class="muted small mono">
-                    @T["Machine.Timelapse.Frame", Math.Max(0, _player.CurrentFrame - info.FirstFrameIndex), info.TotalFrames]
-                    · @(info.Width)×@(info.Height)
-                    @if (info.DurationMs > 0) { <text> · @TimeSpan.FromMilliseconds(info.DurationMs).ToString(@"hh\:mm\:ss")</text> }
-                </span>
-            }
-        </div>
-    }
+    <div class="row">
+        @if (TransportActions.TryGetValue(_player.State, out var action))
+        {
+            <BusyButton Size="Size.Small" Icon="@AppIcons.Named(action.Icon)" Busy="@_runner.IsBusy(action)" OnClick="@(() => _runner.RunAsync(() => action.Execute(_player), action))">@T[action.Label]</BusyButton>
+        }
+        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@AppIcons.Named("stop")" OnClick="@(() => _runner.RunAsync(() => _player.StopAsync()))">@T["Common.Close"]</MudButton>
+        <Pill Color="@StateColors[_player.State]" Dot="true" role="status">@T[StateTexts[_player.State]]</Pill>
+        <span class="spacer"></span>
+        @if (_player.Info is { } info)
+        {
+            <span class="muted small nums">
+                @T["Machine.Timelapse.Frame", Math.Max(0, _player.CurrentFrame - info.FirstFrameIndex), info.TotalFrames]
+                · @(info.Width)×@(info.Height)
+                @if (info.DurationMs > 0) { <text> · @TimeSpan.FromMilliseconds(info.DurationMs).ToString(@"hh\:mm\:ss")</text> }
+            </span>
+        }
+    </div>
+}
 
-    @if ((_player.LastError ?? _runner.Error) is { } err)
-    {
-        <p class="hint @(_player.State == TimelapseState.Preempted ? "warn" : "err")">@T[err]</p>
-    }
-    <p class="hint muted">
-        @T["Machine.Timelapse.Hint"]
-    </p>
-</section>
+@if ((_player.LastError ?? _runner.Error) is { } err)
+{
+    <MudAlert Severity="@(_player.State == TimelapseState.Preempted ? Severity.Warning : Severity.Error)" Variant="Variant.Text" Dense="true" Class="player-note">@T[err]</MudAlert>
+}
 
 @code {
     [Parameter, EditorRequired] public string Host { get; set; } = "";
 
     private sealed record PlayerAction(Text Label, string Icon, Func<TimelapsePlayer, Task> Execute);
 
-    private static readonly IReadOnlyDictionary<TimelapseState, string> StateChips = new Dictionary<TimelapseState, string>
+    private static readonly IReadOnlyDictionary<TimelapseState, Color> StateColors = new Dictionary<TimelapseState, Color>
     {
-        [TimelapseState.Idle] = "chip-dim",
-        [TimelapseState.Connecting] = "chip-warn",
-        [TimelapseState.Opening] = "chip-warn",
-        [TimelapseState.Playing] = "chip-ok",
-        [TimelapseState.Paused] = "chip-warn",
-        [TimelapseState.Ended] = "chip-dim",
-        [TimelapseState.Preempted] = "chip-warn",
-        [TimelapseState.Error] = "chip-err",
+        [TimelapseState.Idle] = Color.Default,
+        [TimelapseState.Connecting] = Color.Warning,
+        [TimelapseState.Opening] = Color.Warning,
+        [TimelapseState.Playing] = Color.Success,
+        [TimelapseState.Paused] = Color.Warning,
+        [TimelapseState.Ended] = Color.Default,
+        [TimelapseState.Preempted] = Color.Warning,
+        [TimelapseState.Error] = Color.Error,
     };
 
     private static readonly IReadOnlyDictionary<TimelapseState, Text> StateTexts = new Dictionary<TimelapseState, Text>
@@ -100,10 +92,14 @@
     private static readonly IReadOnlySet<TimelapseState> LoadingStates =
         new HashSet<TimelapseState> { TimelapseState.Connecting, TimelapseState.Opening, TimelapseState.Playing };
 
+    private const string OpenKey = "open";
+
     private readonly ActionRunner _runner = new();
     private TimelapsePlayer _player = default!;
     private string? _path;
     private int _nonce;
+    private ElementReference _stage;
+    private bool _opened;
 
     protected override void OnParametersSet()
     {
@@ -118,13 +114,21 @@
     {
         if (string.IsNullOrWhiteSpace(_path)) return;
         _nonce++;
-        await _runner.RunAsync(() => _player.OpenAsync(_path.Trim()));
+        _opened = true;
+        await _runner.RunAsync(() => _player.OpenAsync(_path.Trim()), OpenKey);
     }
 
-    private Task SeekAsync(ChangeEventArgs e) =>
-        int.TryParse(e.Value?.ToString(), out var permille)
-            ? _runner.RunAsync(() => _player.SeekAsync(permille / 1000.0))
-            : Task.CompletedTask;
+    // "Open" is switched off while the recording plays: the focus goes on to the picture, so that the keyboard keeps
+    // its place in the dialog.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_opened || _player.State == TimelapseState.Idle) return;
+        _opened = false;
+        try { await _stage.FocusAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private Task SeekAsync(int permille) => _runner.RunAsync(() => _player.SeekAsync(permille / 1000.0));
 
     protected override void OnDispose()
     {

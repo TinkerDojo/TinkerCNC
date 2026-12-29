@@ -1,0 +1,22 @@
+@* One of a few choices, on a line of its own: its name, what it means, and a tick at the end of the one that holds. *@
+<MudButton FullWidth="true" Variant="Variant.Text" Class="@($"choice-line {(Chosen ? "chosen" : null)}")" EndIcon="@(Chosen ? Icons.Material.Outlined.Check : null)" OnClick="OnChoose"
+           aria-current="@(Chosen ? "true" : null)">
+    <span class="choice-words">
+        <span class="choice-name" lang="@Lang">@Name</span>
+        @if (About is not null)
+        {
+            <span class="choice-about">@About</span>
+        }
+    </span>
+</MudButton>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string? About { get; set; }
+
+    /// <summary>The language the name is written in, where it is not the dashboard's.</summary>
+    [Parameter] public string? Lang { get; set; }
+
+    [Parameter] public bool Chosen { get; set; }
+    [Parameter] public EventCallback OnChoose { get; set; }
+}

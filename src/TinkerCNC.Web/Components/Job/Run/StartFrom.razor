@@ -1,0 +1,50 @@
+@* Where the chosen program begins: the whole file, or one of its tool operations after a job that ended early. *@
+@inherits JobControlComponent
+
+@{ var interrupted = InterruptedLastTime; }
+<div class="start-from">
+    @if (interrupted is { } at)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T["Job.Start.EndedEarly", at.DisplayLabel]</MudAlert>
+    }
+    <MudSelect T="int" @key="_again" Value="@(Control.StartSegment?.Index ?? 0)" ValueChanged="BeginAtAsync" Label="@T["Job.Start.From"]"
+               ToStringFunc="@(index => Words(index, interrupted))" Disabled="@Control.IsBusy" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" FullWidth="true">
+        <MudSelectItem T="int" Value="0">@Words(0, interrupted)</MudSelectItem>
+        @foreach (var operation in Control.Operations.Skip(1))
+        {
+            <MudSelectItem T="int" @key="operation.Index" Value="@operation.Index">@Words(operation.Index, interrupted)</MudSelectItem>
+        }
+    </MudSelect>
+    @if (Control.StartSegment is { } segment)
+    {
+        <p class="start-note">@T["Job.Start.From.Hint", segment.DisplayLabel]</p>
+        @if (Control.RestartDroppedLeveling && !Options.Leveling)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T["Job.Start.From.Leveled"]</MudAlert>
+        }
+    }
+    @if (_runner.Error is { } error)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@T[error]</MudAlert>
+    }
+</div>
+
+@code {
+    private readonly ActionRunner _runner = new();
+    private int _again;
+
+    // Refused, the field is made anew: it would go on showing the operation that was not taken.
+    private async Task BeginAtAsync(int index)
+    {
+        if (!await _runner.RunAsync(() => Control.StartFromAsync(index))) _again++;
+    }
+
+    private string Words(int index, ToolSegment? interrupted) =>
+        Control.Operations.FirstOrDefault(o => o.Index == index) is not { } operation || index == 0 ? T["Job.Start.From.Beginning"]
+        : interrupted?.Index == index ? T["Job.Start.From.OperationInterrupted", operation.DisplayLabel, operation.StartLine]
+        : T["Job.Start.From.Operation", operation.DisplayLabel, operation.StartLine];
+
+    /// <summary>The operation the last run of this file ended in, when it ended early.</summary>
+    private ToolSegment? InterruptedLastTime =>
+        Job.LastRun is { EndedEarly: true } run && run.FileName == Control.WholeFileName ? run.Interrupted : null;
+}

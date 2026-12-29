@@ -1,32 +1,25 @@
-﻿@page "/Error"
+@page "/Error"
 @using System.Diagnostics
 
-<PageTitle>@T["Pages.Error.PageTitle"]</PageTitle>
+<PageTitle>@T["Pages.Error.PageTitle"] · TinkerCNC</PageTitle>
 
-<h1 class="text-danger">@T["Pages.Error.Title"]</h1>
-<h2 class="text-danger">@T["Pages.Error.Message"]</h2>
+<div class="page lost-page">
+    <h1 class="sr-only" tabindex="-1">@T["Pages.Error.PageTitle"]</h1>
+    <Empty Icon="@Icons.Material.Outlined.ErrorOutline" Title="@T["Pages.Error.Title"]" Text="@T["Pages.Error.Message"]">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="">@T["Pages.Lost.Home"]</MudButton>
+    </Empty>
+    @if (!string.IsNullOrEmpty(RequestId))
+    {
+        <p class="muted small">@T["Pages.Error.RequestId"] <code>@RequestId</code></p>
+    }
+</div>
 
-@if (ShowRequestId)
-{
-    <p>
-        <strong>@T["Pages.Error.RequestId"]</strong> <code>@RequestId</code>
-    </p>
-}
-
-<h3>@T["Pages.Error.DevMode"]</h3>
-<p>
-    @T.Html("Pages.Error.DevSwitch")
-</p>
-<p>
-    @T.Html("Pages.Error.DevWarning")
-</p>
-
-@code{
+@code {
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
+    /// <summary>What the log calls the request that failed, where the page still knows it.</summary>
     private string? RequestId { get; set; }
-    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
 
     protected override void OnInitialized() =>
         RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;

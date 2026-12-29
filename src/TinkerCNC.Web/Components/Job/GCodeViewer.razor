@@ -1,11 +1,12 @@
-@* Window of the program around the line being executed (or a line picked on the timeline). *@
+@* Window of the program around the line being executed (or a line picked on the timeline). It scrolls by itself,
+   and picking another operation begins at the top again (@key), so that the picked line is in view. *@
 
-<div class="gcode-lines">
+<div class="gcode-lines on-dark" tabindex="0" role="region" aria-label="@T["Setups.GCode.Title"]" @key="@(Follow ? null : FocusLine)">
     @for (var line = First; line <= Last; line++)
     {
         var n = line;
         var segment = Analysis.SegmentAt(n);
-        <div class="gl @LineClass(n)" style="--tool:@ToolPalette.ColorFor(segment?.ToolNumber)">
+        <div class="gl @LineClass(n) @(!Follow && n == FocusLine ? "picked" : null)" aria-current="@(n == CurrentLine ? "true" : null)" style="--tool:@ToolPalette.ColorFor(segment?.ToolNumber)">
             <span class="gl-no">@n</span>
             <span class="gl-tool"></span>
             <span class="gl-text">@Analysis.Lines[n - 1]</span>

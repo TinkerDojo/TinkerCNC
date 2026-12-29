@@ -1,62 +1,55 @@
 @* Move to typed coordinates, checked against the machine's travel (read from the machine after connecting). *@
 @using TinkerCNC.Motion
+@using TinkerCNC.Web.Components.Machine.Controls
 @inherits SessionComponent
+@inject Frame Frame
 
 <PanelSection Title="@T["Machine.GoTo.Title"]">
     <Tools>
-        <div class="seg seg-sm">
-            @foreach (var frame in Frames)
-            {
-                <button class="@(_frame == frame ? "active" : "")" @onclick="() => SetFrame(frame)">@T[FrameTexts[frame].Label]</button>
-            }
-        </div>
+        <FrameToggle Value="_frame" ValueChanged="SetFrame" Label="@T["Machine.GoTo.Title"]" />
     </Tools>
     <ChildContent>
         @if (Travel is not { } travel || Status is not { } status)
         {
-            <p class="hint muted">@LimitsText</p>
+            <p class="muted small part-line">@LimitsText</p>
         }
         else
         {
-            <div class="goto-grid">
+            <div class="goto-fields" role="group" aria-label="@T[RangeTitles[_frame]]" title="@T[RangeTitles[_frame]]">
                 @foreach (var axis in Axes)
                 {
                     var range = GoToPlanner.RangeIn(_frame, axis, travel, status);
-                    <label class="goto-axis @(_plan?.Errors.ContainsKey(axis) == true ? "invalid" : "")">
-                        <span class="dro-axis">@axis</span>
-                        <input class="input mono" type="number" step="0.1" min="@Css(range.Min)" max="@Css(range.Max)"
-                               placeholder="@Css(Current(axis, status))" value="@(_values.GetValueOrDefault(axis) is { } v ? Css(v) : "")"
-                               @oninput="e => SetValue(axis, e.Value)" />
-                        <span class="goto-range mono" title="@T[FrameTexts[_frame].RangeTitle]">@Css(range.Min) … @Css(range.Max)</span>
-                    </label>
+                    <AxisField @key="axis" Label="@axis.ToString()" Value="_values.GetValueOrDefault(axis)" ValueChanged="@(value => SetValue(axis, value))"
+                               Placeholder="@Css(Current(axis, status))" Range="@($"{Css(range.Min)} … {Css(range.Max)}")" Invalid="@(_plan?.Errors.ContainsKey(axis) == true)" />
                 }
             </div>
+            <div class="goto-actions">
+                <MudTooltip Text="@T["Machine.GoTo.LiftFirstTitle"]" RootClass="grow" Disabled="@Frame.Touch">
+                    <MudCheckBox T="bool" Value="_liftFirst" ValueChanged="SetLiftFirst" Label="@T["Machine.GoTo.LiftFirst"]" Dense="true" Size="Size.Small" Color="Color.Primary" />
+                </MudTooltip>
+                <MudTooltip Text="@T["Machine.GoTo.CurrentTitle"]" Disabled="@Frame.Touch">
+                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="UseCurrent">@T["Machine.GoTo.Current"]</MudButton>
+                </MudTooltip>
+                <MudTooltip Text="@GoTitle" Class="lines" Disabled="@Frame.Touch">
+                    <BusyButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Busy="@_runner.Busy" Disabled="@(!CanGo)"
+                                OnClick="GoAsync">@T["Machine.GoTo.Go"]</BusyButton>
+                </MudTooltip>
+            </div>
+            <SteadyNote Blocked="@(Connected && !MachineSession.IsFree(status))">
+                <Hint>@T["Machine.GoTo.LiftFirstTitle"]</Hint>
+                <Reason>@T["Machine.GoTo.IdleOnly"]</Reason>
+            </SteadyNote>
             @if (_plan is { IsValid: false } invalid)
             {
-                @foreach (var error in invalid.Errors.Values)
-                {
-                    <p class="hint err">@T[error]</p>
-                }
-            }
-            <div class="goto-actions">
-                <label class="check" title="@T["Machine.GoTo.LiftFirstTitle"]">
-                    <input type="checkbox" checked="@_liftFirst" @onchange="e => { _liftFirst = e.Value is true; UpdatePlan(); }" /> @T["Machine.GoTo.LiftFirst"]
-                </label>
-                <div class="spacer"></div>
-                <button class="btn btn-sm btn-ghost" title="@T["Machine.GoTo.CurrentTitle"]" @onclick="UseCurrent">@T["Machine.GoTo.Current"]</button>
-                <button class="btn btn-sm btn-primary" disabled="@(!CanGo)" title="@GoTitle" @onclick="() => _runner.RunAsync(() => Session.GoToAsync(Request))">
-                    <Icon Name="right" /> @T["Machine.GoTo.Go"]
-                </button>
-            </div>
-            @if (Connected && !MachineSession.IsFree(status))
-            {
-                <p class="hint warn">@T["Machine.GoTo.IdleOnly"]</p>
+                <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="part-error" role="alert">
+                    @foreach (var error in invalid.Errors.Values)
+                    {
+                        <div>@T[error]</div>
+                    }
+                </MudAlert>
             }
         }
-        @if (_runner.Error is not null)
-        {
-            <p class="hint err">@T[_runner.Error]</p>
-        }
+        <PartError Error="_runner.Error" />
     </ChildContent>
 </PanelSection>
 
@@ -65,14 +58,11 @@
     [Parameter, EditorRequired] public MoveTargetPreview Preview { get; set; } = default!;
 
     private static readonly Axis[] Axes = [Axis.X, Axis.Y, Axis.Z];
-    private static readonly CoordinateFrame[] Frames = [CoordinateFrame.Work, CoordinateFrame.Machine];
 
-    private sealed record FrameText(Text Label, Text RangeTitle);
-
-    private static readonly IReadOnlyDictionary<CoordinateFrame, FrameText> FrameTexts = new Dictionary<CoordinateFrame, FrameText>
+    private static readonly IReadOnlyDictionary<CoordinateFrame, Text> RangeTitles = new Dictionary<CoordinateFrame, Text>
     {
-        [CoordinateFrame.Work] = new(Texts.Of("Machine.Frame.Work"), Texts.Of("Machine.GoTo.RangeWork")),
-        [CoordinateFrame.Machine] = new(Texts.Of("Common.Machine"), Texts.Of("Machine.GoTo.RangeMachine")),
+        [CoordinateFrame.Work] = Texts.Of("Machine.GoTo.RangeWork"),
+        [CoordinateFrame.Machine] = Texts.Of("Machine.GoTo.RangeMachine"),
     };
 
     private readonly ActionRunner _runner = new();
@@ -108,9 +98,15 @@
         return true;
     }
 
-    private void SetValue(Axis axis, object? value)
+    private void SetValue(Axis axis, double? value)
     {
-        _values[axis] = double.TryParse(value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;
+        _values[axis] = value;
+        UpdatePlan();
+    }
+
+    private void SetLiftFirst(bool lift)
+    {
+        _liftFirst = lift;
         UpdatePlan();
     }
 
@@ -131,7 +127,13 @@
     private void UpdatePlan()
     {
         _plan = HasInput && Travel is { } travel && Status is { } status ? GoToPlanner.Plan(Request, status, travel) : null;
-        Preview.Show(_plan is { IsValid: true } plan ? plan.Target : null);
+        Preview.Plan(_plan is { IsValid: true } plan ? plan.Target : null);
+    }
+
+    private Task GoAsync()
+    {
+        Preview.Move(null); // where a click on the map went no longer holds
+        return _runner.RunAsync(() => Session.GoToAsync(Request));
     }
 
     private double Current(Axis axis, StatusReport status) =>

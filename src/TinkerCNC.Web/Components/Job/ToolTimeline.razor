@@ -1,40 +1,43 @@
-@* Horizontal timeline: the probing before the program, then one bar per tool operation, width proportional to its measured or estimated time. *@
+@* The tools of a program over time, on the dark their colours are chosen for: the probing before the program, then one
+   part per tool operation, as wide as its measured or estimated time. A part that has no room for its name shows the
+   tool's number or nothing (css/run.css); its tooltip says everything. *@
 @using TinkerCNC.History
 
 <div class="timeline">
-    <div class="tl-track">
+    @if (Position is { } position)
+    {
+        <div class="tl-now nums"><span style="left:@Css(DonePercent)%; transform:translateX(-@Css(DonePercent)%)">@TimeFormat.Duration(position.DoneSeconds)</span></div>
+    }
+    <div class="tl-track on-dark">
         @if (Timeline.Preparation is { } preparation)
         {
-            <div class="tl-seg tl-prep @(Position?.Preparing == true ? "active" : "") @(preparation.IsMeasured ? "measured" : "")"
-                 style="left:0; width:@Css(Percent(preparation.Seconds))%"
+            <div class="tl-seg tl-prep @(Position?.Preparing == true ? "active" : null)" style="left:0; width:@Css(Percent(preparation.Seconds))%"
                  title="@PreparationTooltip(preparation)">
-                @if (Labelled(preparation.Seconds))
-                {
-                    <span class="tl-seg-label">@T[JobPreparation.Label]</span>
-                    <span class="tl-seg-time">
-                        @if (preparation.IsMeasured) { <Icon Name="stopwatch" Size="11" /> }
-                        @TimeFormat.Duration(preparation.Seconds)
-                    </span>
-                }
+                <span class="tl-name">@T[JobPreparation.Label]</span>
+                <span class="tl-time nums">
+                    @if (preparation.IsMeasured) { <Icon Name="stopwatch" Size="9" /> }
+                    @TimeFormat.Duration(preparation.Seconds)
+                </span>
             </div>
         }
         @foreach (var item in Timeline.Segments)
         {
             var segment = item.Segment;
             var active = CurrentSegment?.Segment.Index == segment.Index;
-            <button class="tl-seg @(active ? "active" : "") @(item.IsMeasured ? "measured" : "")"
+            <button type="button" class="tl-seg @(active ? "active" : null)"
                     style="left:@Css(Percent(item.StartSeconds))%; width:@Css(Percent(item.Seconds))%; --tool:@ToolPalette.ColorFor(segment.ToolNumber)"
-                    title="@Tooltip(item)"
+                    title="@Tooltip(item)" aria-label="@($"{T[segment.DisplayLabel]}, {TimeFormat.Duration(item.Seconds)}")" aria-current="@(active ? "step" : null)"
                     @onclick="() => SegmentSelected.InvokeAsync(segment)">
-                @if (Labelled(item.Seconds))
+                <span class="tl-name">@T[segment.DisplayLabel]</span>
+                @if (segment.ToolNumber is { } number)
                 {
-                    <span class="tl-seg-label">@T[segment.DisplayLabel]</span>
-                    <span class="tl-seg-time">
-                        @if (item.IsMeasured) { <Icon Name="stopwatch" Size="11" /> }
-                        @if (Measuring?.Index == segment.Index) { <span class="rec-dot sm"></span> }
-                        @TimeFormat.Duration(item.Seconds)
-                    </span>
+                    <span class="tl-number">T@(number)</span>
                 }
+                <span class="tl-time nums">
+                    @if (item.IsMeasured) { <Icon Name="stopwatch" Size="9" /> }
+                    @if (Measuring?.Index == segment.Index) { <span class="timing-dot"></span> }
+                    @TimeFormat.Duration(item.Seconds)
+                </span>
             </button>
         }
         @if (Position is not null)
@@ -43,17 +46,13 @@
             <div class="tl-cursor" style="left:@Css(DonePercent)%"></div>
         }
     </div>
-    <div class="tl-axis">
-        <span>@(Position is null ? "0" : "")</span>
-        @if (Position is { } position)
-        {
-            <span class="tl-axis-now" style="left:@Css(DonePercent)%; transform:translateX(-@Css(DonePercent)%)">@TimeFormat.Duration(position.DoneSeconds)</span>
-        }
+    <div class="tl-axis nums">
+        <span>0</span>
         <span>
             @TimeFormat.Duration(Timeline.TotalSeconds)
             @if (Schedule?.FinishUtc is { } finish)
             {
-                <b class="tl-finish"> · @T["Job.Ends", TimeFormat.Clock(finish, T.Culture)]</b>
+                <text> · @T["Job.Ends", TimeFormat.Clock(finish, T.Culture)]</text>
             }
         </span>
     </div>
@@ -75,11 +74,6 @@
             [ToolChangeTiming.Observed] = (c, language) => Texts.Of("Job.Timeline.Change.Observed", TimeFormat.Clock(c.ClockUtc!.Value, language)),
             [ToolChangeTiming.Passed] = (_, _) => Texts.Of("Job.Timeline.Change.Passed"),
         };
-
-    /// <summary>Narrower parts have only their tooltip: a squeezed label reads as part of its neighbour.</summary>
-    private const double MinLabelPercent = 2.5;
-
-    private bool Labelled(double seconds) => Percent(seconds) >= MinLabelPercent;
 
     private TimelineSegment? CurrentSegment => Position?.Line is { } line ? Timeline.SegmentAt(line) : null;
 

@@ -1,0 +1,16 @@
+@* What the card's head says about the job that runs, after its state: whether the queue started it, whether it is
+   being recorded, and its file. *@
+@inherits JobControlComponent
+
+@if (Queue.Current is not null)
+{
+    <Pill title="@T["Job.Card.FromQueue.Title"]">@T["Job.Card.FromQueue", Queue.JobsDone + 1, Queue.JobsTotal]</Pill>
+}
+@if (Control.Timelapse.Recording)
+{
+    <Pill Color="Color.Error" title="@T["Job.Card.Timelapse.Title"]"><span class="pill-dot pulse" aria-hidden="true"></span> @T["Job.Card.Timelapse"]</Pill>
+}
+@if (Job.File is { } file)
+{
+    <span class="job-file mono" title="@file.Path">@file.FileName</span>
+}

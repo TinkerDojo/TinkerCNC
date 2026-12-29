@@ -3,9 +3,8 @@
 @inject SetupLibrary Library
 @inject Toasts Toasts
 
-<Dialog Title="@T["Setups.Edit.Title"]" Icon="pencil" OnClose="OnClose">
-    <SetupNameForm Name="@Setup.Name" Notes="@Setup.Notes" Save="(name, notes) => Library.Edit(Setup.Id, name, notes)" OnSaved="SavedAsync" OnCancel="OnClose" />
-</Dialog>
+<SetupNameDialog Title="@T["Setups.Edit.Title"]" Icon="pencil" Name="@Setup.Name" Notes="@Setup.Notes"
+                 Save="(name, notes) => Library.Edit(Setup.Id, name, notes)" OnSaved="SavedAsync" OnClose="OnClose" />
 
 @code {
     [Parameter, EditorRequired] public Setup Setup { get; set; } = default!;

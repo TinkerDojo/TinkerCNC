@@ -1,0 +1,45 @@
+@* A side panel of a page (inside SidePanels): its button stands in the bar at the top, its content shows at the
+   right while it is open. *@
+@implements IDisposable
+@inject Frame Frame
+
+@if (Frame.Panel == Key)
+{
+    <SectionContent SectionName="@SidePanels.Place">
+        <PanelShell Title="@Title" Tools="Tools" Class="@(Wide ? "wide" : null)">@ChildContent</PanelShell>
+    </SectionContent>
+}
+
+@code {
+    [CascadingParameter] public SidePanels Panels { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The name of the icon on the panel's button (<see cref="AppIcons.Named"/>).</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+
+    /// <summary>Identifies the panel (and what the browser remembers of it).</summary>
+    [Parameter, EditorRequired] public string Key { get; set; } = "";
+
+    /// <summary>Content that needs more room than the usual panel width (program text).</summary>
+    [Parameter] public bool Wide { get; set; }
+
+    /// <summary>Controls shown in the panel's head.</summary>
+    [Parameter] public RenderFragment? Tools { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Frame.Changed += Redraw;
+        Panels.Register(this);
+    }
+
+    private void Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Frame.Changed -= Redraw;
+        Panels.Unregister(this);
+    }
+}

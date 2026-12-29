@@ -2,94 +2,130 @@
 @inherits LiveComponent
 @inject MachineDirectory Directory
 @inject MachineSessionManager Sessions
+@inject Frame Frame
 
 <PageTitle>@_session.Name · TinkerCNC</PageTitle>
 
-<header class="page-head machine-head">
-    <div class="head-left">
-        <a class="btn btn-icon" href="/" title="@T["Machine.Page.BackToMachines"]"><Icon Name="back" Size="18" /></a>
-        <div>
-            <h1>@_session.Name</h1>
-            <div class="head-meta">
-                <span class="mono">@_session.Address</span>
-                <SessionStateChip Session="_session" />
+<div class="page">
+    <PageHead Title="@_session.Name" BackHref="/" BackLabel="@T["Machine.Page.BackToMachines"]">
+        <ChildContent>
+            <div class="row machine-line">
+                <span class="mono muted">@_session.Address</span>
+                @* A connection that failed or was lost is said by the notice below, with its reason in full. *@
+                @if (_session.State != SessionState.Failed)
+                {
+                    <SessionStateChip Session="_session" />
+                }
                 @if (_session.StatusUtc is { } t && _session.State == SessionState.Connected)
                 {
-                    <span class="muted small">@T["Machine.Page.StatusAge", TimeFormat.Ago(t)]</span>
+                    <span class="muted small nums">@T["Machine.Page.StatusAge", TimeFormat.Ago(t)]</span>
                 }
             </div>
+        </ChildContent>
+        <Actions>
+            @if (_session.LiveStatus is { } live)
+            {
+                <StateBadge State="@live.State" />
+            }
+            @if (_session.State is SessionState.Connected)
+            {
+                <BusyButton Icon="@AppIcons.Disconnect" Busy="@_runner.IsBusy(DisconnectKey)" OnClick="@(() => Run(_session.DisconnectAsync, DisconnectKey))">@T["Common.Disconnect"]</BusyButton>
+            }
+            else
+            {
+                var connecting = _session.State == SessionState.Connecting;
+                <BusyButton Variant="Variant.Filled" Color="Color.Primary" Icon="@AppIcons.Connect" Busy="connecting" OnClick="ConnectAsync">
+                    @(connecting ? T["Pages.Machines.Connecting"] : T["Common.Connect"])
+                </BusyButton>
+            }
+        </Actions>
+    </PageHead>
+
+    @* Made anew for another machine: a question that waits for its second click, an open dialog and a typed position
+       are about the one they were meant for. *@
+    <div class="stack" @key="_session.Address">
+        @if (MachineSession.IsAlarm(_session.LiveStatus))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Icon="@AppIcons.Alarm" Class="alarm-notice" role="alert">
+                <div class="alarm-words">
+                    <strong>@T["Machine.Page.Alarm"]</strong>
+                    <span>@T[_session.AlarmText]</span>
+                </div>
+                <div class="alarm-actions">
+                    <BusyButton Icon="@AppIcons.Named("unlock")" Busy="@_runner.IsBusy(UnlockKey)" OnClick="@(() => Run(_session.UnlockAsync, UnlockKey))">@T["Machine.Page.Unlock"]</BusyButton>
+                    <BusyButton Icon="@AppIcons.Named("reset")" Busy="@_runner.IsBusy(ResetKey)" OnClick="@(() => Run(_session.ResetAsync, ResetKey))">@T["Machine.Control.Reset"]</BusyButton>
+                </div>
+            </MudAlert>
+        }
+        @if (_runner.Error is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" ShowCloseIcon="true" CloseIconClicked="_runner.Clear" role="alert">@T[error]</MudAlert>
+        }
+        else if (_session is { State: SessionState.Failed, Error: { } lost })
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" role="alert">@T[lost]</MudAlert>
+        }
+
+        <div class="viewers">
+            <CameraPanel Host="@_session.Host" Label="@_session.Name" ShowRecordings="Recordings" RecordingsClosed="ForgetRecordings" />
+            <ToolpathPanel Session="_session" />
         </div>
+        <JobCard Session="_session" Focus="_focus" />
+        <QueueCard Session="_session" />
     </div>
-    <div class="head-actions">
-        <StateBadge State="@_session.LiveStatus?.State" />
-        @if (_session.State is SessionState.Connected)
-        {
-            <button class="btn btn-ghost" @onclick="_session.DisconnectAsync">@T["Common.Disconnect"]</button>
-        }
-        else
-        {
-            var connecting = _session.State == SessionState.Connecting;
-            <button class="btn btn-primary" disabled="@connecting" @onclick="ConnectAsync">
-                <BusyIcon Name="plug" Busy="connecting" /> @(connecting ? T["Pages.Machines.Connecting"] : T["Common.Connect"])
-            </button>
-        }
-    </div>
-</header>
-
-@if (MachineSession.IsAlarm(_session.LiveStatus))
-{
-    <div class="alarm-banner">
-        <strong>@T["Machine.Page.Alarm"]</strong>
-        <span>@T[_session.AlarmText]</span>
-        <div class="spacer"></div>
-        <button class="btn btn-sm btn-light" @onclick="() => Run(_session.UnlockAsync)">@T["Machine.Page.Unlock"]</button>
-        <button class="btn btn-sm btn-light" @onclick="() => Run(_session.ResetAsync)">@T["Machine.Control.Reset"]</button>
-    </div>
-}
-@if (_runner.Error is not null)
-{
-    <div class="notice notice-err dismissable" @onclick="_runner.Clear">@T[_runner.Error] <Icon Name="x" /></div>
-}
-
-<div class="dash">
-    <div class="viewers">
-        <CameraPanel Host="@_session.Host" Label="@_session.Name" />
-        <ToolpathPanel Session="_session" />
-    </div>
-    <JobCard Session="_session" Focus="_focus" />
-    <QueueCard Session="_session" />
 </div>
 
-<SideRail>
-    <NotificationsPanel Session="_session" />
+<SidePanels @key="_session.Address">
     <ControlsPanel Session="_session" />
     <ConsolePanel Session="_session" />
     <GCodePanel Session="_session" Focus="_focus" />
-</SideRail>
+</SidePanels>
 
 @code {
+    /// <summary>In the page's address (<c>?recordings=true</c>): the recordings are open over the page.</summary>
+    public const string RecordingsQuery = "recordings";
+
+    private const string DisconnectKey = "disconnect", UnlockKey = "unlock", ResetKey = "reset";
+
     [Parameter] public string Address { get; set; } = "";
+    [SupplyParameterFromQuery(Name = RecordingsQuery)] public bool Recordings { get; set; }
+
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
 
     private MachineSession _session = default!;
     private readonly ActionRunner _runner = new();
-    private readonly GCodeFocus _focus = new();
+    private GCodeFocus _focus = new();
 
     protected override void OnParametersSet()
     {
         var address = Uri.UnescapeDataString(Address);
         var entry = Directory.Find(address);
-        if (_session is not null) _session.Changed -= RequestRender;
-        _session = Sessions.GetOrCreate(address, entry?.Name ?? address);
-        _session.Changed += RequestRender;
+        var session = Sessions.GetOrCreate(address, entry?.Name ?? address);
+        if (!ReferenceEquals(session, _session))
+        {
+            if (_session is not null) _session.Changed -= RequestRender;
+            _session = session;
+            _session.Changed += RequestRender;
+            _runner.Clear();
+            _focus = new();
+        }
+        Frame.Watch(_session); // its notifications come first behind the bell
         StartTicker(TimeSpan.FromSeconds(1));
     }
 
     private Task ConnectAsync() => Run(() => _session.ConnectAsync());
 
-    private Task Run(Func<Task> action) => _runner.RunAsync(action);
+    private Task Run(Func<Task> action, string? key = null) => _runner.RunAsync(action, key);
+
+    /// <summary>Closed, the recordings leave the address too, so that loading the page anew does not open them again.</summary>
+    private void ForgetRecordings()
+    {
+        if (Recordings) Navigation.NavigateTo(MachineLinks.Of(_session.Address), replace: true);
+    }
 
     protected override void OnDispose()
     {
         if (_session is not null) _session.Changed -= RequestRender;
+        Frame.Watch(null);
     }
 }

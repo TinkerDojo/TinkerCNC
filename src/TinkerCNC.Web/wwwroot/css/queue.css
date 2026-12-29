@@ -1,0 +1,72 @@
+/* The queue of a machine (Components/Job/Queue*.razor, Components/Job/Queue): what runs one after the other. */
+
+/* ---------- the card: its state beside the heading, its actions below it where they do not fit ---------- */
+.queue-now { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.queue-done { font-size: .8rem; font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); }
+.queue-card .queue-note { margin: 0 var(--card-pad) 12px; }
+.queue-card .queue-note .mud-alert-message { flex: 1; min-width: 0; }
+.queue-gate { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.queue-gate > span { flex: 1 1 300px; min-width: 0; overflow-wrap: anywhere; }
+.queue-gate > .mud-button-root { flex: none; }
+.queue-card .queue-empty { padding: 2px var(--card-pad) 20px; }
+
+/* ---------- the entries, a line each; their parts stand below each other from line to line ---------- */
+.queue-room { container-type: inline-size; }
+.queue-list { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content max-content max-content; column-gap: 14px; list-style: none; margin: 0; padding: 0; }
+.queue-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; row-gap: 8px; padding: 10px 14px 10px var(--card-pad); border-top: 1px solid var(--mud-palette-divider-light); }
+.queue-row.now { background: color-mix(in srgb, var(--mud-palette-info) 6%, transparent); }
+.queue-pos { min-width: 1.5em; font-size: .8rem; font-weight: 600; color: var(--mud-palette-text-secondary); }
+.queue-words { min-width: 0; }
+.queue-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.queue-file > * { min-width: 0; overflow-wrap: anywhere; }
+.queue-runs { width: 88px; }
+.queue-runs:empty { width: auto; }
+.queue-runs .mud-input-control { margin: 0; }
+.queue-do { display: flex; align-items: center; justify-content: flex-end; }
+/* Why an entry failed, and its way back into the queue. */
+.queue-retry { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-right: 8px; }
+.queue-why { flex: 1 1 260px; min-width: 0; display: flex; gap: 6px; font-size: .85rem; overflow-wrap: anywhere; color: color-mix(in srgb, var(--mud-palette-error) 86%, var(--mud-palette-text-primary)); }
+.queue-why > .icon { margin-top: 1px; }
+.queue-why > span { min-width: 0; }
+.queue-retry-do { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.queue-retry-do > .mud-select { flex: 0 1 260px; min-width: 180px; }
+.queue-retry-do .queue-from { margin: 0; }
+.queue-retry-do .mud-button-root { flex: none; white-space: nowrap; }
+.queue-reading { display: inline-flex; color: var(--mud-palette-text-secondary); }
+.queue-error { grid-column: 2 / -1; }
+@container (max-width: 620px) {
+    .queue-row { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto; column-gap: 10px; }
+    .queue-state { grid-column: 3; }
+    .queue-pos, .queue-state { align-self: start; }
+    .queue-pos { padding-top: 2px; }
+    .queue-state { justify-self: end; }
+    .queue-runs { grid-column: 2; }
+    .queue-do { grid-column: 3; }
+    /* A failed entry has the reason and the way back where the others have their runs. */
+    .queue-row.failed .queue-runs { display: none; }
+    .queue-row.failed .queue-do { grid-row: 2; align-self: end; }
+    .queue-row .queue-retry { grid-area: 2 / 1 / auto / 4; padding: 0 48px 0 0; }
+    .queue-row .queue-error { grid-column: 1 / -1; }
+    .queue-retry-do { flex: 1 1 100%; flex-wrap: wrap; }
+    .queue-retry-do > .mud-select { flex: 1 1 auto; }
+}
+
+/* ---------- adding to the queue ---------- */
+.queue-add { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: 14px; margin: 4px 0 6px; }
+.queue-add .mud-input-control { margin: 0; }
+/* As high for a few files as for one, so that the dialog does not jump from tab to tab. */
+.queue-add + .page-tabs .mud-tabs-panels { min-height: 200px; padding-top: 12px; }
+.queue-add-about { margin-bottom: 10px; }
+.queue-add-sum { margin-right: auto; font-size: .825rem; font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); }
+.queue-pick { max-height: 46vh; overflow-y: auto; }
+.queue-pick .queue-pick-line { display: flex; margin: 0; padding: 0; }
+.queue-pick .queue-pick-line + .queue-pick-line { border-top: 1px solid var(--mud-palette-divider-light); }
+.queue-pick .queue-pick-line label { display: flex; align-items: center; width: 100%; min-height: 42px; margin: 0; padding: 4px 0; }
+.queue-pick .queue-pick-line label > :last-child { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; overflow-wrap: anywhere; }
+.queue-pick .queue-pick-line.all { font-weight: 500; }
+.queue-pick-size { margin-left: auto; padding-right: 8px; font-size: .8rem; font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); }
+@media (max-width: 599.98px) {
+    .queue-add { grid-template-columns: minmax(0, 1fr); }
+    .box-foot:has(.queue-add-sum) { flex-wrap: wrap; row-gap: 10px; }
+    .queue-add-sum:not(:empty) { flex-basis: 100%; }
+}

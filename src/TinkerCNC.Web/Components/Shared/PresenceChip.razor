@@ -1,19 +1,21 @@
-<span class="chip @Look.Chip"><span class="dot @Look.Dot"></span>@T[Look.Label]</span>
+@* Whether a machine is there on the network, and whether something else is connected to it. *@
+<Pill Color="@Shown.Color" Dot="true">@T[Shown.Label]</Pill>
 
 @code {
     [Parameter, EditorRequired] public MachineEntry Machine { get; set; } = default!;
     [Parameter] public bool Connected { get; set; }
 
-    private sealed record Rule(Func<PresenceChip, bool> Applies, string Chip, string Dot, Text Label);
+    private sealed record Rule(Func<PresenceChip, bool> Applies, Color Color, Text Label);
 
-    // First matching rule wins.
+    // First matching rule wins. Connected is green here as on the machine's own page (SessionStateChip); a look's
+    // accent would not do, since it is a red-orange in one of them.
     private static readonly Rule[] Rules =
     {
-        new(c => c.Connected, "chip-accent", "dot-on", Texts.Of("Shared.Presence.Connected")),
-        new(c => c.Machine.Online && c.Machine.Busy, "chip-warn", "dot-wait", Texts.Of("Shared.Presence.Busy")),
-        new(c => c.Machine.Online, "chip-ok", "dot-on", Texts.Of("Shared.Presence.Available")),
-        new(_ => true, "chip-dim", "dot-off", Texts.Of("Shared.Presence.Offline")),
+        new(c => c.Connected, Color.Success, Texts.Of("Shared.Presence.Connected")),
+        new(c => c.Machine.Online && c.Machine.Busy, Color.Warning, Texts.Of("Shared.Presence.Busy")),
+        new(c => c.Machine.Online, Color.Info, Texts.Of("Shared.Presence.Available")),
+        new(_ => true, Color.Default, Texts.Of("Shared.Presence.Offline")),
     };
 
-    private Rule Look => Rules.First(r => r.Applies(this));
+    private Rule Shown => Rules.First(r => r.Applies(this));
 }

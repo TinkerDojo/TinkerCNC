@@ -1,0 +1,87 @@
+@* One machine of the list: its name and address, whether it is there, where it is known from, and the one step that
+   goes on from here: to its page when the dashboard is connected to it, to a connection otherwise. *@
+<Section Title="@Machine.Name" About="@(Machine.Address ?? T["Pages.Machines.NoAddress"])" Icon="@AppIcons.Machine" Class="machine-card"
+         data-machine="@Machine.Address" data-connected="@(Connected ? "true" : "false")">
+    <Beside><PresenceChip Machine="Machine" Connected="Connected" /></Beside>
+    <Actions>
+        @if (Machine.Manual)
+        {
+            <MoreMenu What="@Machine.Name">
+                <MenuAction Icon="@Icons.Material.Outlined.Delete" OnClick="OnRemove">@T["Common.Remove"]</MenuAction>
+            </MoreMenu>
+        }
+    </Actions>
+    <ChildContent>
+        <div class="machine-from muted small">
+            @if (Session?.LiveStatus is { } status)
+            {
+                <StateBadge State="@status.State" Small="true" />
+            }
+            <span>@string.Join(" · ", KnownFrom)</span>
+        </div>
+
+        @if (Machine.Busy && Machine.Online && !Connected)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T["Pages.Machines.OtherClient"]</MudAlert>
+        }
+        @if (Error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" role="alert">@T[Error]</MudAlert>
+        }
+
+        <div class="row machine-steps">
+            @if (Machine.Address is null)
+            {
+                <span class="muted small">@T["Pages.Machines.Waiting"]</span>
+            }
+            else if (Connected)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" EndIcon="@Icons.Material.Outlined.ArrowForward" OnClick="OnOpen">@T["Pages.Machines.Open"]</MudButton>
+                <BusyButton Busy="@Disconnecting" OnClick="OnDisconnect">@T["Common.Disconnect"]</BusyButton>
+            }
+            else
+            {
+                <BusyButton Variant="Variant.Filled" Color="Color.Primary" Icon="@AppIcons.Connect" Busy="@Connecting" OnClick="OnConnect">
+                    @(Connecting ? T["Pages.Machines.Connecting"] : T["Common.Connect"])
+                </BusyButton>
+                <MudTooltip Text="@T["Pages.Machines.OpenWithoutConnecting"]" Placement="Placement.Bottom">
+                    <MudButton Variant="Variant.Text" StartIcon="@AppIcons.Camera" OnClick="OnOpen">@T["Pages.Machines.CameraOnly"]</MudButton>
+                </MudTooltip>
+            }
+        </div>
+    </ChildContent>
+</Section>
+
+@code {
+    [Parameter, EditorRequired] public MachineEntry Machine { get; set; } = default!;
+
+    /// <summary>The dashboard's session with the machine, once there was one.</summary>
+    [Parameter] public MachineSession? Session { get; set; }
+
+    [Parameter] public bool Connecting { get; set; }
+    [Parameter] public bool Disconnecting { get; set; }
+
+    /// <summary>Why the last step did not work.</summary>
+    [Parameter] public Text? Error { get; set; }
+
+    [Parameter] public EventCallback OnConnect { get; set; }
+    [Parameter] public EventCallback OnDisconnect { get; set; }
+
+    /// <summary>To the machine's page, connected or not.</summary>
+    [Parameter] public EventCallback OnOpen { get; set; }
+
+    [Parameter] public EventCallback OnRemove { get; set; }
+
+    private bool Connected => Session?.State == SessionState.Connected;
+
+    // When it was last heard only matters once it is quiet: what is there announces itself every few seconds.
+    private IEnumerable<string> KnownFrom
+    {
+        get
+        {
+            if (Machine.Discovered)
+                yield return Machine.Online || Connected ? T["Pages.Machines.OnNetwork"] : T["Pages.Machines.LastSeen", TimeFormat.Ago(Machine.LastSeenUtc)];
+            if (Machine.Manual) yield return T["Pages.Machines.AddedHere"];
+        }
+    }
+}

@@ -87,6 +87,17 @@ public class TranslationTests
         }
     }
 
+    // French puts a space before a colon, a semicolon, a question and an exclamation mark and inside « »: a no-break
+    // space (U+00A0), or a line can end before the mark and the next begin with it.
+    [Theory]
+    [MemberData(nameof(Catalogs))]
+    public void FrenchMarksKeepTheirSpace(Catalog catalog)
+    {
+        var breaking = new Regex(" [:;?!»]|« ");
+        var loose = Load(catalog.File("fr")).Where(text => breaking.IsMatch(text.Value)).Select(text => text.Key).ToList();
+        Assert.True(loose.Count == 0, $"{catalog}: French texts with an ordinary space where a no-break space belongs: " + string.Join(", ", loose));
+    }
+
     [Theory]
     [MemberData(nameof(Catalogs))]
     public void EveryKeyTheCodeNamesExists(Catalog catalog)

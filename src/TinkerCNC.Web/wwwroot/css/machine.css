@@ -1,0 +1,169 @@
+/* A machine's page (Components/Pages/MachinePage.razor): the camera, the 3D view of the toolpath, the recordings, the
+   program's text, and the notifications of the machines. The job and the queue have their own files; the panel with
+   the controls too (controls.css). */
+
+/* ---------- the head and the alarm ---------- */
+.machine-line { gap: 6px 12px; margin-top: 8px; }
+/* The alarm: filled, with its answers in it. They stand on the card's colour, so that they are read on the red. */
+.alarm-notice { align-items: center; padding: 10px 16px; }
+.alarm-notice .mud-alert-position { flex: 1; align-items: center; min-width: 0; }
+.alarm-notice .mud-alert-message { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; flex: 1; min-width: 0; padding: 4px 0; font-size: .9rem; }
+.alarm-words { flex: 1 1 16em; min-width: 0; overflow-wrap: anywhere; }
+.alarm-words strong { margin-right: 8px; font-weight: 700; }
+.alarm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 599.98px) { /* the sign beside the first line, the answers side by side over the whole width */
+    .alarm-notice .mud-alert-position { align-items: flex-start; }
+    .alarm-actions { flex: 1 1 100%; }
+    .alarm-actions > * { flex: 1 1 auto; }
+    .alarm-actions .mud-button-root { padding-inline: 8px; }
+}
+.alarm-actions .mud-button-root.mud-button-root { border-color: transparent; background: var(--mud-palette-surface); color: var(--mud-palette-error); font-weight: 600; }
+.alarm-actions .mud-button-root.mud-button-root:hover { background: color-mix(in srgb, var(--mud-palette-error) 12%, var(--mud-palette-surface)); }
+
+/* ---------- the camera and the toolpath ----------
+   Side by side and equally high; below each other where the page is narrow (measured by the page, as an open side
+   panel takes room from it). */
+.viewers { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(340px, 1fr); gap: 20px; }
+.section.viewer { display: flex; flex-direction: column; }
+.viewer > .section-body { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+/* On a phone the button that stops a recording is its sign alone (its words stay for a screen reader). */
+.section.viewer { container-type: inline-size; }
+@container (max-width: 400px) {
+    .stage-bar .record.on .record-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .stage-bar .record.on .mud-button-icon-start { margin: 0; }
+}
+.camera-card .section-actions .count { margin-left: 8px; }
+.viewer-note { margin: 10px 14px; }
+@container (max-width: 860px) { .viewers { grid-template-columns: minmax(0, 1fr); } }
+
+/* What is judged against dark: a bar with quiet controls, and below it the picture or the drawing. */
+.stage { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
+.stage-bar { display: flex; align-items: center; gap: 4px; flex: none; min-height: 44px; padding: 4px 10px; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); }
+/* The camera is off: its bar keeps its place, unseen. */
+.stage-bar.off { background: #000; border-color: transparent; }
+.stage-bar .mud-button-root { min-width: 0; color: inherit; }
+.stage-bar .mud-icon-button { padding: 7px; border-radius: 8px; }
+.on-dark .mud-button-root:hover { color: var(--text) !important; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.on-dark .mud-button-root:focus-visible { outline-color: var(--accent); }
+.on-dark .mud-button-root:disabled { color: color-mix(in srgb, var(--text) 32%, transparent) !important; background: none; }
+.on-dark .mud-button-outlined { border-color: var(--line-2); color: var(--text); }
+.stage-bar .record { padding: 4px 10px; white-space: nowrap; }
+.stage-bar .record .mud-button-icon-start { color: var(--err); }
+.stage-bar .record.on { color: var(--err) !important; background: color-mix(in srgb, var(--err) 14%, transparent); }
+.zoom { display: inline-flex; align-items: center; }
+.zoom .mud-button-text { padding: 4px 2px; }
+.zoom-level { min-width: 36px; }
+
+.picture { position: relative; flex: 1 1 auto; width: 100%; aspect-ratio: 16 / 9; max-height: clamp(240px, 40vh, 420px); overflow: hidden; background: #000; touch-action: pan-y; }
+.picture.zoomed { cursor: grab; touch-action: none; }
+.picture.zoomed.dragging { cursor: grabbing; }
+.stage:fullscreen .picture { aspect-ratio: auto; max-height: none; }
+/* Over the picture's own place, so that its size never decides how high the stage is; zoom and pan are set by
+   wwwroot/js/zoom-view.js. */
+.video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none; -webkit-user-drag: none;
+    transform-origin: 0 0; transform: translate(var(--pan-x, 0px), var(--pan-y, 0px)) scale(var(--zoom, 1)); }
+/* What stands where the picture will be: that the camera is off, or that it is waited for. */
+.picture-over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; color: var(--muted); }
+.picture-over .picture-sign { font-size: 2.25rem; }
+/* On the picture itself, so that it is seen on the full screen too. */
+.mud-chip.pill.rec-pill { position: absolute; top: 12px; left: 12px; color: var(--err); background: color-mix(in srgb, var(--bg) 84%, transparent); pointer-events: none; }
+.rec-pill .pill-dot { animation: pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rec-pill .pill-dot { animation: none; } }
+
+.views { display: flex; align-items: center; gap: 2px; }
+.views .mud-button-text { padding: 4px 8px; }
+.stage-bar .rapids { margin: 0; color: inherit; }
+.stage-bar .rapids .mud-typography { font-size: .8125rem; }
+.stage-bar .rapids .mud-switch { color: inherit !important; }
+.stage-bar .rapids .mud-disabled { opacity: .45; }
+/* Each choice as wide as its word: beside the camera the card is narrow. */
+.toolpath-card .section-actions .mud-toggle-group { display: inline-flex; }
+.toolpath-card .section-actions .mud-toggle-item { flex: 1 0 auto; padding-left: 10px; padding-right: 10px; }
+.toolpath-stage { position: relative; flex: 1; min-height: 280px; }
+.toolpath-canvas { position: absolute; inset: 0; }
+.toolpath-canvas canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.toolpath-error, .toolpath-empty { display: grid; place-items: center; padding: 16px; font-size: .825rem; text-align: center; color: var(--muted); }
+.toolpath-empty { position: absolute; inset: 0; pointer-events: none; }
+/* the 3D view could not start: its message stands alone */
+.toolpath-canvas.toolpath-error + .toolpath-empty { display: none; }
+/* In the corner of the drawing: which colour is which tool, and that Z zero is still to be probed. */
+/* words on the drawing stand on a patch of the stage, as the machine's bed is light */
+:is(.toolpath-empty span, .toolpath-pending, .tool-legend) { padding: 3px 10px; border-radius: 8px; background: color-mix(in srgb, var(--bg) 78%, transparent); }
+.toolpath-notes { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: .775rem; pointer-events: none; }
+.toolpath-pending { color: var(--warn); }
+.tool-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; list-style: none; color: var(--muted); }
+.tool-legend li { display: inline-flex; align-items: center; gap: 6px; pointer-events: auto; }
+.tool-legend li::before { content: ""; width: 14px; height: 3px; border-radius: 2px; background: var(--tool); }
+
+/* A longer explanation behind a question mark (View/InfoPopover.razor). */
+.info-popover { display: inline-flex; position: relative; }
+.info-words > div { width: max-content; max-width: min(360px, calc(100vw - 32px)); padding: 14px 16px; font-size: .825rem; line-height: 1.5; overflow-wrap: anywhere; }
+/* Open, it has said what it is: the tooltip would lie over it. */
+body:has(.info-words.mud-popover-open) .mud-tooltip { visibility: hidden; }
+.info-words p { margin: 0; }
+.info-words p + p { margin-top: 10px; }
+
+/* ---------- the recordings ---------- */
+.player { flex: none; border-radius: var(--inner-radius); margin-bottom: 16px; }
+.player:focus { outline: none; }
+.player .picture { max-height: 56vh; }
+.player-title { padding: 0 6px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recording { display: flex; align-items: center; gap: 4px; }
+.recording-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; margin-right: 8px; border-radius: 10px; background: var(--well); color: var(--mud-palette-text-secondary); }
+.recording-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recording.now .recording-icon { color: var(--mud-palette-secondary); background: color-mix(in srgb, var(--mud-palette-secondary) 11%, transparent); }
+.recording-folder { margin-top: 12px; overflow-wrap: anywhere; }
+.path-line { align-items: center; margin-bottom: 16px; }
+.path-line .mud-input-control { margin: 0; }
+.path-line input { font-family: var(--mono); }
+.player-note { margin-top: 12px; }
+
+/* ---------- the program's text ----------
+   It fills its side panel and scrolls by itself. */
+.side-panel-body:has(> .gcode-lines) { padding: 0; overflow: hidden; }
+.side-panel-body:has(> .gcode-lines)::after { display: none; }
+.side-panel-body > .gcode-lines { flex: 1; min-height: 0; overflow-y: auto; }
+.gcode-lines { padding: 8px 0; background: var(--bg); font: .78rem/1.65 var(--mono); }
+.gcode-lines:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.gl { display: grid; grid-template-columns: 56px 3px minmax(0, 1fr) auto; gap: 12px; padding: 0 16px 0 0; white-space: pre; }
+.gl-no { text-align: right; color: color-mix(in srgb, var(--muted) 88%, transparent); }
+.gl-tool { background: var(--tool); opacity: .55; }
+.gl-text { overflow: hidden; text-overflow: ellipsis; }
+.gl-time { font-size: .7rem; color: color-mix(in srgb, var(--muted) 88%, transparent); }
+.gl.done { opacity: .5; }
+.gl.picked { background: color-mix(in srgb, var(--text) 9%, transparent); opacity: 1; }
+.gl.current { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+.gl.current .gl-no, .gl.current .gl-text { color: var(--accent-2); font-weight: 600; }
+.gl.current .gl-tool { opacity: 1; }
+
+/* ---------- the notifications ----------
+   What waits for an answer stands on a tint of what it is about; what was answered is a quiet line below. */
+.notes { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.note { --note: var(--mud-palette-text-secondary); display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 12px; }
+.note-action { --note: var(--mud-palette-warning); }
+.note-alarm { --note: var(--mud-palette-error); }
+.note.open { background: color-mix(in srgb, var(--note) 8%, transparent); }
+.note-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--note); background: color-mix(in srgb, var(--note) 14%, transparent); }
+.note-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.note-title { font-weight: 600; min-width: 0; }
+.note-body p { margin-top: 2px; font-size: .85rem; line-height: 1.45; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+/* a lone text button begins where the words above it do */
+.note-actions > .mud-tooltip-root:only-child { margin-left: -8px; }
+.note.answered { padding: 4px 14px; color: var(--mud-palette-text-secondary); }
+.note.answered .note-icon { color: var(--mud-palette-text-secondary); background: var(--well); }
+.note.answered .note-title { font-weight: 500; }
+.note.answered .note-body p { font-size: .8rem; }
+.note-body .note-answer { font-weight: 500; }
+.notes-error { margin-top: 12px; }
+
+/* ---------- with a finger ---------- */
+@media (pointer: coarse), (max-width: 599.98px) {
+    .stage-bar { min-height: 48px; padding: 4px 6px; }
+}
+@media (max-width: 599.98px) {
+    .stage-bar { gap: 0; }
+    .toolpath-stage { min-height: 320px; }
+    .path-line.path-line { flex-wrap: wrap; }
+    .path-line .mud-input-control { flex-basis: 100%; }
+}

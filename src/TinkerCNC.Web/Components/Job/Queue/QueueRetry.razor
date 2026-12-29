@@ -1,0 +1,49 @@
+@* A failed entry of the queue: why it failed, and queueing it again, from the beginning or from one of the file's tool
+   operations. The one that was interrupted is chosen already. *@
+
+<div class="queue-retry">
+    <p class="queue-why"><Icon Name="alert" /> <span>@Why</span></p>
+    <div class="queue-retry-do">
+        @* A file with one operation leaves nothing to choose. *@
+        @if (From > 0 || Operations is { Count: > 1 })
+        {
+            <MudSelect T="int" Value="From" ValueChanged="FromChanged" ToStringFunc="@NameOf" Label="@T["Job.QueueEntry.RetryFrom"]" Variant="Variant.Outlined" Margin="Margin.Dense" Class="queue-from">
+                <MudSelectItem T="int" Value="0">@NameOf(0)</MudSelectItem>
+                @foreach (var segment in (Operations ?? []).Skip(1))
+                {
+                    <MudSelectItem T="int" Value="@segment.Index">@NameOf(segment.Index)</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        <MudTooltip Text="@T["Job.QueueEntry.Retry.Title"]">
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Refresh" OnClick="OnRetry">@T["Common.Retry"]</MudButton>
+        </MudTooltip>
+        @if (Operations is null)
+        {
+            <span class="queue-reading" role="status" aria-label="@T["Job.State.Loading"]"><BusyIcon Name="tool" Busy="true" /></span>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Why { get; set; }
+
+    /// <summary>The file's tool operations; null until they have been read.</summary>
+    [Parameter] public IReadOnlyList<ToolSegment>? Operations { get; set; }
+
+    /// <summary>The operation that was interrupted, by its index.</summary>
+    [Parameter] public int? Interrupted { get; set; }
+
+    /// <summary>The operation the retry begins at, by its index; 0: the whole file.</summary>
+    [Parameter] public int From { get; set; }
+    [Parameter] public EventCallback<int> FromChanged { get; set; }
+
+    [Parameter] public EventCallback OnRetry { get; set; }
+
+    private string NameOf(int index)
+    {
+        if (index == 0) return T["Job.QueueEntry.RetryFrom.Beginning"];
+        if (Operations?.ElementAtOrDefault(index) is not { } segment) return "…";
+        return index == Interrupted ? T["Job.QueueEntry.RetryFrom.Interrupted", segment.DisplayLabel] : T[segment.DisplayLabel];
+    }
+}

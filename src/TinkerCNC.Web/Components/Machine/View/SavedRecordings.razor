@@ -1,0 +1,93 @@
+@* The recordings and snapshots of the camera, newest first; the chosen one plays above them. *@
+@inject RecordingStore Store
+
+@if (_shown is { } shown)
+{
+    <div class="stage player on-dark" tabindex="-1" role="region" aria-label="@shown.Title" @key="shown.File" @ref="_player">
+        <div class="stage-bar">
+            <span class="player-title">@shown.Title</span>
+            <span class="spacer"></span>
+            <MudTooltip Text="@T["Common.Close"]">
+                <MudIconButton Icon="@Icons.Material.Outlined.Close" Size="Size.Small" Color="Color.Inherit" OnClick="@(() => _shown = null)" aria-label="@T["Common.Close"]" />
+            </MudTooltip>
+        </div>
+        <div class="picture">
+            @if (shown.Kind.IsVideo)
+            {
+                <video class="video" src="@shown.Url" controls autoplay muted playsinline></video>
+            }
+            else
+            {
+                <img class="video" src="@shown.Url" alt="@shown.Title" />
+            }
+        </div>
+    </div>
+}
+
+@if (_runner.Error is { } error)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@T[error]</MudAlert>
+}
+else if (_all is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_all.Count == 0)
+{
+    <Empty Icon="@AppIcons.Timelapse" Title="@T["Machine.Recordings.Empty"]" Text="@T["Machine.Recordings.EmptyText"]" />
+}
+else
+{
+    <div class="recording-list">
+        @foreach (var recording in _all.Take(_count))
+        {
+            <div class="@($"row-item recording {(recording == _shown ? "now" : null)}")" @key="recording.File">
+                <span class="recording-icon" aria-hidden="true"><MudIcon Icon="@AppIcons.Named(recording.Kind.Icon)" Size="Size.Small" /></span>
+                <div class="grow">
+                    <div class="recording-title" title="@recording.File">@recording.Title</div>
+                    <div class="muted small nums">@T[recording.Kind.Name] · @DateText.Of(T, recording.Taken) · @ProgramFiles.Size(recording.Bytes)</div>
+                </div>
+                @if (recording.Kind.Playable)
+                {
+                    var show = recording.Kind.IsVideo ? T["Machine.Recordings.Play", recording.Title] : T["Machine.Recordings.Show", recording.Title];
+                    <MudTooltip Text="@show">
+                        <MudIconButton Icon="@(recording.Kind.IsVideo ? Icons.Material.Outlined.PlayArrow : Icons.Material.Outlined.Visibility)" OnClick="@(() => Show(recording))" aria-label="@show" />
+                    </MudTooltip>
+                }
+                <MudTooltip Text="@T["Machine.Recordings.Download", recording.Title]">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Download" Href="@recording.Url" download="@recording.File" aria-label="@T["Machine.Recordings.Download", recording.Title]" />
+                </MudTooltip>
+            </div>
+        }
+    </div>
+    @if (_all.Count > _count)
+    {
+        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => _count += PageSize)">@T["Machine.Recordings.More"]</MudButton>
+    }
+    <p class="muted small recording-folder">@T["Machine.Recordings.Folder", Store.Directory]</p>
+}
+
+@code {
+    private const int PageSize = 20;
+
+    private readonly ActionRunner _runner = new();
+    private IReadOnlyList<SavedRecording>? _all;
+    private SavedRecording? _shown;
+    private int _count = PageSize;
+    private ElementReference _player;
+    private bool _bring;
+
+    protected override Task OnInitializedAsync() =>
+        _runner.RunAsync(async () => _all = await Task.Run(() => SavedRecording.In(Store.Directory)));
+
+    private void Show(SavedRecording recording) => (_shown, _bring) = (recording, true);
+
+    // It opens above the list, which may be scrolled away from it: the focus brings it into view.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_bring) return;
+        _bring = false;
+        try { await _player.FocusAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

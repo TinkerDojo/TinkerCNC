@@ -1,0 +1,28 @@
+@* What every side panel is made of: its title with what belongs beside it and the way to close it, and below that
+   its content, which scrolls by itself. *@
+@inject Frame Frame
+
+<div class="side-panel-head">
+    <h2 class="side-panel-title">@Title</h2>
+    <MudSpacer />
+    @if (Tools is not null)
+    {
+        <div class="side-panel-tools">@Tools</div>
+    }
+    <MudTooltip Text="@T["Common.Close"]">
+        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="@(() => Frame.Show(null))" aria-label="@T["Common.Close"]" />
+    </MudTooltip>
+</div>
+<div class="@($"side-panel-body {Class}")" role="region" tabindex="-1" aria-label="@Title">
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Controls shown in the panel's head.</summary>
+    [Parameter] public RenderFragment? Tools { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

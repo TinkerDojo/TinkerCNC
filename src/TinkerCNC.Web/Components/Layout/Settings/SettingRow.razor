@@ -1,0 +1,17 @@
+@* One setting: its name and what it means at the left, its control at the right. *@
+<div class="set-row">
+    <div class="set-words">
+        <div class="set-name">@Name</div>
+        @if (About is { Length: > 0 })
+        {
+            <div class="set-help">@About</div>
+        }
+    </div>
+    <div class="set-control">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string? About { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

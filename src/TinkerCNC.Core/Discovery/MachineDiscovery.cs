@@ -78,8 +78,9 @@ public static class MachineDiscovery
     }
 
     /// <summary>
-    /// Sends "QUERY" to <paramref name="host"/> and returns the first valid reply.
-    /// The destination port is assumed to be 3333, the discovery port.
+    /// Sends "QUERY" to <paramref name="host"/> and returns that machine's reply.
+    /// The destination port is assumed to be 3333, the discovery port. The socket shares that port with the
+    /// announcements of every machine on the network: what another machine says in the meantime is passed over.
     /// </summary>
     public static async Task<DiscoveredMachine?> QueryAsync(
         string host, TimeSpan timeout, int port = DiscoveryPort, CancellationToken cancellationToken = default)
@@ -95,7 +96,7 @@ public static class MachineDiscovery
             while (true)
             {
                 var result = await udp.ReceiveAsync(cts.Token).ConfigureAwait(false);
-                if (TryParse(Encoding.UTF8.GetString(result.Buffer), result.RemoteEndPoint, out var m))
+                if (TryParse(Encoding.UTF8.GetString(result.Buffer), result.RemoteEndPoint, out var m) && IsFrom(m!, host))
                     return m;
             }
         }
@@ -104,6 +105,13 @@ public static class MachineDiscovery
             return null;
         }
     }
+
+    /// <summary>
+    /// Whether a datagram is the machine at <paramref name="host"/> speaking: it came from that address, or names it
+    /// as its own.
+    /// </summary>
+    public static bool IsFrom(DiscoveredMachine machine, string host) =>
+        machine.Address == host || (IPAddress.TryParse(host, out var asked) && machine.Sender.Address.Equals(asked));
 
     private static UdpClient CreateSocket()
     {

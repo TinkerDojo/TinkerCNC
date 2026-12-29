@@ -5,8 +5,8 @@ public static class ToolPalette
 {
     private const string NoTool = "#7a7f99";
 
-    // The colours stand on the blue of the 3D views, where the brand's orange has no place: the first tool wears
-    // the sand, the others only have to be told apart.
+    // The colours stand on the dark ground of the 3D views and the timeline, in every look: they only have to be
+    // told apart there, and from the look's own accent.
     private static readonly string[] Colors =
     {
         "#cfbe9e", "#3fa7ff", "#3ccf8e", "#c678dd", "#f5c04a", "#ff6b81",

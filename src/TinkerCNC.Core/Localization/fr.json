@@ -1,6 +1,6 @@
 {
   "Address": {
-    "Invalid": "Format d'adresse non valide : {0}"
+    "Invalid": "Format d'adresse non valide : {0}"
   },
   "Air": {
     "Compressed": "air comprimé",
@@ -15,7 +15,7 @@
   "GoTo": {
     "MachineCoordinates": "coordonnées machine",
     "NoPosition": "La machine n'a pas encore indiqué sa position.",
-    "NoWorkPosition": "La machine n'a pas indiqué la position pièce, les coordonnées pièce ne peuvent donc pas être converties ; utilisez les coordonnées machine.",
+    "NoWorkPosition": "La machine n'a pas indiqué la position pièce, les coordonnées pièce ne peuvent donc pas être converties ; utilisez les coordonnées machine.",
     "OutOfRange": "{0} doit être compris entre {1} et {2} ({3}).",
     "WorkCoordinates": "coordonnées pièce"
   },
@@ -54,10 +54,10 @@
   },
   "Resume": {
     "Description": "{0}, repris à la ligne {1} sur {2}",
-    "PositionUnknown": "La tâche ne peut pas reprendre à la ligne {0} : juste avant, la machine s'est déplacée vers un endroit que le programme ne nomme pas (en coordonnées machine, G53, ou vers la position de stationnement, G28), on ne sait donc pas où était l'outil. Lancez plutôt le fichier entier ou l'une de ses opérations.",
-    "HeightMapUnsupported": "La carte des hauteurs de la tâche ne peut pas être intégrée au programme : la ligne {0} change la position du programme sur la machine (G92, G10, une autre origine), se déplace avec une commande autre que G0 à G3 (un palpage, un cycle de perçage) ou usine là où la position de l'outil n'est pas connue (après G53, G28 ou un changement d'outil), ou bien le programme donne les centres d'arc en absolu (G90.1). Lancez plutôt le fichier entier.",
-    "HeightChanged": "La tâche ne peut pas reprendre : le zéro Z de la machine (Z {0}) n'est plus celui avec lequel la tâche s'est arrêtée (Z {1}), et le rétablir ferait perdre la longueur d'outil mesurée. Si une autre origine que celle du programme (G{2}) est active sur la machine, activez celle-ci et réessayez ; sinon, refaites le zéro Z sur la pièce et lancez le fichier entier ou l'une de ses opérations.",
-    "ToolLengthChanged": "La tâche ne peut pas reprendre : l'outil T{0}, toujours dans la broche, a maintenant une correction de longueur de {1} mm, mais de {2} mm à l'arrêt de la tâche, donc chaque hauteur serait décalée de {3} mm. Activez la remesure de l'outil, ou refaites le zéro Z sur la pièce et lancez le fichier entier ou l'une de ses opérations."
+    "PositionUnknown": "La tâche ne peut pas reprendre à la ligne {0} : juste avant, la machine s'est déplacée vers un endroit que le programme ne nomme pas (en coordonnées machine, G53, ou vers la position de stationnement, G28), on ne sait donc pas où était l'outil. Lancez plutôt le fichier entier ou l'une de ses opérations.",
+    "HeightMapUnsupported": "La carte des hauteurs de la tâche ne peut pas être intégrée au programme : la ligne {0} change la position du programme sur la machine (G92, G10, une autre origine), se déplace avec une commande autre que G0 à G3 (un palpage, un cycle de perçage) ou usine là où la position de l'outil n'est pas connue (après G53, G28 ou un changement d'outil), ou bien le programme donne les centres d'arc en absolu (G90.1). Lancez plutôt le fichier entier.",
+    "HeightChanged": "La tâche ne peut pas reprendre : le zéro Z de la machine (Z {0}) n'est plus celui avec lequel la tâche s'est arrêtée (Z {1}), et le rétablir ferait perdre la longueur d'outil mesurée. Si une autre origine que celle du programme (G{2}) est active sur la machine, activez celle-ci et réessayez ; sinon, refaites le zéro Z sur la pièce et lancez le fichier entier ou l'une de ses opérations.",
+    "ToolLengthChanged": "La tâche ne peut pas reprendre : l'outil T{0}, toujours dans la broche, a maintenant une correction de longueur de {1} mm, mais de {2} mm à l'arrêt de la tâche, donc chaque hauteur serait décalée de {3} mm. Activez la remesure de l'outil, ou refaites le zéro Z sur la pièce et lancez le fichier entier ou l'une de ses opérations."
   },
   "Segment": {
     "NoTool": "Aucun outil"
@@ -68,7 +68,7 @@
     "LevelingPoints": "Le nivellement automatique nécessite de {0} à {1} points en X et en Y.",
     "NoBedCorner": "La configuration de la machine ne définit aucun coin du plateau (coordinate.anchor1_x/_y).",
     "NoHeadPosition": "La machine n'a pas indiqué où se trouve la tête.",
-    "NothingToProbe": "Le programme n'a aucun mouvement de coupe : il n'y a donc aucune zone à palper."
+    "NothingToProbe": "Le programme n'a aucun mouvement de coupe : il n'y a donc aucune zone à palper."
   },
   "Status": {
     "AbsoluteMode": "mode absolu",
@@ -118,7 +118,7 @@
   "Timelapse": {
     "NotConnected": "Le canal d'aperçu n'est pas connecté.",
     "NotOpen": "Aucun enregistrement n'est ouvert.",
-    "Preempted": "Un autre spectateur a pris le canal d'enregistrement de la machine ; rouvrez l'enregistrement pour continuer."
+    "Preempted": "Un autre spectateur a pris le canal d'enregistrement de la machine ; rouvrez l'enregistrement pour continuer."
   },
   "Tool": {
     "Laser": "le module laser",
@@ -126,13 +126,13 @@
     "Probe3D": "le palpeur 3D"
   },
   "Transfer": {
-    "Alarm": "Alarme pendant le transfert : {0}",
+    "Alarm": "Alarme pendant le transfert : {0}",
     "Cancelled": "La machine a annulé le transfert.",
     "ListTimeout": "La machine n'a pas listé {0} en {1:0} s.",
     "NoResponse": "Aucune réponse de la machine après {0} tentatives.",
     "PacketsSent": "paquet {0} sur {1} envoyé",
     "StoppedAsking": "La machine ne demande plus de données ({0}).",
-    "UploadAlarm": "Alarme pendant l'envoi : {0}",
+    "UploadAlarm": "Alarme pendant l'envoi : {0}",
     "UploadCancelled": "La machine a annulé l'envoi. Elle n'accepte des fichiers que lorsqu'elle ne bouge pas.",
     "WrongPacket": "La machine a demandé le paquet {0} sur {1}."
   }

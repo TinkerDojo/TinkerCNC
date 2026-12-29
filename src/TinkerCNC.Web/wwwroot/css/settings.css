@@ -1,0 +1,121 @@
+/* The settings (Components/Layout/SettingsDialog.razor and Settings/): what only they need. The shapes every page
+   shares are in app.css. */
+
+/* ---------- the dialog ----------
+   As high for every part, so that nothing jumps from one to the next: the title and the list of the parts stay, and
+   the part scrolls beside them. In a narrow window it takes all of it, and the list becomes one to choose from. */
+.mud-dialog.settings { width: calc(100% - 64px); max-width: 980px; height: min(720px, calc(100dvh - 64px)); max-height: none; overflow: hidden; }
+.settings .mud-dialog-title .mud-button-close { top: 3px; right: 12px; }
+.settings .mud-dialog-title .mud-button-close:focus-visible { outline-offset: -4px; }
+.settings .mud-dialog-content.settings-content { display: flex; flex: 1; min-height: 0; padding: 0; overflow: hidden; border-radius: 0; }
+.settings-frame { display: flex; flex: 1; min-width: 0; min-height: 0; border-top: 1px solid var(--mud-palette-lines-default); }
+.settings-parts.mud-list { flex: none; width: 236px; padding: 8px 10px 16px; overflow-y: auto; border-right: 1px solid var(--mud-palette-lines-default); }
+.settings-parts .mud-list-item { min-height: 36px; margin: 1px 0; padding: 4px 10px; border-radius: 9px; }
+.settings-parts .mud-list-item-icon { min-width: 0; margin-right: 12px; }
+.settings-parts .mud-list-item-icon .mud-icon-root { font-size: 1.25rem; }
+.settings-parts .mud-selected-item .settings-part-name { font-weight: 600; }
+.settings-parts .mud-list-item:focus-visible { outline: 2px solid var(--mud-palette-secondary); outline-offset: -2px; }
+.settings-part-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-size: .875rem; }
+.settings-switch { display: none; }
+.settings-page { flex: 1; min-width: 0; padding: 24px 36px 40px; overflow-y: auto; container: settings / inline-size; }
+.settings-page:focus-visible { outline: 2px solid var(--mud-palette-secondary); outline-offset: -3px; }
+@media (max-width: 699.98px) {
+    .mud-dialog.settings { width: 100%; max-width: none; height: 100dvh; border: 0; border-radius: 0; }
+    .settings-frame { flex-direction: column; }
+    .settings-parts.mud-list { display: none; }
+    .settings-switch { display: block; flex: none; padding: 14px 24px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+    /* It is chosen from, not typed into. */
+    .settings-switch input { caret-color: transparent; }
+    .settings-page { padding: 20px 24px 40px; }
+    /* The part's name stands in the list above it already. */
+    .settings-page .part-title { display: none; }
+    .settings-page .part-lead { margin-top: 0; }
+}
+
+/* ---------- a part: its head, groups under a heading, and rows ---------- */
+.part-head { margin-bottom: 16px; }
+.part-title { margin: 0; font-size: 1.2rem; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.part-lead { max-width: 82ch; text-wrap: pretty; margin: 4px 0 0; font-size: .875rem; line-height: 1.5; color: var(--mud-palette-text-secondary); }
+.set-group { margin-top: 32px; }
+.set-title { margin: 0 0 8px; font-size: .95rem; font-weight: 600; letter-spacing: -.005em; line-height: 1.5; }
+.set-row { display: flex; align-items: center; gap: 24px; min-height: 60px; padding: 10px 0; }
+label.set-row { cursor: pointer; }
+.set-row + .set-row { border-top: 1px solid var(--mud-palette-divider-light); }
+.set-words { flex: 1; min-width: 0; }
+.set-name { display: block; font-size: .875rem; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.set-help { display: block; margin: 0; font-size: .825rem; line-height: 1.5; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.set-control { display: flex; align-items: center; flex: 0 1 auto; justify-content: flex-end; }
+.set-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.set-below { margin-top: 12px; }
+.set-more { margin-top: 8px; }
+/* How something stands, in one line, with what can be done about it at the right. */
+.set-status { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; min-height: 56px; padding: 10px 14px; border-radius: var(--inner-radius); background: var(--well); }
+.set-status > .mud-icon-root { flex: none; color: var(--mud-palette-text-secondary); }
+.set-status.good > .mud-icon-root { color: var(--mud-palette-success); }
+.set-status > .set-words { flex: 1 1 220px; }
+.set-facts { margin-top: 16px; }
+/* A line under a part: where what was chosen is kept. */
+.set-note { max-width: 84ch; margin: 20px 0 0; font-size: .825rem; line-height: 1.5; color: var(--mud-palette-text-secondary); }
+/* A row whose words and control do not fit beside each other any more. */
+@container settings (max-width: 560px) {
+    .set-row:has(.mud-toggle-group) { flex-wrap: wrap; gap: 8px 24px; }
+    .set-row:has(.mud-toggle-group) > :is(.set-words, .set-control) { flex-basis: 100%; }
+    .set-row .mud-toggle-group { width: 100%; grid-template-columns: repeat(3, auto) !important; } /* a long word takes the room a short one leaves */
+    .set-row .mud-toggle-group .mud-toggle-item.mud-toggle-item-size-small { padding-inline: 4px; }
+    .set-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .set-facts dd + dt { margin-top: 10px; }
+}
+
+/* ---------- one of a few, each on a line of its own: the language ---------- */
+.choice-lines { margin: 0 -12px; }
+.mud-button-root.choice-line { min-height: 52px; padding: 6px 12px; text-align: left; border-radius: 10px; }
+.choice-line .mud-button-label { justify-content: space-between; gap: 12px; }
+.choice-line .mud-button-icon-end { flex: none; margin: 0; color: var(--mud-palette-secondary); }
+.choice-line.chosen { background: color-mix(in srgb, var(--mud-palette-secondary) 8%, transparent); }
+.choice-words { min-width: 0; }
+.choice-name { display: block; font-weight: 500; }
+.choice-about { display: block; font-size: .825rem; font-weight: 400; color: var(--mud-palette-text-secondary); }
+
+/* ---------- about ---------- */
+.about-text { max-width: 84ch; font-size: .875rem; line-height: 1.55; }
+.legal-links { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+
+/* ---------- with a finger ---------- */
+@media (pointer: coarse), (max-width: 599.98px) {
+    .settings-parts .mud-list-item { min-height: 42px; }
+    .legal-links { gap: 0; }
+    .legal-links a { padding: 9px 0; }
+}
+
+/* ---------- choosing a look ---------- */
+.look-mode.mud-toggle-group { min-width: 240px; }
+.look-mode .mud-toggle-item.mud-toggle-item-size-small { padding: 5px 12px; }
+.look-group, .look-group > * { width: 100%; }
+.look-group .mud-radio-group { width: 100%; }
+.look-cards { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 4px; }
+.look-card { position: relative; width: 100%; margin: 0; border: 1px solid var(--mud-palette-lines-default); border-radius: 12px; transition: border-color .12s; }
+.look-card:hover { border-color: var(--mud-palette-lines-inputs); }
+.look-card:has(:focus-visible) { outline: 2px solid var(--mud-palette-secondary); outline-offset: 2px; }
+.look-card.chosen { border-color: var(--mud-palette-secondary); box-shadow: 0 0 0 1px var(--mud-palette-secondary); }
+.look-card .mud-radio { display: block; height: 100%; margin: 0; padding: 8px 8px 14px; }
+/* The mark of the radio stands in the line of the name, at its right. */
+.look-card .mud-radio > .mud-icon-button { position: absolute; top: 118px; right: 8px; }
+.look-card .mud-radio > .mud-icon-button .mud-icon-root { font-size: 1.25rem; }
+.look-name { display: block; margin: 10px 32px 0 4px; font-size: .9rem; font-weight: 600; }
+.look-about { display: block; margin: 2px 4px 0; font-size: .775rem; line-height: 1.45; color: var(--mud-palette-text-secondary); }
+/* The look in small: bar, list of pages, a card with a title, a line, a field and a button. Its colours are the look's own. */
+.look-shot { display: grid; grid-template: 14px 1fr / 34px 1fr; height: 104px; border-radius: 8px; overflow: hidden; border: 1px solid var(--l); background: var(--g); }
+.look-shot-bar { grid-column: 1 / 3; display: flex; align-items: center; gap: 4px; padding: 0 6px; background: var(--b); border-bottom: 1px solid var(--l); }
+.look-shot-bar i { width: 6px; height: 6px; border-radius: 2px; background: var(--o); }
+.look-shot-bar b { width: 26px; height: 3px; border-radius: 2px; background: var(--bt); opacity: .8; }
+.look-shot-nav { display: flex; flex-direction: column; gap: 5px; padding: 8px 6px; background: var(--n); border-right: 1px solid var(--l); }
+.look-shot-nav i { height: 4px; border-radius: 2px; background: var(--nt); opacity: .55; }
+.look-shot-nav i.now { background: var(--na); opacity: 1; }
+.look-shot-desk { padding: 8px; min-width: 0; }
+.look-shot-card { display: flex; flex-direction: column; gap: 5px; height: 100%; padding: 8px; border-radius: 6px; background: var(--c); border: 1px solid var(--l); }
+.look-shot-card .t { width: 55%; height: 5px; border-radius: 2px; background: var(--t); }
+.look-shot-card .m { width: 80%; height: 3px; border-radius: 2px; background: var(--m); }
+.look-shot-card .f { height: 12px; border-radius: 3px; border: 1px solid var(--fl); }
+.look-shot-card .row-end { display: flex; align-items: center; gap: 5px; margin-top: auto; }
+.look-shot-card .a { width: 22px; height: 3px; border-radius: 2px; background: var(--a); }
+.look-shot-card .p { margin-left: auto; width: 30px; height: 11px; border-radius: 3px; background: var(--p); }

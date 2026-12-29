@@ -1,0 +1,15 @@
+@* The head of a part of the settings: its name and a line about it. *@
+<header class="part-head">
+    <h2 class="part-title">@Title</h2>
+    @if (Lead is not null)
+    {
+        <p class="part-lead">@Lead</p>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>One line: what the part is for.</summary>
+    [Parameter] public string? Lead { get; set; }
+}

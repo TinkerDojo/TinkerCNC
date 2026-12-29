@@ -1,0 +1,45 @@
+@* What the app is: its version and updates, its license, and where its data lies. *@
+@inject AppUpdates Updates
+@inject AppPaths Paths
+@inject AppInfo Info
+
+<PartHead Title="@T["Pages.About.Title"]" Lead="@Info.Copyright" />
+
+<SettingGroup Title="@T["Pages.About.Updates"]">
+    <UpdateStatus />
+    <dl class="facts set-facts">
+        <dt>@T["Pages.About.Feed"]</dt>
+        @if (Updates.Feed is { } feed)
+        {
+            <dd class="mono">@feed</dd>
+        }
+        else
+        {
+            <dd class="muted">@T["Pages.About.NotConfigured", "TinkerCNC:Updates:Url"]</dd>
+        }
+        <dt>@T["Pages.About.DataFolder"]</dt>
+        <dd class="mono">@Paths.DataDirectory</dd>
+    </dl>
+</SettingGroup>
+
+<SettingGroup Title="@T["Pages.About.License"]">
+    <p class="about-text">@T.Html("Pages.About.LicenseText", AppInfo.LicenseName, AppInfo.License)</p>
+    <dl class="facts set-facts">
+        <dt>@T["Pages.About.SourceCode"]</dt>
+        @if (Info.SourceUrl is { } source)
+        {
+            <dd><a href="@source" target="_blank" rel="noopener">@source</a></dd>
+        }
+        else
+        {
+            <dd class="muted">@T["Pages.About.NotConfigured", "TinkerCNC:SourceUrl"]</dd>
+        }
+        <dt>@T["Pages.About.Documents"]</dt>
+        <dd class="legal-links">
+            @foreach (var (file, title) in AppInfo.LegalFiles)
+            {
+                <a href="@($"legal/{file}")" target="_blank">@T[title]</a>
+            }
+        </dd>
+    </dl>
+</SettingGroup>

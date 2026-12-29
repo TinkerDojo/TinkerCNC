@@ -1,23 +1,22 @@
-@* The confirmations of this tab (Toasts), stacked at the bottom of the window; a click sends one away early. *@
-@inherits LiveComponent
+@* Shows the confirmations of this tab (Toasts) at the bottom of the window; a click sends one away early. *@
+@implements IDisposable
 @inject Toasts Toasts
-
-<div class="toasts" role="status" aria-live="polite">
-    @foreach (var toast in Toasts.Items)
-    {
-        <button class="toast" title="@T["Common.Dismiss"]" @onclick="() => Toasts.Dismiss(toast)" @key="toast.Id">
-            <Icon Name="check" Size="16" />
-            <span>@T[toast.Text]</span>
-        </button>
-    }
-</div>
+@inject ISnackbar Snackbar
 
 @code {
-    protected override void OnInitialized()
-    {
-        MinRenderInterval = TimeSpan.Zero;
-        Toasts.Changed += RequestRender;
-    }
+    protected override void OnInitialized() => Toasts.Said += Show;
 
-    protected override void OnDispose() => Toasts.Changed -= RequestRender;
+    // A confirmation can come from any thread; the controls are the page's.
+    private void Show(Text text) => _ = InvokeAsync(() => Snackbar.Add(T[text], Severity.Normal, options =>
+    {
+        options.Icon = Icons.Material.Outlined.Check;
+        options.CloseAfterNavigation = false;
+        options.OnClick = snackbar =>
+        {
+            Snackbar.Remove(snackbar);
+            return Task.CompletedTask;
+        };
+    }));
+
+    public void Dispose() => Toasts.Said -= Show;
 }

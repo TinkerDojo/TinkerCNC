@@ -1,4 +1,4 @@
-﻿<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
@@ -6,11 +6,19 @@
 </Router>
 
 @code {
+    [Inject] private Appearance Appearance { get; set; } = default!;
+
     /// <summary>The language chosen for this browser (code), null to follow <see cref="BrowserLanguage"/>.</summary>
     [Parameter] public string? Language { get; set; }
 
     [Parameter] public string? BrowserLanguage { get; set; }
 
-    protected override void OnInitialized() =>
+    /// <summary>The look and mode this browser keeps (<see cref="LookChoice.Kept"/>).</summary>
+    [Parameter] public string? Look { get; set; }
+
+    protected override void OnInitialized()
+    {
         T.Use(new LanguagePreference(UiLanguages.Find(Language), UiLanguages.Find(BrowserLanguage) ?? UiLanguages.English));
+        Appearance.Use(LookChoice.Parse(Look));
+    }
 }

@@ -7,43 +7,53 @@
 
 <PageTitle>@T["Setups.Page.PageTitle"]</PageTitle>
 
-<header class="page-head">
-    <div>
-        <h1>@T["Setups.Page.Title"]</h1>
-        <p class="muted">@T["Setups.Page.Intro"]</p>
-    </div>
-    <div class="head-actions">
-        <button class="btn btn-primary" @onclick="() => _adding = true"><Icon Name="plus" /> @T["Setups.NewSetup"]</button>
-    </div>
-</header>
-
 @{
     var entries = Entries;
-    var shown = SetupOrder.All[_sort].Apply(entries.Where(e => SetupSearch.Matches(e, _filter))).ToList();
+    var shown = SetupOrder.All[_sort].Apply(entries.Where(e => SetupSearch.Matches(e, Filter))).ToList();
     var machines = Machines.All;
 }
-<section class="card setup-area">
-    <div class="list-tools">
-        <input class="input list-search" type="search" placeholder="@T["Setups.List.Search"]" aria-label="@T["Setups.List.Search"]"
-               @bind="_filter" @bind:event="oninput" />
-        <label class="list-sort">
-            <span class="muted small">@T["Setups.List.Sort"]</span>
-            <select class="input" @bind="_sort">
-                @foreach (var (sort, order) in SetupOrder.All)
-                {
-                    <option value="@sort">@T[order.Label]</option>
-                }
-            </select>
-        </label>
-        <span class="muted small">@CountText(shown.Count, entries.Count)</span>
-        <span class="spacer"></span>
-        <label class="check small"><input type="checkbox" @bind="_showDeleted" @bind:after="Reload" /> @T["Setups.List.ShowDeleted"]</label>
-    </div>
+<div class="page">
+    <PageHead Title="@T["Setups.Page.Title"]" Lead="@T["Setups.Page.Intro"]">
+        <Actions>
+            @* While there is none, the button stands where the setups will be. *@
+            @if (entries.Count > 0)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add" OnClick="@(() => _adding = true)">@T["Setups.NewSetup"]</MudButton>
+            }
+        </Actions>
+    </PageHead>
 
-    <div class="setup-list">
-        @if (shown.Count == 0)
+    <section class="section setup-list" aria-label="@T["Setups.Page.Title"]">
+        @if (entries.Count > 0 || AnyDeleted)
         {
-            <p class="muted small pad">@(entries.Count == 0 ? T["Setups.List.Empty"] : T["Setups.List.NoMatch", _filter.Trim()])</p>
+            <div class="setup-tools">
+                @if (entries.Count > 0)
+                {
+                    <MudTextField T="string" @bind-Value="_filter" Immediate="true" Clearable="true" Placeholder="@T["Setups.List.Search"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search" Class="setup-search" aria-label="@T["Setups.List.Search"]" />
+                    <MudSelect T="SetupSort" @bind-Value="_sort" Label="@T["Setups.List.Sort"]" ToStringFunc="@(sort => T[SetupOrder.All[sort].Label])" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        @foreach (var (sort, order) in SetupOrder.All)
+                        {
+                            <MudSelectItem T="SetupSort" Value="sort">@T[order.Label]</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <span class="muted small nums" role="status">@CountText(shown.Count, entries.Count)</span>
+                }
+                @if (AnyDeleted)
+                {
+                    <MudSwitch T="bool" Value="_showDeleted" ValueChanged="ShowDeleted" Color="Color.Primary" Size="Size.Small" Class="setup-deleted-too">@T["Setups.List.ShowDeleted"]</MudSwitch>
+                }
+            </div>
+        }
+        @if (entries.Count == 0)
+        {
+            <Empty Icon="@AppIcons.Setup" Title="@T["Setups.List.Empty.Title"]" Text="@T["Setups.List.Empty"]" Class="setup-none">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Outlined.Add" OnClick="@(() => _adding = true)">@T["Setups.NewSetup"]</MudButton>
+            </Empty>
+        }
+        else if (shown.Count == 0)
+        {
+            <Empty Inline="true" Icon="@Icons.Material.Outlined.SearchOff" Text="@T["Setups.List.NoMatch", Filter.Trim()]" Class="setup-none" />
         }
         @foreach (var entry in shown)
         {
@@ -53,14 +63,14 @@
             }
             else
             {
-                <SetupRow Entry="entry" Filter="@_filter" @key="entry.Setup.Id"
+                <SetupRow Entry="entry" Filter="@Filter" @key="entry.Setup.Id"
                           LoadedOn="machines.Where(m => m.HasLoaded(entry.Setup)).Select(m => m.Name).ToList()" />
             }
         }
-    </div>
-</section>
+    </section>
 
-<p class="hint muted">@T.Html("Setups.Page.Storage", Library.Directory)</p>
+    <p class="setup-storage">@T.Html("Setups.Page.Storage", Library.Directory)</p>
+</div>
 
 @if (_adding)
 {
@@ -71,10 +81,17 @@
     private IReadOnlyList<SetupEntry>? _entries;
     private bool _adding;
     private bool _showDeleted;
-    private string _filter = "";
+    private bool? _anyDeleted;
+    private string? _filter;
     private SetupSort _sort;
 
     private IReadOnlyList<SetupEntry> Entries => _entries ??= Library.List(_showDeleted);
+
+    /// <summary>Whether there is a deleted setup to show: without one there is nothing to switch.</summary>
+    private bool AnyDeleted => _showDeleted || (_anyDeleted ??= Library.List(includeDeleted: true).Any(e => e.Setup.IsDeleted));
+
+    /// <summary>What is searched for; the cleared field hands over null.</summary>
+    private string Filter => _filter ?? "";
 
     protected override void OnInitialized()
     {
@@ -96,7 +113,13 @@
     /// <summary>Lists again on the next render: the library changed (here, in another window or on a machine's page).</summary>
     private void Reload()
     {
-        _entries = null;
+        (_entries, _anyDeleted) = (null, null);
         RequestRender();
+    }
+
+    private void ShowDeleted(bool show)
+    {
+        _showDeleted = show;
+        Reload();
     }
 }

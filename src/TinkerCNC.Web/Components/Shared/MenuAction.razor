@@ -1,0 +1,23 @@
+@* An entry of a menu. The menu closes at the click and the step runs after it. MudBlazor closes a menu only when the
+   step of its entry has ended, so a step that takes a while (or opens a dialog) would leave the open menu standing
+   over the page until then. *@
+<MudMenuItem Icon="@Icon" IconColor="@IconColor" Disabled="@Disabled" Class="@Class" OnClick="Start">@ChildContent</MudMenuItem>
+
+@code {
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public Color IconColor { get; set; } = Color.Inherit;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // Not waited for: the click is over at once, and with it the menu.
+    private void Start() => _ = Run();
+
+    // What the step throws still reaches the page's error handling, although nobody waits for it.
+    private async Task Run()
+    {
+        try { await OnClick.InvokeAsync(); }
+        catch (Exception problem) { await DispatchExceptionAsync(problem); }
+    }
+}

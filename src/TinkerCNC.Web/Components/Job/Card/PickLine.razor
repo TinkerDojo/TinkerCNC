@@ -1,0 +1,24 @@
+@* One line of a list to choose from. The whole line is the button; its end says what pressing it does. *@
+
+<MudButton Variant="Variant.Text" FullWidth="true" Class="@($"pick-line {(Active ? "active" : null)} {(Working ? "working" : null)}")" Disabled="@Disabled" OnClick="OnClick"
+           title="@Hint" aria-current="@(Active ? "true" : null)">
+    <span class="pick-main">@ChildContent</span>
+    <span class="pick-end">@End</span>
+</MudButton>
+
+@code {
+    /// <summary>It is the one that is loaded.</summary>
+    [Parameter] public bool Active { get; set; }
+
+    /// <summary>What was asked of it goes on: it cannot be pressed, and does not step back as the others do.</summary>
+    [Parameter] public bool Working { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    /// <summary>What it is.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public RenderFragment? End { get; set; }
+}

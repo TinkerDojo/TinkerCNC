@@ -58,7 +58,8 @@ class ZoomView {
     // ---------- input ----------
 
     onWheel(e) {
-        if (!this.hasImage()) return;
+        // the whole picture is shown and the wheel turns away from it: the page scrolls on
+        if (!this.hasImage() || (this.zoom <= MIN_ZOOM && e.deltaY > 0)) return;
         e.preventDefault();
         const p = this.local(e);
         this.zoomAt(this.zoom * Math.pow(WHEEL_STEP, -e.deltaY), p.x, p.y);

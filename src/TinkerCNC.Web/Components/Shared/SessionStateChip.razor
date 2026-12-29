@@ -1,27 +1,18 @@
-<span class="chip @Look.Chip" title="@(Session.Error is { } error ? T[error] : null)">
-    @if (Look.Spinner)
-    {
-        <span class="spinner"></span>
-    }
-    else
-    {
-        <span class="dot @Look.Dot"></span>
-    }
-    @T[Look.Label(Session)]
-</span>
+@* Whether the dashboard is connected to a machine, and since when. *@
+<Pill Color="@Now.Color" Dot="true" Busy="@Now.Busy" title="@(Session.Error is { } error ? T[error] : null)">@T[Now.Label(Session)]</Pill>
 
 @code {
     [Parameter, EditorRequired] public MachineSession Session { get; set; } = default!;
 
-    private sealed record Appearance(string Chip, string Dot, bool Spinner, Func<MachineSession, Text> Label);
+    private sealed record Shown(Color Color, bool Busy, Func<MachineSession, Text> Label);
 
-    private static readonly IReadOnlyDictionary<SessionState, Appearance> Looks = new Dictionary<SessionState, Appearance>
+    private static readonly IReadOnlyDictionary<SessionState, Shown> Looks = new Dictionary<SessionState, Shown>
     {
-        [SessionState.Connected] = new("chip-accent", "dot-on", false, s => Texts.Of("Shared.Session.ConnectedSince", TimeFormat.Ago(s.ConnectedSinceUtc))),
-        [SessionState.Connecting] = new("chip-warn", "", true, _ => Texts.Of("Shared.Session.Connecting")),
-        [SessionState.Failed] = new("chip-err", "dot-err", false, s => s.Error ?? Texts.Of("Shared.Session.Failed")),
-        [SessionState.Disconnected] = new("chip-dim", "dot-off", false, _ => Texts.Of("Shared.Session.NotConnected")),
+        [SessionState.Connected] = new(Color.Success, false, s => Texts.Of("Shared.Session.ConnectedSince", TimeFormat.Ago(s.ConnectedSinceUtc))),
+        [SessionState.Connecting] = new(Color.Warning, true, _ => Texts.Of("Shared.Session.Connecting")),
+        [SessionState.Failed] = new(Color.Error, false, s => s.Error ?? Texts.Of("Shared.Session.Failed")),
+        [SessionState.Disconnected] = new(Color.Default, false, _ => Texts.Of("Shared.Session.NotConnected")),
     };
 
-    private Appearance Look => Looks[Session.State];
+    private Shown Now => Looks[Session.State];
 }

@@ -1,0 +1,17 @@
+@* The addresses the settings had while they were pages of their own: they open the settings at that part, over the
+   list of machines. *@
+@page "/settings"
+@page "/settings/{Part}"
+@inject Frame Frame
+@inject NavigationManager Navigation
+
+@code {
+    [Parameter] public string? Part { get; set; }
+
+    protected override void OnInitialized()
+    {
+        // After the move, not before it: going to another page closes every open dialog.
+        Frame.OpenSettingsOnArrival(Part);
+        Navigation.NavigateTo("", replace: true);
+    }
+}

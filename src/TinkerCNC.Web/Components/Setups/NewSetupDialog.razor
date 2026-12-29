@@ -3,15 +3,13 @@
 @inject SetupLibrary Library
 @inject Toasts Toasts
 
-<Dialog Title="@T["Setups.NewSetup"]" Icon="library" OnClose="OnClose">
-    <SetupNameForm SaveLabel="@(Texts.Of("Setups.Create"))" Save="Create" OnSaved="CreatedAsync" OnCancel="OnClose">
-        <div class="field">
-            <span>@T["Setups.Files"]</span>
-            <ChosenFilesList Files="_files" OnChanged="files => _files = files" />
-        </div>
-    </SetupNameForm>
-    <p class="hint muted">@T["Setups.New.Hint"]</p>
-</Dialog>
+<SetupNameDialog Title="@T["Setups.NewSetup"]" Icon="library" SaveLabel="@(Texts.Of("Setups.Create"))" Save="Create" OnSaved="CreatedAsync" OnClose="OnClose">
+    <div class="setup-form-files">
+        <h3 class="setup-form-name">@T["Setups.Files"]</h3>
+        <ChosenFilesList Files="_files" OnChanged="files => _files = files" />
+    </div>
+    <p class="muted small">@T["Setups.New.Hint"]</p>
+</SetupNameDialog>
 
 @code {
     private IReadOnlyList<ChosenFile> _files = [];
@@ -21,10 +19,18 @@
     [Parameter] public EventCallback<Setup> OnCreated { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>
+    /// Pressed again after a file could not be stored, it goes on with the setup made the first time, instead of
+    /// finding the name taken by it.
+    /// </summary>
     private void Create(string name, string notes)
     {
-        _created = Library.Create(name, notes, new JobStartOptions());
-        foreach (var file in _files) Library.AddFile(_created.Id, file.Name, file.Content);
+        _created = _created is { } made ? Library.Edit(made.Id, name, notes) : Library.Create(name, notes, new JobStartOptions());
+        while (_files.FirstOrDefault() is { } file)
+        {
+            Library.AddFile(_created.Id, file.Name, file.Content);
+            _files = _files.Skip(1).ToList();
+        }
     }
 
     private async Task CreatedAsync(string name)

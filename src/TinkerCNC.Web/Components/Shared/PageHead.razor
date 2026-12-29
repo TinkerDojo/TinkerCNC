@@ -1,0 +1,40 @@
+@* The head of a page: where one is, a line about it, and at the right what can be done to all of it. A page that
+   lies under another (a machine, a setup) has the way back in front of its title. *@
+<header class="page-head">
+    @if (BackHref is not null)
+    {
+        <MudTooltip Text="@BackLabel">
+            <MudIconButton Icon="@Icons.Material.Outlined.ArrowBack" Href="@BackHref" Class="page-back" aria-label="@BackLabel" />
+        </MudTooltip>
+    }
+    <div class="page-head-words">
+        <h1 class="page-title" tabindex="-1">@Title</h1>
+        @if (Lead is not null)
+        {
+            <p class="page-lead">@Lead</p>
+        }
+        @ChildContent
+    </div>
+    @if (Actions is not null)
+    {
+        <div class="page-actions">@Actions</div>
+    }
+</header>
+
+@code {
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>One line under the title: what the page is for.</summary>
+    [Parameter] public string? Lead { get; set; }
+
+    /// <summary>Where the arrow in front of the title leads, with what it says (<see cref="BackLabel"/>).</summary>
+    [Parameter] public string? BackHref { get; set; }
+
+    [Parameter] public string? BackLabel { get; set; }
+
+    /// <summary>What can be done to the whole page, at the right: the one main button and what stands beside it.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    /// <summary>What stands under the title and its line (a row of facts about the thing the page shows).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

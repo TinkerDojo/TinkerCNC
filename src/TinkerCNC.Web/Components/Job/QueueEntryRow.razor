@@ -1,108 +1,110 @@
 @* One queue entry: what runs, how often, its state, and what can be done with it. *@
 @using TinkerCNC.Queue
+@using TinkerCNC.Web.Components.Job.Queue
 @inherits JobControlComponent
 
-@{ var e = Item.Entry; }
-<li class="queue-row @e.State.ToString().ToLowerInvariant()">
-    <span class="queue-pos muted">@(Index + 1)</span>
-    <div class="queue-text">
-        <div class="queue-title">
-            @if (Item.SetupName is { } setupName)
-            {
-                <b>@setupName</b>
-            }
+@{
+    var e = Item.Entry;
+    var look = Looks.First(l => l.Applies(this)).Look;
+}
+<li class="@($"queue-row {look.Css}")">
+    <span class="queue-pos nums">@(Index + 1)</span>
+    <div class="queue-words">
+        <div class="queue-file">
             <span class="mono">@Item.FileName</span>
-            @if (e.Repeat > 1)
-            {
-                <span class="tag" title="@T["Job.QueueEntry.Runs.Title"]">@T.Count("Job.QueueEntry.Runs", e.Repeat, e.Done)</span>
-            }
-            @if (e.IsQueuedCopy)
-            {
-                <span class="tag" title="@T["Job.QueueEntry.Copy.Title"]">@T["Job.QueueEntry.Copy"]</span>
-            }
             @if (Item.FileMissing)
             {
-                <span class="tag tag-err">@T["Job.FileMissing"]</span>
-            }
-            @if (e.State == QueueEntryState.Running)
-            {
-                <span class="tag tag-accent">@T["Job.QueueEntry.OnMachine"]</span>
+                <Pill Color="Color.Error"><Icon Name="alert" Size="12" /> @T["Job.FileMissing"]</Pill>
             }
             @if (e.RestartSegment is { } from && Operation(from) is { } op && e.State != QueueEntryState.Failed)
             {
-                <span class="tag tag-warn" title="@T["Job.QueueEntry.From.Title"]">@T["Job.QueueEntry.From", op.DisplayLabel]</span>
+                <Pill Color="Color.Warning" title="@T["Job.QueueEntry.From.Title"]">@T["Job.QueueEntry.From", op.DisplayLabel]</Pill>
             }
         </div>
-        @if (e.State == QueueEntryState.Failed)
-        {
-            <div class="hint err">@T[Item.Error]</div>
-        }
+        <div class="queue-facts">
+            @if (Item.SetupName is { } setupName)
+            {
+                <span><a href="@SetupLinks.Of(e.SetupId!.Value)">@setupName</a></span>
+            }
+            @if (e.IsQueuedCopy)
+            {
+                <span title="@T["Job.QueueEntry.Copy.Title"]">@T["Job.QueueEntry.Copy"]</span>
+            }
+            @if (e.Repeat > 1 && (e.Done > 0 || e.State == QueueEntryState.Failed))
+            {
+                <span>@T.Count("Job.QueueEntry.Runs", e.Repeat, e.Done)</span>
+            }
+        </div>
     </div>
-    <div class="queue-actions" @onclick:stopPropagation="true">
-        @if (e.State == QueueEntryState.Failed)
-        {
-            <label class="inline-field">@T["Job.QueueEntry.RetryFrom"]
-                @if (_operations is null)
-                {
-                    <span class="spinner" role="status"></span>
-                }
-                <select class="input" @bind="_from">
-                    <option value="0">@T["Job.QueueEntry.RetryFrom.Beginning"]</option>
-                    @foreach (var segment in Operations.Skip(1))
-                    {
-                        <option value="@segment.Index">@(e.RestartSegment == segment.Index ? T["Job.QueueEntry.RetryFrom.Interrupted", segment.DisplayLabel] : T[segment.DisplayLabel])</option>
-                    }
-                </select>
-            </label>
-            <button class="btn btn-sm btn-primary" title="@T["Job.QueueEntry.Retry.Title"]" @onclick="() => _runner.Run(() => Queue.Retry(e.Id, _from))">
-                <Icon Name="refresh" /> @T["Common.Retry"]
-            </button>
-        }
+    <div class="queue-state"><Pill Color="look.Color" Busy="look.Busy">@T[look.Label]</Pill></div>
+    <div class="queue-runs">
         @if (e.State is QueueEntryState.Pending or QueueEntryState.Running)
         {
             @* The running entry too: more runs of the job on the machine follow it, each waiting for the go. *@
-            <label class="inline-field" title="@(e.State == QueueEntryState.Running ? T["Job.QueueEntry.Repeat.RunningTitle"] : T["Job.QueueEntry.Repeat.Title"])">×
-                @* The key changes with every entry made: the field is written anew, so it never keeps a number that was not taken. *@
-                <input @key="_repeatEntries" class="input mono" type="number" min="@LeastRepeat(e)" max="@JobQueue.MaxRepeat" value="@e.Repeat"
-                       @onchange="ev => SetRepeat(e, (string?)ev.Value)" />
-            </label>
+            <MudTooltip Text="@(e.State == QueueEntryState.Running ? T["Job.QueueEntry.Repeat.RunningTitle"] : T["Job.QueueEntry.Repeat.Title"])">
+                <NumberField Value="_runs" ValueChanged="@((int runs) => SetRepeat(e, runs))" Step="1" Min="@LeastRepeat(e)" Max="JobQueue.MaxRepeat"
+                             Spin="true" Before="×" AriaLabel="@T["Job.QueueEntry.Repeat.Title"]" />
+            </MudTooltip>
         }
-        @if (e.State == QueueEntryState.Pending)
+    </div>
+    <div class="queue-do">
+        @if (e.State == QueueEntryState.Pending && Count > 1)
         {
-            <button class="btn btn-sm btn-icon" disabled="@(Index == 0)" title="@T["Job.QueueEntry.Earlier"]" @onclick="() => _runner.Run(() => Queue.Move(e.Id, -1))"><Icon Name="up" /></button>
-            <button class="btn btn-sm btn-icon" disabled="@(Index == Count - 1)" title="@T["Job.QueueEntry.Later"]" @onclick="() => _runner.Run(() => Queue.Move(e.Id, 1))"><Icon Name="down" /></button>
-        }
-        @if (e.IsQueuedCopy && e.SetupId is not null && e.State != QueueEntryState.Running)
-        {
-            <button class="btn btn-sm btn-ghost" title="@T["Job.QueueEntry.Keep.Title"]" @onclick="Keep">
-                <Icon Name="save" /> @T["Job.QueueEntry.Keep"]
-            </button>
+            <MudTooltip Text="@T["Job.QueueEntry.Earlier"]">
+                <MudIconButton Icon="@AppIcons.Named("up")" Size="Size.Small" Disabled="@(Index == 0)" OnClick="@(() => _runner.Run(() => Queue.Move(e.Id, -1)))" aria-label="@T["Job.QueueEntry.Earlier"]" />
+            </MudTooltip>
+            <MudTooltip Text="@T["Job.QueueEntry.Later"]">
+                <MudIconButton Icon="@AppIcons.Named("down")" Size="Size.Small" Disabled="@(Index == Count - 1)" OnClick="@(() => _runner.Run(() => Queue.Move(e.Id, 1)))" aria-label="@T["Job.QueueEntry.Later"]" />
+            </MudTooltip>
         }
         @if (e.State != QueueEntryState.Running)
         {
-            <button class="btn btn-sm btn-icon" title="@T["Job.QueueEntry.Remove.Title"]" @onclick="() => _runner.Run(() => Queue.Remove(e.Id))"><Icon Name="x" /></button>
+            <MoreMenu What="@Item.FileName">
+                @if (e.IsQueuedCopy && e.SetupId is not null)
+                {
+                    <MenuAction Icon="@Icons.Material.Outlined.Save" OnClick="Keep">@T["Job.QueueEntry.Keep"]</MenuAction>
+                }
+                <MenuAction Icon="@Icons.Material.Outlined.Close" OnClick="@(() => _runner.Run(() => Queue.Remove(e.Id)))">@T["Job.QueueEntry.Remove.Title"]</MenuAction>
+            </MoreMenu>
         }
     </div>
+    @if (e.State == QueueEntryState.Failed)
+    {
+        <QueueRetry Why="@T[Item.Error]" Operations="_operations" Interrupted="e.RestartSegment" @bind-From="_from" OnRetry="@(() => _runner.Run(() => Queue.Retry(e.Id, _from)))" />
+    }
     @if (_runner.Error is { } error)
     {
-        <p class="hint err queue-error">@T[error]</p>
+        <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(_ => _runner.Clear())" Class="queue-error">@T[error]</MudAlert>
     }
 </li>
 
 @code {
+    private sealed record Look(Color Color, bool Busy, Text Label, string? Css = null);
+
+    // First matching rule wins.
+    private static readonly (Func<QueueEntryRow, bool> Applies, Look Look)[] Looks =
+    [
+        (r => r.Item.Entry.State == QueueEntryState.Failed, new(Color.Error, false, Texts.Of("Job.QueueEntry.State.Failed"), "failed")),
+        (r => r.Item.Entry.State == QueueEntryState.Pending, new(Color.Default, false, Texts.Of("Job.QueueEntry.State.Waiting"))),
+        (r => r.Queue.WaitingForGo, new(Color.Warning, false, Texts.Of("Job.State.WaitingForGo"), "now")),
+        (r => r.Playing, new(Color.Info, true, Texts.Of("Job.State.Running"), "now")),
+        (_ => true, new(Color.Info, true, Texts.Of("Job.State.Starting"), "now")),
+    ];
+
     private readonly ActionRunner _runner = new();
     private IReadOnlyList<ToolSegment>? _operations;
     private int _from;
 
     [Inject] private Toasts Toasts { get; set; } = default!;
 
-    private int _repeatEntries;
+    private int _runs;  // as typed: outside the limits it stays in the field, which says so, and the queue keeps its own
+    private int _repeat; // the queue's
 
-    /// <summary>Takes the number of runs typed; anything that is no whole number leaves it as it is.</summary>
-    private void SetRepeat(QueueEntry entry, string? typed)
+    private void SetRepeat(QueueEntry entry, int runs)
     {
-        _repeatEntries++;
-        _runner.Run(() => Queue.SetRepeat(entry.Id, int.TryParse(typed, NumberStyles.Integer, CultureInfo.InvariantCulture, out var runs) ? runs : entry.Repeat));
+        _runs = runs;
+        if (runs < LeastRepeat(entry) || runs > JobQueue.MaxRepeat) return;
+        if (!_runner.Run(() => Queue.SetRepeat(entry.Id, runs))) _runs = entry.Repeat;
     }
 
     private void Keep()
@@ -135,6 +137,7 @@
     protected override void OnParametersSet()
     {
         base.OnParametersSet();
+        if (_repeat != Item.Entry.Repeat) _runs = _repeat = Item.Entry.Repeat;
         var now = (Item.Entry.State, Item.Entry.RestartSegment);
         if (_seen != now)
         {

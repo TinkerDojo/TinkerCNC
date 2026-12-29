@@ -1,17 +1,14 @@
 @* A deleted setup in the list of setups: when it went, and bringing it back or removing it for good. *@
 
 @{ var s = Entry.Setup; }
-<div class="setup-row deleted">
-    <span class="setup-info">
-        <span class="setup-title">
-            <Icon Name="library" Size="16" />
+<div class="setup-line deleted">
+    <div class="setup-sum">
+        <span class="setup-name">
             <a href="@SetupLinks.Of(s.Id)">@s.Name</a>
-            <span class="tag">@T["Setups.Item.Deleted", SetupTexts.Local(T, s.DeletedUtc!.Value)]</span>
+            <Pill><Icon Name="trash" Size="12" /> @T["Setups.Item.Deleted", SetupTexts.Local(T, s.DeletedUtc!.Value)]</Pill>
         </span>
-        <span class="setup-meta">
-            <span>@T.Count("Setups.Item.FileCount", Entry.Files.Count)</span>
-        </span>
-    </span>
+        <span class="setup-facts"><span>@T.Count("Setups.Item.FileCount", SetupSearch.FilesOf(Entry).Count())</span></span>
+    </div>
     <SetupRestore Setup="s" />
 </div>
 

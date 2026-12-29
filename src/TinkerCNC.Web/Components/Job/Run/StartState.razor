@@ -1,0 +1,28 @@
+@* Whether the job can start: ready, or the reason why not, which is what matters most while Start is off. *@
+@if (Why is null)
+{
+    <div class="start-state ready"><MudIcon Icon="@Icons.Material.Outlined.CheckCircle" Size="Size.Small" aria-hidden="true" /> <span>@T["Job.Start.Ready"]</span></div>
+}
+else if (Busy)
+{
+    <div class="start-state"><MudProgressCircular Indeterminate="true" Class="busy-ring" aria-hidden="true" /> <span>@T[Why]</span></div>
+}
+else if (Short)
+{
+    <div class="start-state blocked"><MudIcon Icon="@AppIcons.Alarm" Size="Size.Small" aria-hidden="true" /> <span>@T[Why]</span></div>
+}
+else
+{
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true">@T[Why]</MudAlert>
+}
+
+@code {
+    /// <summary>Why the job cannot start; null when it can.</summary>
+    [Parameter, EditorRequired] public Text? Why { get; set; }
+
+    /// <summary>It cannot start only because something is at work, which will pass.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>In a line, for the bar at the window's edge.</summary>
+    [Parameter] public bool Short { get; set; }
+}

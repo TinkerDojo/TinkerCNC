@@ -9,16 +9,30 @@ The machines page merges two sources into one list:
 
 - **live UDP discovery** on port 3333, with an online/busy indicator (a machine that stops announcing itself goes
   offline after 10 s);
-- **machines added by address** (`ip` or `ip:port`), stored in `machines.json` in the data folder. "Query" sends the
-  unicast `QUERY` probe to that address and fills in the name the machine answers with.
+- **machines added by address** (`ip` or `ip:port`) in the **Add machine** dialog, stored in `machines.json` in the
+  data folder. **Check** sends the unicast `QUERY` probe to that address and fills in the name the machine answers
+  with.
 
 A machine first added by address that later announces itself by name is merged into one entry. Each machine has one
 connection shared by every browser tab that opens it.
 
+Each machine is a card: its name and address, whether it is online, busy or connected here, and **Connect** (or
+**Open** and **Disconnect**) with **Camera only** beside it; a machine added by address is removed in the card's ⋯
+menu. A chip under the title says that the network is being searched, and an alert says why when it cannot be. From
+four machines on, a filter by name or address and the choice All / Online appear above the cards.
+
 ## Dashboard
 
+A machine's page holds the live camera and the toolpath side by side, the Job card and the queue below them, and
+three panels that open from the top bar at the right edge: **Controls**, **Console** and **G-code**. In a wide
+window (from 1536 px) an open panel stands beside the page, otherwise it lies over it; the one that was open is
+open again when the page is. The list of pages at the left (Machines, Setups, the connected machines with their
+state) folds to icons. The Controls panel holds Machine control, Positions, Jog, Go to, Machine view and Air, in
+that order. The parts in detail:
+
+- **Machine control** (stays in view while the panel scrolls): Hold, Resume, Home (`$H`), Unlock (`$X`) and Reset
+  (Ctrl-X).
 - **Positions**: work and machine positions (X/Y/Z/A) plus every other status field the machine reports.
-- **Controls**: Hold, Resume, Home (`$H`), Unlock (`$X`) and Reset (Ctrl-X).
 - **Jog**: `G91 G0 …` followed by `G90`, in selectable steps.
 - **Go to**: typed X/Y/Z (work or machine coordinates), or click a point in the top view. Values outside the
   machine's travel are refused. Moves are rapids in machine coordinates (`G53 G0`): up to the clearance height
@@ -31,7 +45,7 @@ connection shared by every browser tab that opens it.
   Autodesk Fusion: the middle button drags the view, Shift + middle button orbits (sideways turns about the
   vertical, up and down tilts, never past the poles) about the point under the cursor, the wheel zooms towards the
   cursor. The left button orbits too; on a touch screen one finger orbits, two fingers drag and pinch.
-- **Toolpath**: the chosen program's toolpath in 3D, coloured by tool, in the machine's space: once the travel and
+- **Toolpath** (the card beside the camera): the chosen program's toolpath in 3D, coloured by tool, in the machine's space: once the travel and
   the work origin are known, the machine (travel, bed or its model, clearance plane) is drawn around it and the
   toolpath and the tool sit at the work origin, where the program really cuts. Heights are those of the tool's tip:
   the firmware reports `WPos = MPos − work offset − tool length offset` (the offset is the second value of the
@@ -57,7 +71,8 @@ connection shared by every browser tab that opens it.
   early and still returns and resumes. A machine whose pause routine could move the head (`after_suspend_gcode` in
   its config) is not paused for it. The sequence runs on the server, so it completes even if the page is closed;
   disconnecting stops it and waits up to 30 s for the head to return.
-- **Console** with history, and an **alarm banner** with Unlock and Reset.
+- **Console** (a panel of its own) with history; it follows the newest line while one is at its end.
+- An **alarm** is a red notice at the top of the machine's page, with Unlock and Reset in it.
 
 ## Start a job
 
@@ -115,8 +130,8 @@ match. **New setup** creates one with the default options and, optionally, its f
 - **Files**: each file with its size, when it was last changed and how often it was started (counted once the
   machine reports it playing). With a machine connected (with several, a list chooses which one), **Open** makes a
   file that machine's program and goes to its Job card, **Queue** adds one run to the end of its queue, and
-  **Queue all files** adds every file with the number of runs typed. The two icons replace a file's G-code (the
-  options stay, the previous copy is deleted) and delete it; **Add files…** adds more;
+  **Queue all files** adds every file with the number of runs typed. A file's ⋯ menu replaces its G-code (the
+  options stay, the previous copy is deleted) and deletes it (asked once more in the row); **Add files…** adds more;
 - **Start options**: every option with its values, in words. They are edited on a machine's Job card, where the
   program and the machine's own job modes are in view; **Edit on …** opens the file started last there.
 
@@ -191,8 +206,8 @@ The queue stops when a job fails: an alarm, Stop (also **Stop queue**, which sto
 with a second click), a start the machine refused, the connection lost, or a job that ended before its last
 operation. The entry stays, marked failed with the reason, with **Retry** from the beginning or from a tool operation
 (the interrupted one is preselected; the retry uploads the trimmed copy described under **Start from**) and
-**Remove**; **Start queue** then goes on. Finished entries drop off and count towards "n of m jobs done"; the ×
-button clears the queue and the count. A failed entry does not stay failed when its piece gets finished after all:
+**Remove**; **Start queue** then goes on. Finished entries drop off and count towards "n of m jobs done";
+**Clear** in the queue's ⋯ menu (confirmed with a second click) clears the queue and the count. A failed entry does not stay failed when its piece gets finished after all:
 when the connection comes back and the machine is still running the entry's job, the entry is the running one
 again and counts once the job has finished (the queue stays stopped until started again); and a resume at the line,
 or a start from a later tool, of the entry's file from the Job card is that entry's run. A job counts as finished
@@ -278,11 +293,12 @@ to be homed first. Started, the resume is the queue's first entry like any job; 
 file. **Dismiss** forgets the stopped job.
 
 ## Live camera
-## Live camera
 
 One upstream connection per machine is shared by every browser tab and served to the page as MJPEG
 (`/video/live-<ip>/stream`). Recordings are written to `recordings/*.mp4` in the data folder as H.264 video that
-every player and browser opens; the links on the camera card play them in a new tab. Snapshots are saved as `.jpg`.
+every player and browser opens. Snapshots are saved as `.jpg`. **Recordings** on the camera card lists what is in
+that folder (recordings, snapshots and the time-lapses of jobs, of all machines) with date and size, plays or shows
+each one and downloads it.
 
 The video is encoded by TinkerCNC itself, without ffmpeg or other native codecs: Constrained Baseline H.264 with a
 fixed quality (QP 26 for P pictures, 24 for I pictures), a keyframe every 30 pictures, and P pictures that copy
@@ -298,9 +314,10 @@ camera card.
 
 ## Time-lapse
 
-Settings → Time-lapse plays a recording stored on the machine, by path, with pause, resume and seek. Time-lapses
-of jobs started here are recorded from the camera into the recordings folder (see [Start a job](#start-a-job)) and
-open in the browser like any recording.
+The **Recordings** dialog of the camera card has a second part, **On the machine**, which plays a recording stored
+on the machine, by path, with pause, resume and seek (the address `/settings/timelapse`, where this was a page of
+its own, opens it). Time-lapses of jobs started here are recorded from the camera into the recordings folder (see
+[Start a job](#start-a-job)) and are listed in the dialog's first part like any recording.
 
 ## Job file cache
 
@@ -325,7 +342,7 @@ Works on any job, including one started on the machine itself. When the status r
    A job started here with probing (XYZ corner, scan margin, Z probe or auto leveling) has a striped **Probing** part
    before the program, included in the total and the remaining time.
 
-The G-code panel in the right tool bar follows the line being executed; clicking a timeline segment opens it at that
+The G-code panel (opened from the top bar) follows the line being executed; clicking a timeline segment opens it at that
 operation. A program chosen to start is shown the same way before it runs.
 
 ## Tool-change times
@@ -343,7 +360,7 @@ estimate on the timeline (stopwatch icon). This happens whether or not the dashb
 
 ## Notifications
 
-The bell in the right tool bar (red badge for open ones) collects manual tool changes to confirm (sends `M490.2`),
+The bell in the top bar (on every page, with a badge for open ones) collects manual tool changes to confirm (sends `M490.2`),
 alarms, and the queue's messages: a job waiting for the go (with **Resume**), the queue stopped with the reason, and
 the queue finished; whether or not the dashboard is open.
 
@@ -380,16 +397,22 @@ another computer, the setting explains that it is unavailable.
 
 ## Appearance
 
-The dashboard has two themes. **Light** is blue on beige, with orange for what matters now (the primary button,
-what is loaded or connected, the time that is left); what stands on orange is beige. **Dark** is beige on blue
-and nothing else: there the primary button and the marks are beige. Orange and blue are never put together: the
-navigation, the tool rail and what stands behind pictures and code (camera, 3D views, console, G-code) are blue
-in both themes and carry only beige and sand. The theme follows the system's setting; **Settings → Appearance**
-picks light or dark for this browser instead (kept in the browser's local storage, key `tinkercnc.theme`). Green,
-amber and red say what state the machine is in; red is a tint with a line or, for an alarm, an area with white on
-it. The typeface is Outfit, shipped with the app (`wwwroot/fonts`, SIL Open Font License), so nothing is
-loaded from the internet. All colours are variables at the top of `wwwroot/app.css`; the 3D views (`wwwroot/js`)
-and the tool colours (`ToolPalette`) name theirs to match.
+**Settings → Appearance** offers five looks, each in light and dark: **Indigo** (the one a new browser starts
+with), **Studio**, **Primer**, **Sage** and **Ember**. A look is a set of colours for the same shapes: the ground,
+the cards, the list of pages, one accent for the main button and for what is chosen, and the colours of the states.
+Light or dark follows the system's setting unless one of the two is chosen. The choice belongs to the browser: it
+is kept in a cookie (`TinkerCNC.Look`, for five years), so the server draws the page in the right colours from the
+first byte and nothing flashes; a browser that chose light or dark in a version before the looks keeps that choice.
+
+What stands behind pictures and code (camera, 3D views, timeline, console, G-code) is dark in every look and in
+both modes, and takes its colours from the look as well. Green, amber and red say what state the machine is in, in
+every look; an alarm is a red area with white on it. `LookTests` checks for every look and mode that text, buttons
+and states keep enough contrast.
+
+The controls are [MudBlazor](https://mudblazor.com) components, and the typeface is Outfit; both are shipped with
+the app (the typeface in `wwwroot/fonts`, SIL Open Font License), so nothing is loaded from the internet. The
+looks are defined in `Components/Shared/Look.cs`; the style sheets and the 3D views (`wwwroot/js`) read their
+colours from the variables the chosen look sets, and the tool colours (`ToolPalette`) are the same in every look.
 
 ## Language
 

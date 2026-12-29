@@ -1,0 +1,19 @@
+@* What was recorded, to watch it: the camera's recordings, kept by TinkerCNC, and those stored on the machine. A
+   dialog on the machine's page, so that the machine one watches it beside is one Escape away. *@
+@using TinkerCNC.Web.Components.Machine
+
+<Dialog Title="@T["Machine.Recordings.Title"]" Icon="film" Wide="true" Class="recordings" OnClose="OnClose">
+    <MudTabs Class="page-tabs" Elevation="0" aria-label="@T["Machine.Recordings.Title"]">
+        <MudTabPanel Text="@T["Machine.Recordings.FromCamera"]">
+            <SavedRecordings />
+        </MudTabPanel>
+        <MudTabPanel Text="@T["Machine.Recordings.OnMachine"]">
+            <TimelapsePanel Host="@Host" />
+        </MudTabPanel>
+    </MudTabs>
+</Dialog>
+
+@code {
+    [Parameter, EditorRequired] public string Host { get; set; } = "";
+    [Parameter] public EventCallback OnClose { get; set; }
+}

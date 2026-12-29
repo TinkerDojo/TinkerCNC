@@ -1,0 +1,139 @@
+/* The frame around every page (Components/Layout/MainLayout.razor): the bar at the top, the list of pages, and the
+   side panels. The shapes every page shares are in app.css. */
+
+/* Not seen until the page has said what it knows (light or dark, how wide, what was open); still there, so that a
+   page can begin. Until it is settled nothing is shown moving. */
+.frame.unlit { opacity: 0; }
+.frame.settling, .frame.settling * { transition: none !important; }
+
+/* ---------- the bar at the top ----------
+   The bar can be light or dark in a look, whatever the rest is: what stands on it takes its colour from its words.
+   Its groups are told apart by space. */
+.top-bar { --bar-quiet: color-mix(in srgb, var(--mud-palette-appbar-text) 72%, transparent); --bar-tint: color-mix(in srgb, var(--mud-palette-appbar-text) 9%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--mud-palette-appbar-text) 10%, transparent); }
+.top-bar .mud-toolbar { gap: 2px; padding-left: 12px; padding-right: 12px; }
+/* The controls would push the first and the last button out over the bar's own room. */
+.top-bar .mud-icon-button:is(.mud-icon-button-edge-start, .mud-icon-button-edge-end) { margin: 0; }
+.top-bar .mud-toolbar > * { flex: none; }
+.top-bar .mud-tooltip-root { display: inline-flex; }
+.top-bar .mud-toolbar > .mud-spacer { flex: 1 1 0; }
+.brand-mark { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; flex: none; }
+.top-bar .brand { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 36px; min-height: 40px; margin: 0 8px 0 6px; border-radius: 9px; color: var(--mud-palette-appbar-text); text-decoration: none; }
+.brand-text { font-size: .95rem; font-weight: 500; letter-spacing: -.005em; }
+.brand-text b { font-weight: 750; }
+.bar-group { display: flex; align-items: center; gap: 2px; }
+.bar-group.panels { margin: 0 10px; padding: 0 10px; border-inline: 1px solid color-mix(in srgb, var(--mud-palette-appbar-text) 12%, transparent); }
+
+/* The controls give their icons the full colour of the words with !important; beside words they are quieter here. */
+.top-bar .mud-icon-button.mud-icon-button { padding: 8px; border-radius: 10px; color: var(--bar-quiet) !important; }
+.top-bar .mud-icon-button .mud-icon-root { font-size: 1.3rem; }
+.top-bar .mud-icon-button.mud-icon-button:hover { color: var(--mud-palette-appbar-text) !important; background: var(--bar-tint); }
+.top-bar .mud-icon-button.pressed.pressed, .top-bar .mud-icon-button.pressed.pressed:hover { color: var(--mud-palette-appbar-text) !important; background: color-mix(in srgb, var(--mud-palette-appbar-text) 13%, transparent); }
+.top-bar :focus-visible { outline: 2px solid var(--nav-accent); outline-offset: 1px; }
+/* How many wait: on the corner of its button, inside the bar. */
+.top-bar .panel-badge .mud-badge.mud-badge { inset: 2px 0 auto auto; transform: none; min-width: 17px; height: 17px; padding: 0 4px; font-size: .68rem; font-weight: 700; font-variant-numeric: tabular-nums;
+    box-shadow: 0 0 0 2px var(--mud-palette-appbar-background); pointer-events: none; }
+/* A button that opened its menu has said what it is: its tooltip would lie over the first entries. */
+body:has(.mud-popover-open .mud-menu-list-wrapper) .mud-tooltip { visibility: hidden; }
+/* The same for the button of a side panel that is open: its tooltip would lie over the panel's own title. */
+body:has(.top-bar .pressed:is(:hover, :focus)) .mud-tooltip { visibility: hidden; }
+@media (max-width: 599.98px) {
+    .top-bar .mud-toolbar { padding-left: 6px; padding-right: 6px; }
+    .brand-text { display: none; }
+    .top-bar .brand { margin: 0 4px 0 2px; }
+    .bar-group.panels { margin: 0 4px; padding: 0 4px; }
+}
+
+/* ---------- the list of pages ----------
+   The machines and the setups, then every connected machine with its state. Where one is stands on a tint of the
+   accent. */
+.nav-drawer { border-right: 1px solid color-mix(in srgb, var(--mud-palette-drawer-text) 10%, transparent); }
+.nav-drawer .mud-navmenu { padding: 10px; }
+.nav-drawer .nav-item { display: block; }
+.nav-drawer .mud-nav-item { margin: 2px 0; }
+.nav-drawer .mud-nav-link { padding: 8px 10px; border-radius: 9px; font-weight: 500; white-space: nowrap; }
+.nav-drawer .mud-nav-link .mud-nav-link-icon { font-size: 1.3rem; }
+.nav-drawer .mud-nav-link .mud-nav-link-text { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: 12px; margin-inline-start: 12px; }
+.nav-drawer .mud-nav-link:focus-visible { outline: 2px solid var(--nav-accent); outline-offset: -2px; }
+.nav-drawer .mud-navmenu .mud-nav-link:hover:not(.mud-nav-link-disabled) { background: color-mix(in srgb, var(--mud-palette-drawer-text) 8%, transparent); }
+.nav-drawer .mud-navmenu .mud-nav-link.active:not(.mud-nav-link-disabled) { color: var(--nav-now); font-weight: 600; background: color-mix(in srgb, var(--nav-accent) 13%, transparent); }
+.nav-drawer .mud-navmenu .mud-nav-link.active.active:hover:not(.mud-nav-link-disabled) { background: color-mix(in srgb, var(--nav-accent) 19%, transparent); }
+.nav-drawer .mud-navmenu .mud-nav-link.active:not(.mud-nav-link-disabled) .mud-nav-link-icon { color: var(--nav-accent); }
+.nav-caption { margin: 14px 0 4px; padding: 0 10px; overflow: hidden; white-space: nowrap; font-size: .72rem; font-weight: 600; letter-spacing: .02em; color: var(--mud-palette-drawer-icon); }
+.nav-empty { margin: 0; padding: 4px 10px; font-size: .775rem; color: var(--mud-palette-drawer-icon); white-space: nowrap; overflow: hidden; }
+/* A connected machine: its name, which gives way, and its state, which does not. As a strip of icons the state is
+   a dot on the icon. */
+.nav-machine-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The list can be dark in a light look: the state's words lean on the list's own words, so they read on either. */
+.nav-drawer .nav-machine .state { background: color-mix(in srgb, var(--state) 18%, transparent); color: color-mix(in srgb, var(--state) 45%, var(--mud-palette-drawer-text)); }
+.nav-drawer .nav-machine .state.state-alarm { color: var(--mud-palette-error-text); }
+.nav-drawer .nav-machine .state.state-alarm { background: var(--mud-palette-error); }
+.nav-drawer .nav-machine .mud-nav-link-icon { position: relative; overflow: visible; }
+.nav-drawer.mud-drawer--closed .nav-machine { position: relative; }
+.nav-drawer.mud-drawer--closed .nav-machine::after { content: ""; position: absolute; top: 7px; left: 27px; width: 9px; height: 9px; border-radius: 50%; background: var(--state);
+    box-shadow: 0 0 0 2px var(--mud-palette-drawer-background); }
+/* Only the icons: the name of the group becomes a fine line. */
+.nav-drawer.mud-drawer--closed .mud-navmenu { padding: 10px 6px; }
+.nav-drawer.mud-drawer--closed .nav-caption { height: 1px; margin: 9px 8px; padding: 0; font-size: 0; background: color-mix(in srgb, var(--mud-palette-drawer-text) 14%, transparent); }
+.nav-drawer.mud-drawer--closed .nav-empty { display: none; }
+
+/* In a narrow window the names lie over the page while a page is chosen, and only the icons keep their place. On a
+   phone the icons go too: the list opens over the page from the button in the bar. */
+.nav-scrim { display: none; }
+@media (max-width: 999.98px) {
+    .mud-drawer-open-mini-none-left.mud-drawer-open-mini-none-left .mud-main-content { margin-left: var(--mud-drawer-width-mini-left); }
+    .nav-drawer.mud-drawer.mud-drawer--open { z-index: calc(var(--mud-zindex-drawer) + 8); box-shadow: 24px 0 60px -12px rgba(0, 0, 0, .28); }
+    .nav-scrim.mud-overlay { display: flex; z-index: calc(var(--mud-zindex-drawer) + 7); }
+}
+@media (max-width: 599.98px) {
+    .frame.frame .mud-main-content { margin-left: 0; }
+    .nav-drawer.mud-drawer { top: var(--mud-appbar-height); height: calc(100% - var(--mud-appbar-height)); }
+}
+
+/* ---------- side panels ----------
+   A side panel is a card, not a part of the list of pages, whose colours a drawer would take. A panel whose content
+   needs room (.wide: the text of a program) is wider. */
+.side-panel { border-left: 1px solid var(--mud-palette-lines-default); background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.frame:has(.side-panel-body.wide) { --mud-drawer-width-right: 560px; }
+.side-panel .mud-drawer-content { display: flex; flex-direction: column; height: 100%; }
+.side-panel-head { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--mud-palette-lines-default); flex: none; }
+.side-panel-title { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -.005em; }
+.side-panel-tools { display: flex; align-items: center; gap: 6px; }
+.side-panel-tools .mud-button { padding-inline: 6px; white-space: nowrap; }
+.side-panel-body { display: flex; flex-direction: column; padding: 16px 20px 0; overflow-y: auto; flex: 1; min-height: 0; outline: none; }
+.side-panel-body::after { content: ""; flex: none; height: 20px; }
+.side-panel-body > * { flex: none; }
+/* A part of a panel under a small heading (Components/Shared/PanelSection.razor); parts are told apart by space
+   and a fine line. */
+.panel-section + .panel-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--mud-palette-divider-light); }
+.panel-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; margin-bottom: 10px; }
+.panel-section-head h3 { margin: 0; font-size: .8125rem; font-weight: 600; line-height: 1.5; color: var(--mud-palette-text-secondary); }
+.panel-section-head .head-tools { display: flex; align-items: center; gap: 8px; }
+.panel-scrim { display: none; }
+/* Beside a panel a machine's page needs about 900px, the least its camera and its job fit in side by side. With
+   less than that left, the panel lies over the page and the list of pages, under the bar, with a scrim between. */
+@media (max-width: 1535.98px) {
+    .frame.mud-layout .mud-main-content { margin-right: 0; }
+    .side-panel.mud-drawer.mud-drawer { z-index: calc(var(--mud-zindex-drawer) + 6); width: min(var(--mud-drawer-width-right), 100vw); }
+    .side-panel.mud-drawer.mud-drawer--open { box-shadow: -24px 0 60px -12px rgba(0, 0, 0, .28); }
+    .panel-scrim.mud-overlay { display: flex; z-index: calc(var(--mud-zindex-drawer) + 5); }
+}
+/* The same for a wide panel, which leaves a page too little a good deal earlier. */
+@media (max-width: 1699.98px) {
+    .frame:has(.side-panel-body.wide) .mud-main-content { margin-right: 0; }
+    .frame:has(.side-panel-body.wide) .side-panel.mud-drawer.mud-drawer { z-index: calc(var(--mud-zindex-drawer) + 6); width: min(var(--mud-drawer-width-right), 100vw); }
+    .frame:has(.side-panel-body.wide) .side-panel.mud-drawer.mud-drawer--open { box-shadow: -24px 0 60px -12px rgba(0, 0, 0, .28); }
+    /* the scrim is drawn outside the frame, so it is found from the page */
+    body:has(.side-panel-body.wide) .panel-scrim.mud-overlay { display: flex; z-index: calc(var(--mud-zindex-drawer) + 5); }
+}
+
+/* ---------- the notifications of the machines, behind the bell ---------- */
+.notes-of + .notes-of { margin-top: 20px; }
+.notes-machine { margin: 0 0 8px; font-size: .8125rem; font-weight: 600; }
+
+/* ---------- the page ---------- */
+.mud-main-content.main { min-width: 0; min-height: 100vh; }
+
+/* ---------- a page that is not there ---------- */
+.lost-page { display: grid; place-items: center; min-height: 60vh; }
+.lost-page .empty-icon { background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-default); }

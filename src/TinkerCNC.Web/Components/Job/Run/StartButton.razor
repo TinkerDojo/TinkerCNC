@@ -1,0 +1,21 @@
+@* The button that starts the job. While the program is sent and the machine takes it up, it says so and cannot be
+   pressed again. *@
+@{ var busy = Words.GetValueOrDefault(Phase); }
+<BusyButton Variant="Variant.Filled" Color="Color.Primary" Size="@Size" FullWidth="@FullWidth" Icon="@Icons.Material.Filled.PlayArrow"
+            Busy="@(busy is not null)" Disabled="@Blocked" Class="start-button" OnClick="OnStart">
+    @(busy is null ? T["Job.Start.Start"] : T[busy])
+</BusyButton>
+
+@code {
+    private static readonly IReadOnlyDictionary<JobControlPhase, Text> Words = new Dictionary<JobControlPhase, Text>
+    {
+        [JobControlPhase.Uploading] = Texts.Of("Job.State.Uploading"),
+        [JobControlPhase.Starting] = Texts.Of("Job.State.Starting"),
+    };
+
+    [Parameter, EditorRequired] public JobControlPhase Phase { get; set; }
+    [Parameter, EditorRequired] public bool Blocked { get; set; }
+    [Parameter] public EventCallback OnStart { get; set; }
+    [Parameter] public Size Size { get; set; } = Size.Medium;
+    [Parameter] public bool FullWidth { get; set; }
+}

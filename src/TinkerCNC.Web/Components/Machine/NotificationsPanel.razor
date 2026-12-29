@@ -1,76 +1,58 @@
-@* Notifications from the machine (tool changes to confirm, alarms) in the side rail, with a red badge for open ones. *@
-@inherits SessionComponent
+@* The notifications of the machines (a tool change to confirm, an alarm, the queue waiting for its go), in the side
+   panel behind the bell: there on every page, so that a machine can be answered from wherever one is. The machine
+   whose page is open comes first. *@
+@inherits LiveComponent
 @inject NotificationCenter Center
+@inject MachineSessionManager Sessions
+@inject Frame Frame
 
-<RailPanel Title="@T["Machine.Notifications.Title"]" Icon="bell" Key="notifications" Badge="_notifications.OpenCount">
+@{
+    var machines = Machines.Select(session => (Session: session, Notes: Center.Get(session))).Where(m => m.Notes.Items.Count > 0).ToList();
+}
+<PanelShell Title="@T["Machine.Notifications.Title"]">
     <Tools>
-        @if (_notifications.Items.Any(n => !n.IsOpen))
+        @if (machines.Any(m => m.Notes.Items.Any(n => !n.IsOpen)))
         {
-            <button class="btn btn-sm btn-ghost" title="@T["Machine.Notifications.ClearTitle"]" @onclick="_notifications.ClearResolved">@T["Common.Clear"]</button>
+            <MudTooltip Text="@T["Machine.Notifications.ClearTitle"]">
+                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => machines.ForEach(m => m.Notes.ClearResolved()))">@T["Machine.Notifications.Clear"]</MudButton>
+            </MudTooltip>
         }
     </Tools>
     <ChildContent>
-        @if (_notifications.Items.Count == 0)
+        @if (machines.Count == 0)
         {
-            <p class="muted small pad">@T["Machine.Notifications.Empty"]</p>
+            <Empty Icon="@Icons.Material.Outlined.NotificationsNone" Title="@T["Machine.Notifications.Empty"]" Text="@T["Machine.Notifications.EmptyText"]" />
         }
-        <ul class="notes">
-            @foreach (var note in _notifications.Items)
-            {
-                <li class="note note-@note.Kind @(note.IsOpen ? "open" : "resolved")" @key="note.Id">
-                    <span class="note-icon"><Icon Name="@note.Icon" Size="18" /></span>
-                    <div class="note-body">
-                        <div class="note-head">
-                            <b>@T[note.Title]</b>
-                            <span class="muted small" title="@note.RaisedUtc.ToLocalTime().ToString("G")">@TimeFormat.Clock(note.RaisedUtc, T.Culture)</span>
-                        </div>
-                        <p>@T[note.Message]</p>
-                        @if (note.IsOpen)
-                        {
-                            <div class="note-actions">
-                                @foreach (var action in note.Actions)
-                                {
-                                    <button class="btn btn-sm @action.Css" disabled="@(!Connected)" @onclick="() => _runner.RunAsync(() => _notifications.ExecuteAsync(note, action))">
-                                        <Icon Name="@action.Icon" /> @T[action.Label]
-                                    </button>
-                                }
-                                <button class="btn btn-sm btn-ghost" title="@T["Machine.Notifications.DismissTitle"]" @onclick="() => _notifications.Dismiss(note)">@T["Common.Dismiss"]</button>
-                            </div>
-                        }
-                        else
-                        {
-                            <span class="note-resolution small"><Icon Name="check" Size="12" /> @T[note.Resolution] · @TimeFormat.Clock(note.ResolvedUtc!.Value, T.Culture)</span>
-                        }
-                    </div>
-                </li>
-            }
-        </ul>
-        @if (_runner.Error is not null)
+        @foreach (var machine in machines)
         {
-            <p class="hint err">@T[_runner.Error]</p>
+            <section class="notes-of" @key="machine.Session.Address">
+                @if (machines.Count > 1 || !ReferenceEquals(machine.Session, Frame.Machine))
+                {
+                    <h3 class="notes-machine"><a href="@MachineLinks.Of(machine.Session.Address)">@machine.Session.Name</a></h3>
+                }
+                <NotificationList Session="machine.Session" />
+            </section>
         }
     </ChildContent>
-</RailPanel>
+</PanelShell>
 
 @code {
-    private readonly ActionRunner _runner = new();
-    private MachineNotifications _notifications = default!;
+    /// <summary>The machine whose page is open, then the connected ones.</summary>
+    private IEnumerable<MachineSession> Machines =>
+        (Frame.Machine is { } inView ? new[] { inView } : []).Concat(Sessions.Connected).Distinct();
 
-    protected override void OnParametersSet()
+    protected override void OnInitialized()
     {
-        var notifications = Center.Get(Session);
-        if (!ReferenceEquals(notifications, _notifications))
-        {
-            if (_notifications is not null) _notifications.Changed -= RequestRender;
-            _notifications = notifications;
-            _notifications.Changed += RequestRender;
-        }
-        base.OnParametersSet();
+        Center.Changed += RequestRender;
+        Sessions.Changed += RequestRender;
+        Frame.Changed += RequestRender;
+        StartTicker(TimeSpan.FromSeconds(30));
     }
 
     protected override void OnDispose()
     {
-        if (_notifications is not null) _notifications.Changed -= RequestRender;
-        base.OnDispose();
+        Center.Changed -= RequestRender;
+        Sessions.Changed -= RequestRender;
+        Frame.Changed -= RequestRender;
     }
 }

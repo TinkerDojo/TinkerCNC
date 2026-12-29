@@ -1,0 +1,89 @@
+@* Asks for the name of a setup, and for its notes where they can be written too: for a new setup, for changing one,
+   and for restoring one whose name was taken meanwhile. What is wrong with the name is said at its field. *@
+
+<Dialog Title="@Title" Icon="@Icon" OnClose="OnClose">
+    <ChildContent>
+        <div class="setup-form">
+            @if (About is not null)
+            {
+                <p class="muted">@About</p>
+            }
+            <MudTextField T="string" Value="_name" ValueChanged="Named" Immediate="true" Label="@T["Setups.Form.Name"]" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="@SetupLibrary.MaxNameLength"
+                          Error="@(_nameError is not null)" ErrorText="@(_nameError is null ? null : T[_nameError])" />
+            @if (WithNotes)
+            {
+                <MudTextField T="string" @bind-Value="_notes" Label="@T["Setups.Form.Notes"]" Placeholder="@T["Setups.Form.NotesPlaceholder"]" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="3" />
+            }
+            @ChildContent
+            @if (_runner.Error is { } error)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true">@T[error]</MudAlert>
+            }
+        </div>
+    </ChildContent>
+    <Footer>
+        <MudButton Variant="Variant.Text" OnClick="OnClose">@T["Common.Cancel"]</MudButton>
+        <BusyButton Variant="Variant.Filled" Color="Color.Primary" Busy="_runner.Busy" OnClick="SaveAsync" data-default>@T[SaveLabel]</BusyButton>
+    </Footer>
+</Dialog>
+
+@code {
+    /// <summary>Saves under the name; throws (a <see cref="SetupNameTakenException"/> for a name that is taken) when it can't.</summary>
+    public delegate void Saver(string name, string notes);
+
+    private readonly ActionRunner _runner = new();
+    private string _name = "";
+    private string? _notes;
+    private Text? _nameError;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Icon { get; set; }
+
+    /// <summary>A line above the fields: why a name is asked for.</summary>
+    [Parameter] public string? About { get; set; }
+
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public string Notes { get; set; } = "";
+    [Parameter] public bool WithNotes { get; set; } = true;
+    [Parameter] public Text SaveLabel { get; set; } = Texts.Of("Common.Save");
+    [Parameter, EditorRequired] public Saver Save { get; set; } = default!;
+
+    /// <summary>It was saved, under this name.</summary>
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Further fields, below the notes.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override void OnInitialized() => (_name, _notes) = (Name, Notes);
+
+    /// <summary>What was wrong was said about the name before.</summary>
+    private void Named(string? name) => (_name, _nameError) = (name ?? "", null);
+
+    private async Task SaveAsync()
+    {
+        var (name, notes) = (_name, _notes ?? ""); // a cleared field hands over null
+        _nameError = null;
+        var saved = await _runner.RunAsync(async () =>
+        {
+            try
+            {
+                SetupLibrary.ValidName(name);
+            }
+            catch (SetupException wrong)
+            {
+                _nameError = Text.Of(wrong);
+                return;
+            }
+            try
+            {
+                await Task.Run(() => Save(name, notes)); // files are written too
+            }
+            catch (SetupNameTakenException taken)
+            {
+                _nameError = Text.Of(taken);
+            }
+        });
+        if (saved && _nameError is null) await OnSaved.InvokeAsync(name.Trim());
+    }
+}

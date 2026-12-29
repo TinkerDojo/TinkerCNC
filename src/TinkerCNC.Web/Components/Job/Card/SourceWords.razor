@@ -1,0 +1,25 @@
+@* What stands on a tile that says where a program can come from: a sign, a name and a line about it. *@
+
+<span class="section-icon" aria-hidden="true">
+    @if (Busy)
+    {
+        <MudProgressCircular Indeterminate="true" Class="busy-ring" />
+    }
+    else
+    {
+        <MudIcon Icon="@Icon" Size="Size.Small" />
+    }
+</span>
+<span class="source-words">
+    <span class="source-name">@Name</span>
+    <span class="muted small">@About</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string About { get; set; } = "";
+
+    /// <summary>What comes from there is being read.</summary>
+    [Parameter] public bool Busy { get; set; }
+}

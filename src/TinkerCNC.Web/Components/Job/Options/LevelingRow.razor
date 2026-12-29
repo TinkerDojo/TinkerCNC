@@ -2,11 +2,11 @@
 @inherits JobControlComponent
 
 <OptionRow Title="@T["Job.Options.Leveling"]" Hint="@T["Job.Options.Leveling.Hint"]"
-          On="Options.Leveling" OnChanged="on => Options.Leveling = on">
-    <div class="opt-line">
-        <label class="inline-field">@T["Job.Options.Leveling.PointsX"] <input class="input mono" type="number" step="1" min="@JobStartOptions.MinLevelingPoints" max="@JobStartOptions.MaxLevelingPoints" @bind="Options.LevelingPointsX" /></label>
-        <label class="inline-field">@T["Job.Options.Leveling.PointsY"] <input class="input mono" type="number" step="1" min="@JobStartOptions.MinLevelingPoints" max="@JobStartOptions.MaxLevelingPoints" @bind="Options.LevelingPointsY" /></label>
-        <label class="inline-field">@T["Job.Options.Leveling.Height"] <input class="input mono" type="number" step="0.5" min="0.5" @bind="Options.LevelingHeight" /> mm</label>
+           On="Options.Leveling" OnChanged="on => Options.Leveling = on" Disabled="@Control.IsBusy">
+    <div class="option-fields">
+        <NumberField Label="@T["Job.Options.Leveling.PointsX"]" Step="1" Min="JobStartOptions.MinLevelingPoints" Max="JobStartOptions.MaxLevelingPoints" @bind-Value="Options.LevelingPointsX" Disabled="@Control.IsBusy" />
+        <NumberField Label="@T["Job.Options.Leveling.PointsY"]" Step="1" Min="JobStartOptions.MinLevelingPoints" Max="JobStartOptions.MaxLevelingPoints" @bind-Value="Options.LevelingPointsY" Disabled="@Control.IsBusy" />
+        <NumberField Label="@T["Job.Options.Leveling.Height"]" Unit="mm" Step="0.5" Min="0.5" @bind-Value="Options.LevelingHeight" Disabled="@Control.IsBusy" />
     </div>
-    <p class="hint muted">@T["Job.Options.Leveling.Probes", Options.LevelingPointsX, Options.LevelingPointsY, Options.LevelingHeight]</p>
+    <p class="option-note nums">@T["Job.Options.Leveling.Probes", Options.LevelingPointsX, Options.LevelingPointsY, Options.LevelingHeight]</p>
 </OptionRow>

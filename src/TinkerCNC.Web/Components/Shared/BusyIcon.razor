@@ -1,8 +1,8 @@
-@* The icon of a button, or a spinner while the button's action runs. *@
+@* The icon of a button, or a turning ring while the button's action runs. *@
 
 @if (Busy)
 {
-    <span class="spinner" aria-hidden="true"></span>
+    <MudProgressCircular Indeterminate="true" Class="busy-ring" Style="@($"width:{Size}px;height:{Size}px")" aria-hidden="true" />
 }
 else
 {

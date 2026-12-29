@@ -1,0 +1,14 @@
+@* The machine's state in the head of the panel, for a window in which the panel lies over the page and covers the
+   state shown there (controls.css hides it where the two stand side by side). *@
+@inherits SessionComponent
+
+<span class="panel-state" role="status">
+    @if (Connected)
+    {
+        <StateBadge State="@Session.LiveStatus?.State" />
+    }
+    else
+    {
+        <SessionStateChip Session="Session" />
+    }
+</span>

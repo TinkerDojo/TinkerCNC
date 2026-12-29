@@ -1,0 +1,15 @@
+@* One quiet line under a part's controls: what they do, or, while they are off, why. Both lie in the same place and
+   the longer one gives it its height, so that nothing below moves when the machine starts or stops: a finger on
+   its way to the map must not find another spot of it there. *@
+<div class="steady-note">
+    <p class="@(Blocked ? "away" : null)">@Hint</p>
+    <p class="@(Blocked ? null : "away")"><Icon Name="info" Size="12" /> @Reason</p>
+</div>
+
+@code {
+    /// <summary>Whether the reason shows instead of the hint.</summary>
+    [Parameter, EditorRequired] public bool Blocked { get; set; }
+
+    [Parameter] public RenderFragment? Hint { get; set; }
+    [Parameter, EditorRequired] public RenderFragment? Reason { get; set; }
+}

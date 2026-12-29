@@ -1,65 +1,45 @@
-@* No job and no program chosen: where a program can come from. *@
+@* No job and no program chosen: where a program can come from, and running the last one again. *@
+@using TinkerCNC.Web.Components.Job.Card
 @inherits JobControlComponent
 
-<div class="job-empty">
-    <p class="muted">
-        @T["Job.Empty.Intro"]
-    </p>
-    <div class="source-tiles">
-        <button class="source-tile" @onclick="() => OnPick.InvokeAsync(PickerTab.Setups)">
-            <Icon Name="library" Size="22" />
-            <b>@T["Job.Empty.Setups"]</b>
-            <span>@T["Job.Empty.Setups.Hint"]</span>
-        </button>
-        <button class="source-tile" disabled="@(!Connected)" title="@(Connected ? null : T["Job.Empty.ConnectFirst"])"
-                @onclick="() => OnPick.InvokeAsync(PickerTab.Machine)">
-            <Icon Name="cnc" Size="22" />
-            <b>@T["Job.Empty.Machine"]</b>
-            <span>@T["Job.Empty.Machine.Hint"]</span>
-        </button>
-        <label class="source-tile file-btn @(Control.IsBusy || _runner.Busy ? "disabled" : "")">
-            @if (_runner.Busy)
-            {
-                <span class="spinner lg"></span>
-            }
-            else
-            {
-                <Icon Name="upload" Size="22" />
-            }
-            <b>@T["Job.Empty.Computer"]</b>
-            <span>@T["Job.Empty.Computer.Hint", ProgramFiles.AcceptText]</span>
-            <InputFile OnChange="LoadLocalAsync" accept="@ProgramFiles.Accept" disabled="@Control.IsBusy" />
-        </label>
-    </div>
-    @if (Job.LastRun is { Analysis: not null } run)
-    {
-        <div class="last-job">
-            <Icon Name="file" Size="18" />
-            <div class="last-job-text">
-                <div><b>@T["Job.Empty.LastJob"]</b> <span class="mono">@run.FileName</span></div>
-                <div class="muted small">@T[Outcome(run)] · @T[TimeFormat.Ago(run.EndedUtc)]</div>
-            </div>
-            <div class="form-actions">
-                <button class="btn btn-sm btn-primary" disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgain.Title"]" @onclick="() => _runner.RunAsync(() => Control.LoadLastRunAsync())">
-                    <Icon Name="play" /> @T["Job.Empty.RunAgain"]
-                </button>
-                @if (run.Interrupted is { } at)
-                {
-                    <button class="btn btn-sm" disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgainFrom.Title"]"
-                            @onclick="() => _runner.RunAsync(() => Control.LoadLastRunAsync(at.Index))">
-                        <Icon Name="play" /> @T["Job.Empty.RunAgainFrom", at.DisplayLabel]
-                    </button>
-                }
-            </div>
-        </div>
-    }
-    @if (_runner.Error is { } error)
-    {
-        <p class="hint err">@T[error]</p>
-    }
+@{ var busy = Control.IsBusy || _runner.Busy; }
+<div class="source-tiles">
+    <MudButton Class="source-tile" FullWidth="true" OnClick="() => OnPick.InvokeAsync(PickerTab.Setups)">
+        <SourceWords Icon="@AppIcons.Setup" Name="@T["Job.Empty.Setups"]" About="@T["Job.Empty.Setups.Hint"]" />
+    </MudButton>
+    <MudButton Class="source-tile" FullWidth="true" Disabled="@(!Connected)" OnClick="() => OnPick.InvokeAsync(PickerTab.Machine)">
+        <SourceWords Icon="@AppIcons.Machine" Name="@T["Job.Empty.Machine"]" About="@(Connected ? T["Job.Empty.Machine.Hint"] : T["Job.Empty.ConnectFirst"])" />
+    </MudButton>
+    @* A label with the browser's own file field over it: it takes the click, the keyboard and a file that is dropped. *@
+    <label class="source-tile file-over @(_runner.IsBusy(Local) ? "reading" : busy ? "off" : null)" title="@T[ProgramFiles.AcceptText]">
+        <SourceWords Icon="@AppIcons.Named("upload")" Busy="_runner.IsBusy(Local)" Name="@T["Job.Empty.Computer"]"
+                     About="@(_runner.IsBusy(Local) ? T["Setups.Local.Reading"] : T["Setups.Local.Drop"])" />
+        <InputFile OnChange="LoadLocalAsync" accept="@ProgramFiles.Accept" disabled="@busy" />
+    </label>
 </div>
+@if (Job.LastRun is { Analysis: not null } run)
+{
+    <div class="last-job">
+        <div class="last-job-text">
+            <div><span class="muted">@T["Job.Empty.LastJob"]</span> <span class="mono">@run.FileName</span></div>
+            <div class="muted small">@T[Outcome(run)] · @T[TimeFormat.Ago(run.EndedUtc)]</div>
+        </div>
+        <div class="row">
+            @if (run.Interrupted is { } at)
+            {
+                <BusyButton Variant="Variant.Text" Size="Size.Small" Icon="@AppIcons.Named("play")" Busy="@_runner.IsBusy(at.Index)" Disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgainFrom.Title"]"
+                            OnClick="() => _runner.RunAsync(() => Control.LoadLastRunAsync(at.Index), at.Index)">@T["Job.Empty.RunAgainFrom", at.DisplayLabel]</BusyButton>
+            }
+            <BusyButton Size="Size.Small" Icon="@AppIcons.Named("reset")" Busy="@_runner.IsBusy(run)" Disabled="@Control.IsBusy" title="@T["Job.Empty.RunAgain.Title"]"
+                        OnClick="() => _runner.RunAsync(() => Control.LoadLastRunAsync(), run)">@T["Job.Empty.RunAgain"]</BusyButton>
+        </div>
+    </div>
+}
+<Refusal Error="_runner.Error" OnClose="_runner.Clear" />
 
 @code {
+    private const string Local = nameof(Local); // the key the file of this computer is read under
+
     private readonly ActionRunner _runner = new();
 
     [Parameter] public EventCallback<PickerTab> OnPick { get; set; }
@@ -82,5 +62,5 @@
     {
         var file = await ProgramFiles.ReadAsync(e.File);
         await Control.LoadLocalAsync(file.Name, file.Content);
-    });
+    }, Local);
 }

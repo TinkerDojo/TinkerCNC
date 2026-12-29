@@ -1,23 +1,36 @@
 @* G-code files picked in the browser (several at once), each removable, with a button to add more. *@
+@using TinkerCNC.Web.Components.Job.Card
 
-<div class="chosen-files">
-    @foreach (var file in Files)
+<div class="picked">
+    @if (Files.Count > 0)
     {
-        var f = file;
-        <span class="tag mono chosen-file" title="@ProgramFiles.Size(f.Content.Length)">
-            @f.Name
-            <button class="tag-x" type="button" title="@T["Setups.Chosen.LeaveOut"]" @onclick="() => Remove(f)"><Icon Name="x" Size="11" /></button>
-        </span>
+        <ul class="picked-files">
+            @foreach (var file in Files)
+            {
+                var f = file;
+                var leaveOut = T["Setups.Chosen.LeaveOut", f.Name];
+                <li>
+                    <span class="mono">@f.Name</span>
+                    <span class="muted small nums">@ProgramFiles.Size(f.Content.Length)</span>
+                    <MudTooltip Text="@leaveOut">
+                        <MudIconButton Icon="@AppIcons.Named("x")" Size="Size.Small" aria-label="@leaveOut" OnClick="() => Remove(f)" />
+                    </MudTooltip>
+                </li>
+            }
+        </ul>
     }
-    <label class="btn btn-sm btn-ghost file-btn @(Busy ? "disabled" : "")" title="@T[ProgramFiles.AcceptText]">
-        <Icon Name="upload" /> @(Files.Count == 0 ? T["Setups.Chosen.Choose"] : T["Setups.Chosen.AddMore"])
-        <InputFile OnChange="AddAsync" accept="@ProgramFiles.Accept" multiple disabled="@Busy" />
-    </label>
+    @* The button is a label with the browser's own file field over it, which takes the click, the keyboard and a drop. *@
+    <MudButton HtmlTag="label" Variant="Variant.Outlined" Size="Size.Small" Class="@($"file-over {(_runner.Busy ? "reading" : Busy ? "off" : null)}")" title="@T[ProgramFiles.AcceptText]"
+               StartIcon="@(_runner.Busy ? null : AppIcons.Named("upload"))">
+        @if (_runner.Busy)
+        {
+            <MudProgressCircular Indeterminate="true" Class="busy-ring in-button" aria-hidden="true" />
+        }
+        @(_runner.Busy ? T["Setups.Local.Reading"] : Files.Count == 0 ? T["Setups.Chosen.Choose"] : T["Setups.Chosen.AddMore"])
+        <InputFile OnChange="AddAsync" accept="@ProgramFiles.Accept" multiple disabled="@(Busy || _runner.Busy)" />
+    </MudButton>
+    <Refusal Error="_runner.Error" Class="mt-2" />
 </div>
-@if (_runner.Error is { } error)
-{
-    <p class="hint err">@T[error]</p>
-}
 
 @code {
     private readonly ActionRunner _runner = new();

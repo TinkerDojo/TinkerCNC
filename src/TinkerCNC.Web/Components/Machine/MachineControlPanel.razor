@@ -1,20 +1,30 @@
+@* Hold, Resume, Home, Unlock, Reset. The row stays in view while the panel scrolls (controls.css), and none of its
+   buttons waits for the one before: a Reset must go out while a Hold is still on its way. *@
+@using TinkerCNC.Web.Components.Machine.Controls
 @inherits SessionComponent
+@inject Frame Frame
 
 <PanelSection Title="@T["Machine.Control.Title"]">
-    <div class="control-grid">
+    <div class="machine-actions">
         @foreach (var action in MachineActions.All)
         {
-            <button class="btn btn-tile @action.Css" disabled="@(!Connected)" title="@T[action.Title]" @onclick="() => _runner.RunAsync(() => action.Execute(Session))">
-                <Icon Name="@action.Icon" Size="18" /><span>@T[action.Label]</span>
-            </button>
+            <MudTooltip Text="@T[action.Title]" RootClass="machine-action" Disabled="@Frame.Touch">
+                <MudButton Variant="Variant.Outlined" Color="@ColorOf(action)" Class="tile" Disabled="@(!Connected)" OnClick="@(() => _runner.RunAsync(() => action.Execute(Session)))">
+                    <MudIcon Icon="@AppIcons.Named(action.Icon)" aria-hidden="true" />
+                    <span>@T[action.Label]</span>
+                </MudButton>
+            </MudTooltip>
         }
     </div>
-    @if (_runner.Error is not null)
+    @if (Connected && MachineSession.IsAlarm(Session.LiveStatus))
     {
-        <p class="hint err">@T[_runner.Error]</p>
+        <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="over-page">@T[Session.AlarmText]</MudAlert>
     }
+    <PartError Error="_runner.Error" />
 </PanelSection>
 
 @code {
     private readonly ActionRunner _runner = new();
+
+    private static Color ColorOf(MachineAction action) => action.Severe ? Color.Error : Color.Default;
 }

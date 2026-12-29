@@ -3,10 +3,12 @@
 @using System.Globalization
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Sections
 @using Microsoft.AspNetCore.Components.Web
 @using static Microsoft.AspNetCore.Components.Web.RenderMode
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
+@using MudBlazor
 @using TinkerCNC
 @using TinkerCNC.Video
 @using TinkerCNC.Web
@@ -23,5 +25,7 @@
 @using TinkerCNC.Web.Components.Setups
 @using TinkerCNC.GCode
 @using TinkerCNC.Jobs
+@* The app's own types, where the controls bring one of the same name. *@
+@using TimelinePosition = TinkerCNC.Jobs.TimelinePosition
 @using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
 @inject Texts T

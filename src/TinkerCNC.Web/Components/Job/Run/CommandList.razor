@@ -1,0 +1,21 @@
+@* The commands behind a few words, exactly as they go to the machine: out of the way until someone wants to check them. *@
+<div class="commands">
+    <MudButton Variant="Variant.Text" Size="Size.Small" Class="commands-toggle" StartIcon="@(_open ? Icons.Material.Outlined.ExpandLess : Icons.Material.Outlined.ExpandMore)"
+               aria-expanded="@(_open ? "true" : "false")" aria-controls="@_id" OnClick="() => _open = !_open">@Title</MudButton>
+    <MudCollapse Expanded="@_open" id="@_id">
+        <pre class="commands-text on-dark mono" tabindex="@(_open ? 0 : -1)" aria-label="@Title">@string.Join('\n', Lines)</pre>
+    </MudCollapse>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public IEnumerable<string> Lines { get; set; } = [];
+
+    /// <summary>Shown from the start: where the commands are what one has to know.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    private readonly string _id = $"commands-{Guid.NewGuid():N}";
+    private bool _open;
+
+    protected override void OnInitialized() => _open = Open;
+}

@@ -1,0 +1,36 @@
+@* What a card or a page shows when nothing is there yet: a sign, what is missing in a few words, and the step that
+   puts something there. In a line (Inline) where a card only has to say that it is empty. *@
+<div class="@($"empty {(Inline ? "inline" : null)} {Class}")">
+    @if (Icon is not null)
+    {
+        <span class="empty-icon" aria-hidden="true"><MudIcon Icon="@Icon" Size="@(Inline ? Size.Small : Size.Medium)" /></span>
+    }
+    <div>
+        @if (Title is not null)
+        {
+            <p class="empty-title">@Title</p>
+        }
+        @if (Text is not null)
+        {
+            <p class="empty-text">@Text</p>
+        }
+    </div>
+    @if (ChildContent is not null)
+    {
+        <div class="empty-actions">@ChildContent</div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>In one line, for a card that only says it is empty.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The buttons that put something there.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

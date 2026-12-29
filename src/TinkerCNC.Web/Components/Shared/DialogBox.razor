@@ -1,0 +1,37 @@
+@* What the frame draws of a Dialog: its title with a sign in front, its content, and its buttons at the end. All of it is the Dialog's, which says when to draw again. *@
+@implements IDisposable
+
+<MudDialog Class="@($"box {Of.Class}")" ContentClass="box-body" ActionsClass="box-foot" AriaLabel="@Of.Title">
+    <TitleContent>
+        <div class="box-head">
+            @if (Of.Icon is not null)
+            {
+                <span class="section-icon" aria-hidden="true"><MudIcon Icon="@AppIcons.Named(Of.Icon)" Size="Size.Small" /></span>
+            }
+            <h2 class="box-title">@Of.Title</h2>
+        </div>
+    </TitleContent>
+    <DialogContent>@Of.ChildContent</DialogContent>
+    <DialogActions>@Of.Footer</DialogActions>
+</MudDialog>
+
+@code {
+    /// <summary>The dialog this is drawn for.</summary>
+    [Parameter, EditorRequired] public Dialog Of { get; set; } = default!;
+
+    private bool _gone;
+
+    protected override void OnInitialized() => Of.Attach(this);
+
+    /// <summary>Draws again: the page that holds the dialog has something new to show in it.</summary>
+    public void Refresh()
+    {
+        if (!_gone) _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        _gone = true;
+        Of.Detach(this);
+    }
+}

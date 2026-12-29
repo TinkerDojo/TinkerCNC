@@ -1,6 +1,7 @@
 @* Where the tool is: top view of the travel area and a side view of the height (2D), or a small 3D view.
    Clicking the top view moves the tool there at clearance height; scrolling zooms it. *@
 @using TinkerCNC.Motion
+@using TinkerCNC.Web.Components.Machine.Controls
 @inherits SessionComponent
 @inject JobTrackers Trackers
 @inject JobControls Controls
@@ -8,15 +9,16 @@
 
 <PanelSection Title="@T["Machine.View.Title"]">
     <Tools>
-        <div class="seg seg-sm">
-            <button class="@(_threeD ? "" : "active")" @onclick="() => _threeD = false">2D</button>
-            <button class="@(_threeD ? "active" : "")" @onclick="() => _threeD = true">3D</button>
-        </div>
+        <MudToggleGroup T="bool" @bind-Value="_threeD" SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small"
+                        Outlined="true" Delimiters="true" Class="part-toggle" aria-label="@T["Machine.View.Title"]">
+            <MudToggleItem Value="false" Text="2D" />
+            <MudToggleItem Value="true" Text="3D" />
+        </MudToggleGroup>
     </Tools>
     <ChildContent>
         @if (Travel is not { } t || Machine is not { } tool)
         {
-            <p class="hint muted">@(Connected ? T["Machine.View.WaitingForLimits"] : T["Machine.View.ConnectToSee"])</p>
+            <p class="muted small part-line">@(Connected ? T["Machine.View.WaitingForLimits"] : T["Machine.View.ConnectToSee"])</p>
         }
         else if (!_threeD)
         {
@@ -25,11 +27,10 @@
             var full = MapWindow.Around(w, h, MarkerSize(w, h) * 2);
             var shown = _zoom ?? full;
             var dot = MarkerSize(w, h) * shown.Width / full.Width; // markers keep their size on screen when zoomed
-            <div class="mview @(CanMove ? "clickable" : "")" @ref="_map"
+            <div class="mview on-dark @(CanMove ? "clickable" : "")" @ref="_map"
                  data-xmin="@V(t.X.Min)" data-ymax="@V(t.Y.Max)" data-width="@V(w)" data-height="@V(h)" data-clickable="@(CanMove ? "true" : "false")"
-                 data-full="@full.ViewBox"
-                 title="@(CanMove ? T["Machine.View.ClickToMove"] : T["Machine.View.ScrollToZoom"])">
-                <svg class="mview-top" viewBox="@shown.ViewBox" preserveAspectRatio="xMidYMid meet">
+                 data-full="@full.ViewBox">
+                <svg class="mview-top" viewBox="@shown.ViewBox" preserveAspectRatio="xMidYMid meet" style="aspect-ratio: @V(full.Width) / @V(full.Height)">
                     <rect class="mv-travel" x="0" y="0" width="@V(w)" height="@V(h)" />
                     @if (Model is not null)
                     {
@@ -79,36 +80,39 @@
                     }
                     <rect class="mv-tool" x="10" width="20" y="@V(SZ(t, (Tip ?? tool)[2]) - 2)" height="4"><title>@T["Machine.View.ToolHeight"]</title></rect>
                 </svg>
+                @* filled in by map-click.js with the place under the pointer *@
+                <span class="mview-hover" aria-hidden="true"></span>
+                <div class="mview-legend">
+                    <span><i class="lg-tool"></i>@T["Machine.View.Legend.Tool"]</span>
+                    <span><i class="lg-origin"></i>@T["Machine.View.Legend.WorkZero"]</span>
+                    @if (JobBounds is not null) { <span><i class="lg-job"></i>@T["Machine.View.Legend.Program"]</span> }
+                    @if (Preview.Target is not null) { <span><i class="lg-target"></i>@T["Machine.View.Legend.Target"]</span> }
+                </div>
             </div>
-            <div class="mview-legend">
-                <span><i class="lg-tool"></i>@T["Machine.View.Legend.Tool"]</span>
-                <span><i class="lg-origin"></i>@T["Machine.View.Legend.WorkZero"]</span>
-                @if (JobBounds is not null) { <span><i class="lg-job"></i>@T["Machine.View.Legend.Program"]</span> }
-                @if (Preview.Target is not null) { <span><i class="lg-target"></i>@T["Machine.View.Legend.Target"]</span> }
-                <span class="mono muted">Z @Css(tool[2])</span>
-                <span class="mview-hover mono"></span>
-            </div>
-            @if (_runner.Error is not null)
-            {
-                <p class="hint err">@T[_runner.Error]</p>
-            }
-            else if (Connected && !CanMove)
-            {
-                <p class="hint muted">@T["Machine.View.IdleOnly"]</p>
-            }
+            <SteadyNote Blocked="@(Connected && !CanMove)">
+                <Hint>@T["Machine.View.ClickToMove"]</Hint>
+                <Reason>@T["Machine.View.IdleOnly"]</Reason>
+            </SteadyNote>
+            <PartError Error="_runner.Error" />
         }
-        <div class="mview-3d" @ref="_stage" hidden="@(!_threeD || Travel is null)"></div>
+        <div class="mview-3d on-dark" @ref="_stage" hidden="@(!_threeD || Travel is null)"></div>
         @if (Travel is { } travel)
         {
             @if (WorkZPending)
             {
-                <p class="hint warn">@T["Common.WorkZPending"]</p>
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true" Class="part-error">@T["Machine.View.HeightOpen"]</MudAlert>
             }
-            else if (JobBounds is not null && MachineFrame.StockHeight(Session.Status, travel) is { } stock)
-            {
-                <p class="hint muted">@T["Common.StockHeight", stock.ToString("0.#", CultureInfo.InvariantCulture)]</p>
-            }
-            <p class="hint muted mview-model">@ModelCaption(travel)</p>
+            <Disclosure Label="@T["Common.More"]" AriaLabel="@T["Common.MoreFor", T["Machine.View.Title"]]">
+                @if (WorkZPending)
+                {
+                    <p>@T["Common.WorkZPending"]</p>
+                }
+                else if (JobBounds is not null && MachineFrame.StockHeight(Session.Status, travel) is { } stock)
+                {
+                    <p>@T["Common.StockHeight", stock.ToString("0.#", CultureInfo.InvariantCulture)]</p>
+                }
+                <p>@ModelCaption(travel)</p>
+            </Disclosure>
         }
     </ChildContent>
 </PanelSection>
@@ -131,6 +135,7 @@
 
     private readonly ActionRunner _runner = new();
     private bool _threeD;
+    private bool _underWay; // the machine has begun the move of the last click
     private ElementReference _stage;
     private ElementReference _map;
     private string? _mapAttached;
@@ -187,6 +192,22 @@
         base.OnParametersSet();
         Preview.Changed -= RequestRender;
         Preview.Changed += RequestRender;
+    }
+
+    protected override bool ShouldRender()
+    {
+        FollowMove();
+        return true;
+    }
+
+    /// <summary>The mark of a click on the map stays until the tool is there, or has stopped on its way.</summary>
+    private void FollowMove()
+    {
+        if (Preview.Moving is not { } target) return;
+        var free = Connected && MachineSession.IsFree(Session.Status);
+        var there = Machine is { } at && at.Zip(target).Take(3).All(axis => Math.Abs(axis.First - axis.Second) < 0.05);
+        if (!Connected || (free && (there || _underWay))) Preview.Move(null);
+        else if (!free) _underWay = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -281,8 +302,11 @@
         if (!CanMove) return;
         var request = new GoToRequest(x, y, null, CoordinateFrame.Machine, LiftFirst: true);
         if (Travel is { } travel && Session.Status is { } status && GoToPlanner.Plan(request, status, travel) is { IsValid: true } plan)
-            Preview.Show(plan.Target);
-        await _runner.RunAsync(() => Session.GoToAsync(request));
+        {
+            _underWay = false;
+            Preview.Move(plan.Target);
+        }
+        if (!await _runner.RunAsync(() => Session.GoToAsync(request))) Preview.Move(null);
         StateHasChanged();
     });
 
@@ -292,7 +316,6 @@
     private static double SZ(MachineTravel t, double z) => t.Z.Max - z;
 
     private static string V(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
-    private static string Css(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
     protected override void OnDispose()
     {

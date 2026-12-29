@@ -1,0 +1,56 @@
+@* The settings, over whatever page one is on: what this browser is told by the system, how the dashboard looks and
+   in which language it speaks here, and what the app is. The list of the parts stays while a part scrolls; in a
+   narrow window it is a list to choose from above the part. *@
+@using TinkerCNC.Web.Components.Layout.Settings
+<MudDialog Class="settings" ContentClass="settings-content" AriaLabel="@T["Layout.Nav.Settings"]">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@T["Layout.Nav.Settings"]</MudText>
+    </TitleContent>
+    <DialogContent>
+        <div class="settings-frame">
+            <MudList T="string" SelectedValue="@_shown.Id" SelectedValueChanged="Show" SelectionMode="SelectionMode.SingleSelection" Color="Color.Secondary" Dense="true" Class="settings-parts"
+                     aria-label="@T["Layout.Settings.Parts"]">
+                @foreach (var part in SettingsParts.All)
+                {
+                    <MudListItem @key="part.Id" Value="@part.Id" Icon="@part.Icon">
+                        <span class="settings-part-name">@T[part.Title]</span>
+                    </MudListItem>
+                }
+            </MudList>
+            <div class="settings-switch">
+                <MudSelect T="string" Value="@_shown.Id" ValueChanged="Show" ToStringFunc="@(id => SettingsParts.Find(id) is { } part ? T[part.Title] : "")" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                           AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft"
+                           UserAttributes="@(new Dictionary<string, object?> { ["aria-label"] = T["Layout.Settings.Parts"] })">
+                    @foreach (var part in SettingsParts.All)
+                    {
+                        <MudSelectItem @key="part.Id" Value="@part.Id">@T[part.Title]</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            @* Made anew for each part, so that a part starts at its top. The keyboard reaches it, to scroll what holds no field. *@
+            <div @key="_shown.Id" class="settings-page" role="region" tabindex="0" aria-label="@T[_shown.Title]">
+                <DynamicComponent Type="@_shown.Component" />
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    /// <summary>The part to open (<see cref="SettingsPart.Id"/>); without one, the part that was open last in this tab.</summary>
+    [Parameter] public string? Part { get; set; }
+
+    [Inject] private Frame Frame { get; set; } = default!;
+
+    private SettingsPart _shown = SettingsParts.All[0];
+
+    protected override void OnInitialized() => _shown = SettingsParts.Find(Part ?? Frame.SettingsPart) ?? _shown;
+
+    /// <summary>Goes to a part; also while the settings are open already, for a link that leads to one.</summary>
+    public void Show(string? part)
+    {
+        if (SettingsParts.Find(part) is not { } found || found == _shown) return;
+        _shown = found;
+        Frame.SettingsPart = found.Id;
+        _ = InvokeAsync(StateHasChanged);
+    }
+}

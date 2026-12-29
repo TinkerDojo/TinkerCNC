@@ -1,0 +1,26 @@
+@* The language of the dashboard in this browser: the browser's own, or one that is chosen. *@
+@inject NavigationManager Navigation
+
+<PartHead Title="@T["Pages.Language.Title"]" Lead="@T["Pages.Language.Intro"]" />
+
+@* Buttons and not radio buttons: those choose with every press of an arrow key, and each choice loads the page anew. *@
+<div class="choice-lines" role="group" aria-label="@T["Pages.Language.Heading"]">
+    <ChoiceLine Name="@T["Pages.Language.Automatic"]" About="@T["Pages.Language.AutomaticHint", T.Preference.Browser.NativeName]" Chosen="@(T.Preference.Chosen is null)" OnChoose="() => Choose(null)" />
+    @foreach (var language in UiLanguages.All)
+    {
+        <ChoiceLine @key="language.Code" Name="@language.NativeName" Lang="@language.Code" Chosen="@(T.Preference.Chosen == language)" OnChoose="() => Choose(language)" />
+    }
+</div>
+
+<p class="set-note">@T["Pages.Language.Stored"]</p>
+
+@code {
+    // The circuit keeps the language it started with, so a new one loads the page anew (and sets the cookie on the
+    // way). One comes back to the page one was on, with the settings open at this part.
+    private void Choose(UiLanguage? language)
+    {
+        if (language == T.Preference.Chosen) return;
+        var here = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0];
+        Navigation.NavigateTo(LanguageEndpoints.Link(language, here + SettingsParts.Link("language")), forceLoad: true);
+    }
+}

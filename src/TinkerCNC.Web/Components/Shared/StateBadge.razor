@@ -1,14 +1,15 @@
-<span class="state state-@Css @(Small ? "state-sm" : "")">@Label</span>
+@* The state the machine reports (Idle, Run, Hold, Alarm ...), in the dashboard's language and its colour. *@
+<span class="@($"state {ClassOf(State)} {(Small ? "state-sm" : null)}")">@Label</span>
 
 @code {
     [Parameter] public string? State { get; set; }
     [Parameter] public bool Small { get; set; }
 
-    private sealed record Look(string Css, Text Label);
+    private sealed record Shown(string Css, Text Label);
 
     // States the machine reports: Idle, Run, Hold, Home, Tool, Wait, Jog, Alarm, Sleep (a suffix after ':' is a detail).
-    private static readonly IReadOnlyDictionary<string, Look> Looks =
-        new Dictionary<string, Look>(StringComparer.OrdinalIgnoreCase)
+    private static readonly IReadOnlyDictionary<string, Shown> Looks =
+        new Dictionary<string, Shown>(StringComparer.OrdinalIgnoreCase)
         {
             ["Idle"] = new("idle", Texts.Of("Shared.State.Idle")),
             ["Run"] = new("run", Texts.Of("Shared.State.Run")),
@@ -23,13 +24,20 @@
             ["Sleep"] = new("sleep", Texts.Of("Shared.State.Sleep")),
         };
 
-    private Look? Known => Looks.GetValueOrDefault((State ?? "").Split(':')[0]);
+    private static Shown? Find(string? state) => Looks.GetValueOrDefault((state ?? "").Split(':')[0]);
 
-    private string Css => Known?.Css ?? "unknown";
+    /// <summary>The class that gives a state its colour (state-run, state-alarm ...), for whatever else shows it.</summary>
+    public static string ClassOf(string? state) => $"state-{Find(state)?.Css ?? "unknown"}";
 
     /// <summary>The detail the machine adds after the state (":0" of "Hold:0"), kept as it is.</summary>
-    private string Detail => State?.IndexOf(':') is >= 0 and var colon ? State[colon..] : "";
+    private static string DetailOf(string state) => state.IndexOf(':') is >= 0 and var colon ? state[colon..] : "";
 
-    /// <summary>A known state in the dashboard's language (with its detail); anything else as the machine reported it.</summary>
-    private string Label => Known is { } look ? T[look.Label] + Detail : string.IsNullOrEmpty(State) ? "—" : State;
+    /// <summary>
+    /// A known state in the dashboard's language (with its detail); anything else as the machine reported it. For
+    /// whatever names the state in a sentence of its own.
+    /// </summary>
+    public static string Named(Texts texts, string? state) =>
+        string.IsNullOrEmpty(state) ? "—" : Find(state) is { } look ? texts[look.Label] + DetailOf(state) : state;
+
+    private string Label => Named(T, State);
 }

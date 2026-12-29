@@ -1,58 +1,85 @@
 @* 3D view of the program's toolpath with the tool head, in the machine at the work origin (wwwroot/js/toolpath-view.js):
    Live shows what has been cut so far, Preview the whole toolpath as it is once the job has run. *@
+@using TinkerCNC.Web.Components.Machine.View
 @inherits JobComponent
 @inject UiPreferences Preferences
 @inject JobControls Controls
 @inject IJSRuntime JS
 
-<section class="card toolpath-card">
-    <div class="card-head">
-        <h2><Icon Name="cube" /> @T["Setups.Toolpath.Title"]</h2>
-        <div class="head-tools">
-            <div class="seg seg-sm" role="tablist">
-                @foreach (var tab in Tabs)
+<Section Title="@T["Setups.Toolpath.Title"]" Icon="@AppIcons.Toolpath" Flush="true" Class="viewer toolpath-card">
+    <Actions>
+        <MudToggleGroup T="string" Value="@Mode" ValueChanged="@(mode => _chosenMode = mode)" SelectionMode="SelectionMode.SingleSelection" Color="Color.Primary" Size="Size.Small"
+                        Outlined="true" Delimiters="true" aria-label="@T["Setups.Toolpath.Modes"]">
+            @foreach (var tab in Tabs)
+            {
+                <MudToggleItem Value="@tab.Mode" Text="@T[tab.Label]" title="@T[tab.Title]" />
+            }
+        </MudToggleGroup>
+        <InfoPopover Title="@T["Setups.Toolpath.About"]">
+            @if (WorkZPending)
+            {
+                <p>@T["Common.WorkZPending"]</p>
+            }
+            else if (Job.Timeline is not null && Session.Limits.Travel is { } travel && MachineFrame.StockHeight(Session.Status, travel) is { } stock)
+            {
+                <p>@T["Common.StockHeight", stock.ToString("0.#", CultureInfo.InvariantCulture)]</p>
+            }
+            <p>@T["Setups.Toolpath.Hint"]</p>
+            <p>@T["Setups.Toolpath.GestureHint"]</p>
+        </InfoPopover>
+    </Actions>
+    <ChildContent>
+        <div class="stage on-dark">
+            <div class="stage-bar">
+                <div class="views" role="group" aria-label="@T["Setups.Toolpath.Views"]">
+                    @foreach (var view in Views)
+                    {
+                        <MudTooltip Text="@T[view.Title]">
+                            @if (view.Icon is { } icon)
+                            {
+                                <MudIconButton Icon="@icon" Size="Size.Small" Color="Color.Inherit" Disabled="@_unavailable" OnClick="() => InvokeViewAsync(Js.SetView, view.Key)" aria-label="@T[view.Title]" />
+                            }
+                            else
+                            {
+                                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Inherit" Disabled="@_unavailable" OnClick="() => InvokeViewAsync(Js.SetView, view.Key)">@T[view.Label]</MudButton>
+                            }
+                        </MudTooltip>
+                    }
+                </div>
+                <span class="spacer"></span>
+                <MudTooltip Text="@T["Setups.Toolpath.RapidsHint"]">
+                    <MudSwitch T="bool" Value="@_rapids" ValueChanged="ToggleRapidsAsync" Size="Size.Small" Color="Color.Primary" Disabled="@_unavailable" Class="rapids" aria-label="@T["Setups.Toolpath.RapidsHint"]">G0</MudSwitch>
+                </MudTooltip>
+            </div>
+            <div class="toolpath-stage">
+                <div class="toolpath-canvas" @ref="_canvas"></div>
+                @if (Job.Timeline is null)
                 {
-                    <button role="tab" class="@(Mode == tab.Mode ? "active" : "")" aria-selected="@(Mode == tab.Mode ? "true" : "false")"
-                            title="@T[tab.Title]" @onclick="() => _chosenMode = tab.Mode">@T[tab.Label]</button>
+                    <div class="toolpath-empty"><span>@T["Setups.Toolpath.NoProgram"]</span></div>
+                }
+                else if (!_unavailable)
+                {
+                    <div class="toolpath-notes">
+                        @if (WorkZPending)
+                        {
+                            <span class="toolpath-pending"><Icon Name="alert" Size="12" /> @T["Setups.Toolpath.ZPending"]</span>
+                        }
+                        <ul class="tool-legend" aria-label="@T["Setups.Toolpath.Tools"]">
+                            @foreach (var tool in Tools)
+                            {
+                                <li title="@T[tool.DisplayLabel]" style="--tool:@ToolPalette.ColorFor(tool.ToolNumber)">T@(tool.ToolNumber)</li>
+                            }
+                        </ul>
+                    </div>
                 }
             </div>
-            <div class="seg seg-sm">
-                @foreach (var view in Views)
-                {
-                    <button title="@T[view.Title]" @onclick="() => InvokeViewAsync(Js.SetView, view.Key)">@T[view.Label]</button>
-                }
-            </div>
-            <label class="check" title="@T["Setups.Toolpath.RapidsHint"]">
-                <input type="checkbox" checked="@_rapids" @onchange="ToggleRapidsAsync" /> G0
-            </label>
         </div>
-    </div>
-
-    <div class="toolpath-stage">
-        <div class="toolpath-canvas" @ref="_canvas"></div>
-        @if (Job.Timeline is null)
-        {
-            <div class="toolpath-empty">@T["Setups.Toolpath.NoProgram"]</div>
-        }
-    </div>
-
-    @if (WorkZPending)
-    {
-        <p class="hint warn">@T["Common.WorkZPending"]</p>
-    }
-    <details class="hint-more">
-        <summary>@T["Setups.Toolpath.About"]</summary>
-        @if (!WorkZPending && Job.Timeline is not null && Session.Limits.Travel is { } travel && MachineFrame.StockHeight(Session.Status, travel) is { } stock)
-        {
-            <p class="hint muted">@T["Common.StockHeight", stock.ToString("0.#", CultureInfo.InvariantCulture)]</p>
-        }
-        <p class="hint muted">@T["Setups.Toolpath.Hint"]</p>
-        <p class="hint muted">@T["Setups.Toolpath.GestureHint"]</p>
-    </details>
-</section>
+    </ChildContent>
+</Section>
 
 @code {
-    private sealed record ViewButton(string Key, Text Label, Text Title);
+    /// <param name="Icon">Shown instead of the label, where a sign says it as well.</param>
+    private sealed record ViewButton(string Key, Text Label, Text Title, string? Icon = null);
 
     /// <summary>A tab: which moves are drawn (<c>live</c>: those executed so far, <c>preview</c>: all).</summary>
     private sealed record ModeTab(string Mode, Text Label, Text Title);
@@ -91,8 +118,8 @@
         new("iso", Texts.Of("Setups.Toolpath.Iso"), Texts.Of("Setups.Toolpath.IsoHint")),
         new("top", Texts.Of("Setups.Toolpath.Top"), Texts.Of("Setups.Toolpath.TopHint")),
         new("front", Texts.Of("Setups.Toolpath.Front"), Texts.Of("Setups.Toolpath.FrontHint")),
-        new("fit", Texts.Of("Setups.Toolpath.Fit"), Texts.Of("Setups.Toolpath.FitHint")),
-        new("machine", Texts.Of("Setups.Toolpath.Machine"), Texts.Of("Setups.Toolpath.MachineHint")),
+        new("fit", Texts.Of("Setups.Toolpath.Fit"), Texts.Of("Setups.Toolpath.FitHint"), Icons.Material.Outlined.FitScreen),
+        new("machine", Texts.Of("Setups.Toolpath.Machine"), Texts.Of("Setups.Toolpath.MachineHint"), AppIcons.Machine),
     ];
 
     private const string Live = "live";
@@ -110,6 +137,7 @@
     private IJSObjectReference? _module;
     private IJSObjectReference? _view;
     private bool _rapids = true;
+    private bool _unavailable; // the browser draws no 3D: the stage says so, and what steers the view is switched off
     private GCodeAnalysis? _shownProgram;
     private ViewState? _shownState;
     private string? _chosenMode; // null: Live while a job runs, Preview otherwise
@@ -121,6 +149,10 @@
     private bool WorkZPending =>
         Job.Timeline is not null && !Job.IsPlaying && Controls.Get(Session) is { Program: not null, Options.ProbesWorkZ: true };
     private int _loads;
+
+    /// <summary>The program's tools in the order they come, for the legend of their colours.</summary>
+    private IEnumerable<ToolSegment> Tools =>
+        Job.Timeline?.Segments.Select(s => s.Segment).Where(s => s.ToolNumber is not null).DistinctBy(s => s.ToolNumber) ?? [];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -146,7 +178,8 @@
             _module = await JS.InvokeAsync<IJSObjectReference>("import", Js.Module);
             _view = await _module.InvokeAsync<IJSObjectReference?>(Js.Create, _canvas);
             await InvokeViewAsync(Js.ShowRapids, _rapids);
-            StateHasChanged(); // the checkbox may have changed
+            _unavailable = _view is null;
+            StateHasChanged(); // the switch may have changed
         }
         catch (JSDisconnectedException) { }
     }
@@ -186,9 +219,9 @@
     /// </summary>
     private double[]? WorkOrigin => Session.Status?.WorkZero;
 
-    private async Task ToggleRapidsAsync(ChangeEventArgs e)
+    private async Task ToggleRapidsAsync(bool rapids)
     {
-        _rapids = e.Value is true;
+        _rapids = rapids;
         await InvokeViewAsync(Js.ShowRapids, _rapids);
         await Preferences.SetAsync(RapidsKey, _rapids);
     }

@@ -1,0 +1,38 @@
+@* The bell in the bar at the top: how many notifications of the machines wait for an answer, and the way to them. *@
+@inherits LiveComponent
+@inject NotificationCenter Center
+@inject MachineSessionManager Sessions
+@inject Frame Frame
+
+@{
+    var open = Open;
+    var shown = Frame.Panel == Frame.Notifications;
+    var words = open > 0 ? T.Count("Layout.Bell.Open", open) : T["Machine.Notifications.Title"];
+}
+@* No tooltip while its panel is open: it would lie over the panel's ×. *@
+<MudTooltip Text="@words" Disabled="@shown">
+    <MudBadge Content="@(open > 9 ? "9+" : open.ToString())" Visible="@(open > 0)" Color="Color.Error" Overlap="true" Bordered="false" Class="panel-badge">
+        <MudIconButton Icon="@(open > 0 ? Icons.Material.Outlined.NotificationsActive : Icons.Material.Outlined.Notifications)" Color="Color.Inherit" Class="@(shown ? "pressed" : null)"
+                       OnClick="@(() => Frame.Toggle(Frame.Notifications))" aria-label="@words" aria-pressed="@(shown ? "true" : "false")" data-panel="@Frame.Notifications" />
+    </MudBadge>
+</MudTooltip>
+
+@code {
+    /// <summary>What waits for an answer, on the machine whose page is open and on every connected one.</summary>
+    private int Open =>
+        (Frame.Machine is { } inView ? new[] { inView } : []).Concat(Sessions.Connected).Distinct().Sum(session => Center.Get(session).OpenCount);
+
+    protected override void OnInitialized()
+    {
+        Center.Changed += RequestRender;
+        Sessions.Changed += RequestRender;
+        Frame.Changed += RequestRender;
+    }
+
+    protected override void OnDispose()
+    {
+        Center.Changed -= RequestRender;
+        Sessions.Changed -= RequestRender;
+        Frame.Changed -= RequestRender;
+    }
+}

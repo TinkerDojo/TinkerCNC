@@ -1,22 +1,20 @@
 @* A G-code file from this computer: dropped on the zone or picked with the file dialog. *@
+@using TinkerCNC.Web.Components.Job.Card
 
-<label class="drop-zone @(Busy || _runner.Busy ? "disabled" : "")">
+<label class="file-drop file-over @(_runner.Busy ? "reading" : Busy ? "off" : null)">
     @if (_runner.Busy)
     {
-        <span class="spinner lg"></span>
+        <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Medium" aria-hidden="true" />
     }
     else
     {
-        <Icon Name="upload" Size="30" />
+        <MudIcon Icon="@AppIcons.Named("upload")" Size="Size.Large" Color="Color.Secondary" aria-hidden="true" />
     }
-    <b>@(_runner.Busy ? T["Setups.Local.Reading"] : T["Setups.Local.Drop"])</b>
+    <span class="file-drop-name">@(_runner.Busy ? T["Setups.Local.Reading"] : T["Setups.Local.Drop"])</span>
     <span class="muted small">@T["Setups.Local.Hint", ProgramFiles.AcceptText]</span>
-    <InputFile OnChange="OnChangeAsync" accept="@ProgramFiles.Accept" disabled="@Busy" />
+    <InputFile OnChange="OnChangeAsync" accept="@ProgramFiles.Accept" disabled="@(Busy || _runner.Busy)" />
 </label>
-@if (_runner.Error is { } error)
-{
-    <p class="hint err">@T[error]</p>
-}
+<Refusal Error="_runner.Error" Class="mt-3" />
 
 @code {
     private readonly ActionRunner _runner = new();

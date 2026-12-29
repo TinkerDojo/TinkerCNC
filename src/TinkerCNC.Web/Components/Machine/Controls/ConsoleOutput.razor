@@ -1,0 +1,60 @@
+@* What was sent to the machine and what it said, the newest line last. A sign and its weight tell a line that was
+   sent from an answer, not the colour alone. *@
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="console on-dark" @ref="_output" role="log" aria-live="off" tabindex="0" aria-label="@T["Machine.Console.Title"]">
+    @if (Lines.Count == 0)
+    {
+        <p class="console-empty">@T["Machine.Console.Empty"]</p>
+    }
+    @foreach (var line in Lines)
+    {
+        <div class="ln @Looks[line.Kind].Css">
+            <span class="ts">@line.Time.ToString("HH:mm:ss")</span>
+            <span class="dir" aria-hidden="true">@Looks[line.Kind].Sign</span>
+            <span class="tx">@line.Text</span>
+        </div>
+    }
+</div>
+
+@code {
+    private sealed record LineLook(string Sign, string Css);
+
+    private static readonly IReadOnlyDictionary<LogKind, LineLook> Looks = new Dictionary<LogKind, LineLook>
+    {
+        [LogKind.Sent] = new("›", "ln-sent"),
+        [LogKind.Received] = new("‹", "ln-received"),
+        [LogKind.Alarm] = new("!", "ln-alarm"),
+        [LogKind.Error] = new("×", "ln-error"),
+        [LogKind.System] = new("·", "ln-system"),
+    };
+
+    [Parameter, EditorRequired] public IReadOnlyList<LogLine> Lines { get; set; } = [];
+
+    private ElementReference _output;
+    private IJSObjectReference? _module;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Machine/Controls/ConsoleOutput.razor.js");
+            await _module.InvokeVoidAsync("follow", _output);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Shows the newest line, also to someone who had scrolled up.</summary>
+    public async Task ToNewestAsync()
+    {
+        if (_module is null) return;
+        try { await _module.InvokeVoidAsync("toNewest", _output); } catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_module is not null) await _module.DisposeAsync(); } catch (JSDisconnectedException) { }
+    }
+}

@@ -1,11 +1,11 @@
 @* One setup in the list of setups: what it is at a glance, and the way to its page. *@
 
-<a class="setup-row" href="@SetupLinks.Of(Entry.Setup.Id)">
+<a class="setup-line" href="@SetupLinks.Of(Entry.Setup.Id)">
     <SetupSummary Entry="Entry" Filter="@Filter">
         <Tags>
             @foreach (var machine in LoadedOn)
             {
-                <span class="tag tag-accent">@T["Setups.Row.LoadedOn", machine]</span>
+                <Pill Color="Color.Primary" Dot="true">@T["Setups.Row.LoadedOn", machine]</Pill>
             }
         </Tags>
     </SetupSummary>

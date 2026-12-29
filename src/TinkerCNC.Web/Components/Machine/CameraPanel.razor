@@ -1,110 +1,157 @@
+@* The machine's live camera: the picture on its dark stage with the controls above it, and the way to what was
+   recorded. The stage keeps its size whether the camera runs or not. *@
+@using TinkerCNC.Web.Components.Machine.View
 @inherits LiveComponent
 @inject CameraService Camera
+@inject RecordingStore Store
+@inject Toasts Toasts
 @inject IJSRuntime JS
 
-<section class="card video-card">
-    <div class="card-head">
-        <h2><Icon Name="camera" /> @T["Machine.Camera.Title"]</h2>
-        <div class="head-tools">
-            @if (_feed.Running && !_feed.Connected)
+<Section Title="@T["Machine.Camera.Title"]" Icon="@AppIcons.Camera" Flush="true" Class="viewer camera-card">
+    <Beside>
+        @if (_feed.Running && !_feed.Connected)
+        {
+            <Pill Color="Color.Warning" Busy="true" role="status">@T["Machine.Camera.Connecting"]</Pill>
+        }
+        else if (_feed.Frames > 0 && _feed.Running)
+        {
+            <Pill Color="Color.Success" Dot="true" title="@T.Count("Machine.Camera.FramesSeen", _feed.Frames, TimeFormat.Ago(_feed.LastFrameUtc))">@T["Machine.Camera.Live"]</Pill>
+        }
+    </Beside>
+    <Actions>
+        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@AppIcons.Timelapse" OnClick="@(() => _recordings = true)" aria-haspopup="dialog">
+            @T["Machine.Recordings.Title"]
+            @if (CountRecordings() is > 0 and var saved)
             {
-                <span class="chip chip-warn"><span class="dot dot-wait"></span> @T["Machine.Camera.Connecting"]</span>
+                <span class="count">@saved</span>
             }
+        </MudButton>
+    </Actions>
+    <ChildContent>
+        <div class="stage on-dark" @ref="_stage">
+            <div class="@($"stage-bar {(_feed.Running ? null : "off")}")" role="toolbar" aria-label="@T["Machine.Camera.Controls"]">
+                @if (_feed.Running)
+                {
+                    <MudTooltip Text="@T["Machine.Camera.Stop"]">
+                        <MudIconButton Icon="@Icons.Material.Outlined.VideocamOff" Size="Size.Small" Color="Color.Inherit" OnClick="Stop" aria-label="@T["Machine.Camera.Stop"]" />
+                    </MudTooltip>
+                    @if (_feed.IsRecording)
+                    {
+                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Inherit" Class="record on" StartIcon="@AppIcons.Named("stop")" OnClick="StopRecordingAsync" title="@T["Machine.Camera.StopRecording"]"><span class="record-words">@T["Machine.Camera.StopRecording"]</span></MudButton>
+                    }
+                    else
+                    {
+                        <BusyButton Variant="Variant.Text" Size="Size.Small" Color="Color.Inherit" Class="record" Icon="@AppIcons.Named("record")" Busy="@_runner.IsBusy(SavingKey)" OnClick="StartRecording">@T["Machine.Camera.Record"]</BusyButton>
+                    }
+                    <MudTooltip Text="@T["Machine.Camera.Snapshot"]">
+                        <MudIconButton Icon="@AppIcons.Named("snapshot")" Size="Size.Small" Color="Color.Inherit" Disabled="@(_feed.Frames == 0)" OnClick="Snapshot" aria-label="@T["Machine.Camera.Snapshot"]" />
+                    </MudTooltip>
+                    <span class="spacer"></span>
+                    <span class="zoom" title="@T["Machine.Camera.ZoomHint"]">
+                        <MudIconButton Icon="@AppIcons.Named("zoom-out")" Size="Size.Small" Color="Color.Inherit" OnClick="() => ZoomAsync(1 / ZoomStep)" title="@T["Machine.Camera.ZoomOut"]" aria-label="@T["Machine.Camera.ZoomOut"]" />
+                        <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Inherit" OnClick="ResetZoomAsync" title="@T["Machine.Camera.ZoomReset"]"><span class="zoom-level nums">1.0×</span></MudButton>
+                        <MudIconButton Icon="@AppIcons.Named("zoom-in")" Size="Size.Small" Color="Color.Inherit" OnClick="() => ZoomAsync(ZoomStep)" title="@T["Machine.Camera.ZoomIn"]" aria-label="@T["Machine.Camera.ZoomIn"]" />
+                    </span>
+                    <MudTooltip Text="@T["Machine.Camera.Fullscreen"]">
+                        <MudIconButton Icon="@AppIcons.Named("fullscreen")" Size="Size.Small" Color="Color.Inherit" OnClick="Fullscreen" aria-label="@T["Machine.Camera.Fullscreen"]" />
+                    </MudTooltip>
+                }
+            </div>
+            <div class="picture" @ref="_picture">
+                @if (_feed.Running)
+                {
+                    <img class="video" src="@($"video/{_feed.SourceId}/stream?n={_nonce}")" alt="@T["Machine.Camera.Title"]" />
+                    @if (_feed.Frames == 0)
+                    {
+                        <div class="picture-over" role="status">
+                            <BusyIcon Name="camera" Busy="true" Size="28" />
+                            <span>@(_feed.LastError is { } e ? T[e] : T["Machine.Camera.WaitingForFrames"])</span>
+                        </div>
+                    }
+                    @if (_feed.IsRecording)
+                    {
+                        <Pill Color="Color.Error" Dot="true" Class="rec-pill">@(_feed.IsTimelapse ? T["Machine.Camera.Badge.Timelapse"] : T["Machine.Camera.Badge.Recording"]) @Elapsed · @T.Count("Machine.Camera.RecordedFrames", _feed.RecordedFrames)</Pill>
+                    }
+                }
+                else
+                {
+                    <div class="picture-over">
+                        <MudIcon Icon="@Icons.Material.Outlined.VideocamOff" Class="picture-sign" aria-hidden="true" />
+                        <span>@T["Machine.Camera.IsOff"]</span>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Inherit" StartIcon="@AppIcons.Named("play")" OnClick="Start">@T["Machine.Camera.Start"]</MudButton>
+                    </div>
+                }
+            </div>
         </div>
-    </div>
-
-    <div class="video-stage" @ref="_stage">
-        @if (_feed.Running)
+        @if (Problem is { } problem)
         {
-            <img class="video" src="@($"video/{_feed.SourceId}/stream?n={_nonce}")" alt="@T["Machine.Camera.Title"]" />
-            @if (_feed.Frames == 0)
-            {
-                <div class="video-overlay">
-                    <span class="spinner lg"></span>
-                    <span>@(_feed.LastError is { } e ? T[e] : T["Machine.Camera.WaitingForFrames"])</span>
-                </div>
-            }
-            @if (_feed.IsRecording)
-            {
-                <div class="rec-badge"><span class="rec-dot"></span>@(_feed.IsTimelapse ? T["Machine.Camera.Badge.Timelapse"] : T["Machine.Camera.Badge.Recording"]) @Elapsed · @T.Count("Machine.Camera.RecordedFrames", _feed.RecordedFrames)</div>
-            }
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true" Class="viewer-note">@T[problem]</MudAlert>
         }
-        else
-        {
-            <div class="video-placeholder">
-                <Icon Name="camera" Size="44" />
-                <p>@T["Machine.Camera.IsOff"]</p>
-                <button class="btn btn-primary" @onclick="Start"><Icon Name="play" /> @T["Machine.Camera.Start"]</button>
-                <p class="muted small">@T.Html("Machine.Camera.StartHint")</p>
-            </div>
-        }
-    </div>
+    </ChildContent>
+</Section>
 
-    <div class="video-bar">
-        @if (_feed.Running)
-        {
-            <button class="btn btn-ghost" @onclick="Stop"><Icon Name="stop" /> @T["Common.Stop"]</button>
-            @if (_feed.IsRecording)
-            {
-                <button class="btn btn-rec active" @onclick="StopRecordingAsync"><Icon Name="stop" /> @T["Machine.Camera.StopRecording"]</button>
-            }
-            else
-            {
-                <button class="btn btn-rec" @onclick="StartRecording"><Icon Name="record" /> @T["Machine.Camera.Record"]</button>
-            }
-            <button class="btn btn-ghost" disabled="@(_feed.Frames == 0)" @onclick="Snapshot"><Icon Name="snapshot" /> @T["Machine.Camera.Snapshot"]</button>
-            <div class="zoom-controls" title="@T["Machine.Camera.ZoomHint"]">
-                <button class="btn btn-icon" title="@T["Machine.Camera.ZoomOut"]" @onclick="() => ZoomAsync(1 / ZoomStep)"><Icon Name="zoom-out" /></button>
-                <button class="zoom-level mono" title="@T["Machine.Camera.ZoomReset"]" @onclick="ResetZoomAsync">1.0×</button>
-                <button class="btn btn-icon" title="@T["Machine.Camera.ZoomIn"]" @onclick="() => ZoomAsync(ZoomStep)"><Icon Name="zoom-in" /></button>
-            </div>
-            <button class="btn btn-icon" title="@T["Machine.Camera.Fullscreen"]" @onclick="Fullscreen"><Icon Name="fullscreen" /></button>
-        }
-        <div class="spacer"></div>
-        <span class="muted small">@(_feed.Frames > 0 ? T.Count("Machine.Camera.FramesSeen", _feed.Frames, TimeFormat.Ago(_feed.LastFrameUtc)) : "")</span>
-    </div>
-
-    @if (_saved.Count > 0)
-    {
-        <ul class="files">
-            @foreach (var f in _saved.AsEnumerable().Reverse().Take(5))
-            {
-                <li>
-                    <Icon Name="@(RecordingStore.IsVideo(f) ? "film" : "snapshot")" />
-                    <a href="@($"recordings/{Uri.EscapeDataString(Path.GetFileName(f))}")" target="_blank">@Path.GetFileName(f)</a>
-                    <span class="muted small mono" title="@f">@Path.GetDirectoryName(f)</span>
-                </li>
-            }
-        </ul>
-    }
-    @if (_feed.LastError is { } err && _feed.Frames > 0)
-    {
-        <p class="hint warn">@T[err]</p>
-    }
-</section>
+@if (_recordings)
+{
+    <RecordingsDialog Host="@Host" OnClose="CloseRecordings" />
+}
 
 @code {
     [Parameter, EditorRequired] public string Host { get; set; } = "";
     [Parameter] public string? Label { get; set; }
 
+    /// <summary>The page's address asks for the recordings: they open with the page.</summary>
+    [Parameter] public bool ShowRecordings { get; set; }
+
+    [Parameter] public EventCallback RecordingsClosed { get; set; }
+
     private const double ZoomStep = 1.5;
+    private const string SavingKey = "saving";
+
+    private readonly ActionRunner _runner = new();
 
     private CameraFeed _feed = default!;
-    private ElementReference _stage;
+    private ElementReference _stage;   // the picture with its controls: what fills the screen
+    private ElementReference _picture; // what zooms
     private IJSObjectReference? _zoomModule;
     private IJSObjectReference? _zoom;
     private int _nonce;
-    private readonly List<string> _saved = new();
+    private bool _recordings;
+    private int _saved;
+    private DateTime _savedAsOf; // when the folder was last changed, as counted
 
-    private string Elapsed => _feed.RecordingStartedUtc is { } t ? (DateTime.UtcNow - t).ToString(@"mm\:ss") : "";
+    private string Elapsed => _feed.RecordingStartedUtc is { } t ? Clock(DateTime.UtcNow - t) : "";
+
+    private static string Clock(TimeSpan t) => t.ToString(t.TotalHours >= 1 ? @"h\:mm\:ss" : @"mm\:ss");
+
+    /// <summary>What went wrong with a picture that was there, or with saving it; without a picture the stage says it.</summary>
+    private Text? Problem => _runner.Error ?? (_feed.Frames > 0 ? _feed.LastError : null);
 
     protected override void OnInitialized()
     {
         Camera.Changed += OnFeedChanged;
+        _recordings = ShowRecordings;
         StartTicker(TimeSpan.FromSeconds(1));
     }
 
     protected override void OnParametersSet() => _feed = Camera.Get(Host);
+
+    /// <summary>
+    /// How many recordings there are. Counted again only when the folder changed: a time-lapse of a job is completed
+    /// in the background, after the camera has said that it stopped recording.
+    /// </summary>
+    private int CountRecordings()
+    {
+        try
+        {
+            var asOf = Directory.GetLastWriteTimeUtc(Store.Directory);
+            if (asOf != _savedAsOf) (_saved, _savedAsOf) = (SavedRecording.In(Store.Directory).Count, asOf);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _saved = 0; // the list itself says why, when it is opened
+        }
+        return _saved;
+    }
 
     private void OnFeedChanged(CameraFeed feed)
     {
@@ -118,7 +165,7 @@
         try
         {
             _zoomModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/zoom-view.js");
-            _zoom = await _zoomModule.InvokeAsync<IJSObjectReference>("createZoomView", _stage, ".zoom-level");
+            _zoom = await _zoomModule.InvokeAsync<IJSObjectReference>("createZoomView", _picture, ".zoom-level");
         }
         catch (JSDisconnectedException) { }
     }
@@ -147,16 +194,24 @@
         Camera.Stop(Host);
     }
 
-    private void StartRecording() => Camera.StartRecording(Host, Label);
+    private void StartRecording() => _runner.Run(() => Camera.StartRecording(Host, Label));
 
-    private async Task StopRecordingAsync()
+    private Task StopRecordingAsync() => _runner.RunAsync(async () =>
     {
-        if (await Camera.StopRecordingAsync(Host) is { } path) _saved.Add(path);
-    }
+        if (await Camera.StopRecordingAsync(Host) is { } path) Saved(path);
+    }, SavingKey);
 
-    private void Snapshot()
+    private void Snapshot() => _runner.Run(() =>
     {
-        if (Camera.SaveSnapshot(Host, Label) is { } path) _saved.Add(path);
+        if (Camera.SaveSnapshot(Host, Label) is { } path) Saved(path);
+    });
+
+    private void Saved(string path) => Toasts.Done(Texts.Of("Machine.Camera.Saved", Path.GetFileName(path)));
+
+    private Task CloseRecordings()
+    {
+        _recordings = false;
+        return RecordingsClosed.InvokeAsync();
     }
 
     private async Task Fullscreen()

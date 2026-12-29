@@ -1,27 +1,19 @@
 @* Checks before the job, the time-lapse recorded here, and the machine's own job options. *@
+@using TinkerCNC.Web.Components.Job.Run
 @inherits JobControlComponent
 
 <OptionRow Title="@T["Job.Options.Modes"]" Hint="@T["Job.Options.Modes.Hint"]">
     <div class="mode-grid">
-        <label class="mode-check">
-            <input type="checkbox" @bind="Options.ScanMargin" />
-            <span>@T["Job.Options.ScanMargin"] <small>@T["Job.Options.ScanMargin.Hint"]</small></span>
-        </label>
-        <label class="mode-check">
-            <input type="checkbox" @bind="Options.Timelapse" />
-            <span>@T["Job.Options.Timelapse"] <small>@T["Job.Options.Timelapse.Hint"]</small></span>
-        </label>
+        <ModeCheck Name="@T["Job.Options.ScanMargin"]" About="@T["Job.Options.ScanMargin.Hint"]" @bind-Value="Options.ScanMargin" Disabled="@Control.IsBusy" />
+        <ModeCheck Name="@T["Job.Options.Timelapse"]" About="@T["Job.Options.Timelapse.Hint"]" @bind-Value="Options.Timelapse" Disabled="@Control.IsBusy" />
         @foreach (var mode in Control.Modes)
         {
-            var m = mode;
-            <label class="mode-check" title="@m.OnCommand / @m.OffCommand">
-                <input type="checkbox" checked="@Options.IsOn(m)" @onchange="e => Options.Modes[m.Key] = e.Value is true" />
-                <span>@T[m.Name] <small>@T[m.Description]</small></span>
-            </label>
+            <ModeCheck @key="mode.Key" Name="@T[mode.Name]" About="@T[mode.Description]" Commands="@($"{mode.OnCommand} / {mode.OffCommand}")"
+                       Value="@Options.IsOn(mode)" ValueChanged="on => Options.Modes[mode.Key] = on" Disabled="@Control.IsBusy" />
         }
     </div>
     @if (Control.Modes.Count == 0)
     {
-        <p class="hint muted">@T["Job.Options.Modes.Unknown"]</p>
+        <p class="option-note">@T["Job.Options.Modes.Unknown"]</p>
     }
 </OptionRow>

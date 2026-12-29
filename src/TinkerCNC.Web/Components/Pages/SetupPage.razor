@@ -12,79 +12,83 @@
 @if (Entry is not { } entry)
 {
     <PageTitle>@T["Setups.Page.PageTitle"]</PageTitle>
-    <header class="page-head machine-head">
-        <div class="head-left">
-            <a class="btn btn-icon" href="@SetupLinks.List" title="@T["Setups.Detail.Back"]"><Icon Name="back" Size="18" /></a>
-            <h1>@T["Setups.Detail.Gone"]</h1>
-        </div>
-    </header>
+    <div class="page">
+        <PageHead Title="@T["Setups.Page.Title"]" BackHref="@SetupLinks.List" BackLabel="@T["Setups.Detail.Back"]" />
+        <Section>
+            <Empty Icon="@AppIcons.Setup" Title="@T["Setups.Detail.Gone"]">
+                <MudButton Variant="Variant.Outlined" Href="@SetupLinks.List">@T["Setups.Detail.Back"]</MudButton>
+            </Empty>
+        </Section>
+    </div>
 }
 else
 {
     var s = entry.Setup;
     var machines = Machines.All;
     var target = Machines.Pick(_target);
-    var files = entry.Files.Where(f => !f.File.IsDeleted).ToList();
-    var editFile = EditFile(files);
+    var editFile = EditFile(entry.Files.Where(f => !f.File.IsDeleted).ToList());
     <PageTitle>@s.Name · TinkerCNC</PageTitle>
-    <header class="page-head setup-page-head">
-        <div class="head-left">
-            <a class="btn btn-icon" href="@SetupLinks.List" title="@T["Setups.Detail.Back"]"><Icon Name="back" Size="18" /></a>
-            <div class="setup-head">
-                <h1>@s.Name</h1>
+    <div class="page">
+        <PageHead Title="@s.Name" BackHref="@SetupLinks.List" BackLabel="@T["Setups.Detail.Back"]">
+            <ChildContent>
                 @if (s.Notes.Length > 0)
                 {
-                    <p class="setup-head-notes">@s.Notes</p>
+                    <p class="setup-page-notes">@s.Notes</p>
                 }
-                <div class="head-meta small">
+                <div class="setup-page-facts">
                     @if (s.IsDeleted)
                     {
-                        <span class="tag">@T["Setups.Item.Deleted", SetupTexts.Local(T, s.DeletedUtc!.Value)]</span>
+                        <Pill><Icon Name="trash" Size="12" /> @T["Setups.Item.Deleted", SetupTexts.Local(T, s.DeletedUtc!.Value)]</Pill>
                     }
-                    <span>@SetupTexts.Runs(T, s.RunCount, s.LastStartedUtc)</span>
-                    <span>@T["Setups.Item.Saved", SetupTexts.Local(T, s.UpdatedUtc)]</span>
+                    <span class="setup-facts">
+                        <span>@SetupTexts.Runs(T, s.RunCount, s.LastStartedUtc)</span>
+                        <span>@T["Setups.Item.Saved", SetupTexts.Local(T, s.UpdatedUtc)]</span>
+                    </span>
                 </div>
-            </div>
-        </div>
-        <div class="head-actions">
-            @if (s.IsDeleted)
-            {
-                <SetupRestore Setup="s" OnDeletedForever="@(() => Nav.NavigateTo(SetupLinks.List))" />
-            }
-            else
-            {
-                <button class="btn btn-ghost" @onclick="() => _editing = true"><Icon Name="pencil" /> @T["Setups.Detail.Edit"]</button>
-                @if (_confirm.IsAsking(s.Id))
+            </ChildContent>
+            <Actions>
+                @if (s.IsDeleted)
                 {
-                    <button class="btn btn-danger btn-danger-solid" title="@T["Setups.Item.DeleteHint"]" @onclick="Delete">@T["Setups.Item.ConfirmDelete"]</button>
+                    <SetupRestore Setup="s" Size="Size.Medium" OnDeletedForever="@(() => Nav.NavigateTo(SetupLinks.List))" />
                 }
                 else
                 {
-                    <button class="btn btn-ghost btn-danger" title="@T["Setups.Item.DeleteHint"]" @onclick="() => _confirm.AskAsync(s.Id)"><Icon Name="trash" /> @T["Setups.DeleteAsk"]</button>
+                    @if (_confirm.IsAsking(s.Id))
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="Delete">@T["Setups.Item.ConfirmDelete"]</MudButton>
+                    }
+                    else
+                    {
+                        <MudTooltip Text="@T["Setups.Item.DeleteHint"]">
+                            <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@Icons.Material.Outlined.Delete" OnClick="@(() => _confirm.AskAsync(s.Id))">@T["Setups.DeleteAsk"]</MudButton>
+                        </MudTooltip>
+                    }
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit" OnClick="@(() => _editing = true)">@T["Setups.Detail.Edit"]</MudButton>
                 }
-            }
-        </div>
-    </header>
+            </Actions>
+        </PageHead>
 
-    @if (_runner.Error is { } error)
-    {
-        <div class="notice notice-err dismissable" @onclick="_runner.Clear">@T[error] <Icon Name="x" /></div>
-    }
-
-    <div class="setup-area">
-        @if (!s.IsDeleted)
+        @if (_runner.Error is { } error)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(_ => _runner.Clear())" Class="setup-page-line">@T[error]</MudAlert>
+        }
+        @if (s.IsDeleted)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense="true" Class="setup-page-line">@T["Setups.Detail.DeletedNote"]</MudAlert>
+        }
+        else
         {
             <MachineTargetBar Machines="machines" Target="target" OnChosen="address => _target = address" />
         }
-        <div class="setup-detail">
+        <div class="columns">
             <SetupFilesCard Entry="entry" Target="target" OnOpen="OpenAsync" />
             @if (s.IsDeleted)
             {
-                <SetupOptionsCard Setup="s" FileCount="files.Count" />
+                <SetupOptionsCard Setup="s" />
             }
             else
             {
-                <SetupOptionsCard Setup="s" FileCount="files.Count" Machine="@target?.Name"
+                <SetupOptionsCard Setup="s" Machine="@target?.Name" Busy="_runner.Busy" WhyNot="WhyNotEdit(target, editFile)"
                                   CanEdit="@(target is { Control.IsBusy: false } && editFile is not null)"
                                   OnEdit="@(() => _runner.RunAsync(() => editFile is null ? Task.CompletedTask : OpenAsync(editFile)))" />
             }
@@ -149,6 +153,10 @@ else
     /// <summary>The file that goes to the machine to edit the options there: the one started last, else the first.</summary>
     private static SetupFile? EditFile(IReadOnlyList<SetupFileEntry> files) =>
         files.Where(f => !f.FileMissing).OrderByDescending(f => f.File.LastStartedUtc ?? DateTime.MinValue).FirstOrDefault()?.File;
+
+    /// <summary>What the user has to do before the options can be edited on a machine.</summary>
+    private static Text? WhyNotEdit(MachineTarget? target, SetupFile? file) =>
+        target is null ? Texts.Of("Setups.Page.NoMachine.Short") : file is null ? Texts.Of("Setups.Options.NoFile") : null;
 
     /// <summary>
     /// The file becomes the machine's program and its page opens at the Job card; when that would replace options

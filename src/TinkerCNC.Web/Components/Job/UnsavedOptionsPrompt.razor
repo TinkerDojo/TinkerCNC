@@ -1,18 +1,20 @@
 @* Asked before a file of another setup replaces start options that were changed on a machine and not saved:
    save them to their setup first, let them go, or stay. *@
 @using TinkerCNC.Programs
+@using TinkerCNC.Web.Components.Job.Card
 
-<div class="notice notice-warn unsaved-prompt" role="alertdialog" aria-label="@T["Setups.Unsaved.Title"]">
-    <p><Icon Name="alert" /> @T["Setups.Unsaved.Question", Control.Setup?.Name, FileName]</p>
-    <div class="form-actions">
-        <button class="btn btn-sm btn-primary" data-default @onclick="SaveAsync"><Icon Name="save" /> @T["Setups.Unsaved.Save"]</button>
-        <button class="btn btn-sm" @onclick="OnProceed">@T["Setups.Unsaved.Discard"]</button>
-        <button class="btn btn-sm btn-ghost" @onclick="OnCancel">@T["Common.Cancel"]</button>
-    </div>
-    @if (_runner.Error is { } error)
-    {
-        <p class="hint err">@T[error]</p>
-    }
+<div class="unsaved-prompt" role="alertdialog" aria-label="@T["Setups.Unsaved.Title"]">
+    <AskNotice>
+        <ChildContent>
+            <p>@T["Setups.Unsaved.Question", Control.Setup?.Name, FileName]</p>
+            <Refusal Error="_runner.Error" Class="mt-2" />
+        </ChildContent>
+        <Actions>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" Size="Size.Small" OnClick="SaveAsync" data-default>@T["Setups.Unsaved.Save"]</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="OnProceed">@T["Setups.Unsaved.Discard"]</MudButton>
+            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="OnCancel">@T["Common.Cancel"]</MudButton>
+        </Actions>
+    </AskNotice>
 </div>
 
 @code {

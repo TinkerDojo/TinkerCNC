@@ -1,0 +1,44 @@
+@* The files of a setup to queue, a line each to tick, with one tick for all of them. *@
+
+@{ var there = Files.Count(f => !f.FileMissing); }
+@if (Files.Count == 0)
+{
+    <p class="muted small">@T["Job.QueueAdd.NoFiles"]</p>
+}
+else
+{
+    <div class="queue-pick">
+        @if (there > 1)
+        {
+            <MudCheckBox T="bool?" Value="@(Ticked.Count == 0 ? false : Ticked.Count == there ? true : null)" ValueChanged="@(_ => OnTickAll.InvokeAsync())" Color="Color.Primary" Dense="true" Class="queue-pick-line all">
+                @T["Job.QueueAdd.TickAll"]
+            </MudCheckBox>
+        }
+        @foreach (var file in Files)
+        {
+            var id = file.File.Id;
+            <MudCheckBox T="bool" @key="id" Value="@Ticked.Contains(id)" ValueChanged="@(on => OnTick.InvokeAsync((id, on)))" Disabled="@file.FileMissing" Color="Color.Primary" Dense="true" Class="queue-pick-line">
+                <span class="mono">@file.File.OriginalFileName</span>
+                @if (file.Size is { } size)
+                {
+                    <span class="queue-pick-size">@ProgramFiles.Size(size)</span>
+                }
+                else
+                {
+                    <Pill Color="Color.Error"><Icon Name="alert" Size="12" /> @T["Job.FileMissing"]</Pill>
+                }
+            </MudCheckBox>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SetupFileEntry> Files { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlySet<long> Ticked { get; set; } = new HashSet<long>();
+
+    /// <summary>A file, by its id, was ticked or no longer is.</summary>
+    [Parameter] public EventCallback<(long Id, bool On)> OnTick { get; set; }
+
+    /// <summary>All of them, or none when all were ticked.</summary>
+    [Parameter] public EventCallback OnTickAll { get; set; }
+}

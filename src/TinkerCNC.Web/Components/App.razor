@@ -8,67 +8,68 @@
     <title>TinkerCNC</title>
     <ResourcePreloader />
     <script>
-        // The navigation is collapsed, or not, before the first paint; tinkercnc.toggleNav (below) keeps the choice.
-        try { if (localStorage.getItem('tinkercnc.nav') === 'collapsed') document.documentElement.classList.add('nav-collapsed'); } catch { }
-        // The theme too: "light" or "dark" as chosen under Settings → Appearance, otherwise the system's
-        // (data-theme on the page, read by app.css); tinkercnc.setTheme (below) keeps the choice.
-        window.tinkercncTheme = (() => {
-            const system = matchMedia('(prefers-color-scheme: dark)');
-            const chosen = () => {
-                try { const theme = localStorage.getItem('tinkercnc.theme'); return theme === 'light' || theme === 'dark' ? theme : 'system'; }
-                catch { return 'system'; }
-            };
-            const apply = () => {
-                const theme = chosen();
-                document.documentElement.dataset.theme = theme === 'system' ? (system.matches ? 'dark' : 'light') : theme;
-            };
-            apply();
-            system.addEventListener('change', apply);
-            return { chosen, apply };
+        // Light or dark, before the first paint: as chosen under Settings → Appearance (the cookie TinkerCNC.Look,
+        // "look.mode"), or as the system says. The ground is coloured by it (LookStyle below), so nothing flashes;
+        // js/frame.js follows a change. A browser that chose light or dark in an earlier version keeps that.
+        (() => {
+            const root = document.documentElement;
+            let mode = (document.cookie.match(/(?:^|; )@(LookChoice.CookieName.Replace(".", "\\."))=[a-z]+\.([a-z]+)/) || [])[1];
+            try {
+                const before = localStorage.getItem('tinkercnc.theme');
+                if (!mode && (before === 'light' || before === 'dark')) {
+                    mode = before;
+                    document.cookie = '@(LookChoice.CookieName)=@(Look.First.Id).' + before + '; path=/; max-age=157680000; samesite=lax';
+                }
+                localStorage.removeItem('tinkercnc.theme');
+            } catch { }
+            root.dataset.theme = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
         })();
     </script>
     <link rel="icon" type="image/png" href="@Assets["favicon.png"]" />
+    <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["css/frame.css"]" />
+    <link rel="stylesheet" href="@Assets["css/settings.css"]" />
+    <link rel="stylesheet" href="@Assets["css/machines.css"]" />
+    <link rel="stylesheet" href="@Assets["css/machine.css"]" />
+    <link rel="stylesheet" href="@Assets["css/controls.css"]" />
+    <link rel="stylesheet" href="@Assets["css/job.css"]" />
+    <link rel="stylesheet" href="@Assets["css/run.css"]" />
+    <link rel="stylesheet" href="@Assets["css/queue.css"]" />
+    <link rel="stylesheet" href="@Assets["css/setups.css"]" />
     <link rel="stylesheet" href="@Assets["TinkerCNC.styles.css"]" />
+    <LookStyle Of="Choice.Look" />
     <ImportMap />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="Interactive" />
 </head>
 
 <body>
-    <Routes @rendermode="InteractiveServer" Language="@Preference.Chosen?.Code" BrowserLanguage="@Preference.Browser.Code" />
+    <Routes @rendermode="Interactive" Language="@Preference.Chosen?.Code" BrowserLanguage="@Preference.Browser.Code" Look="@Choice.Kept" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <script>
-        window.tinkercnc = {
-            scrollToBottom: el => { if (el) el.scrollTop = el.scrollHeight; },
-            fullscreen: el => { if (el && el.requestFullscreen) el.requestFullscreen(); },
-            // Collapses the navigation to a strip of icons or opens it again, remembered in this browser.
-            toggleNav: () => {
-                const collapsed = document.documentElement.classList.toggle('nav-collapsed');
-                try { localStorage.setItem('tinkercnc.nav', collapsed ? 'collapsed' : 'expanded'); } catch { }
-                window.dispatchEvent(new Event('resize')); // the 3D views fit their new width
-            },
-            // The theme of this browser: "light", "dark" or "system".
-            theme: () => window.tinkercncTheme.chosen(),
-            setTheme: theme => {
-                try { localStorage.setItem('tinkercnc.theme', theme); } catch { }
-                window.tinkercncTheme.apply();
-            }
-        };
-    </script>
+    <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
+    <script src="@Assets["js/frame.js"]"></script>
+    <script src="@Assets["js/keep-focus.js"]"></script>
 </body>
 
 </html>
 
 @code {
+    // Not rendered twice (first on the server, then live): a page that watches a machine starts watching once.
+    private static readonly IComponentRenderMode Interactive = new InteractiveServerRenderMode(prerender: false);
+
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     private LanguagePreference Preference { get; set; } = default!;
 
-    // The page itself is rendered here, the interactive part on its own circuit: Routes passes the language on to it.
+    private LookChoice Choice { get; set; } = LookChoice.First;
+
+    // The page itself is rendered here, the interactive part on its own circuit: Routes passes the language and the
+    // look on to it.
     protected override void OnInitialized()
     {
         Preference = LanguagePreference.For(HttpContext);
+        Choice = LookChoice.For(HttpContext);
         T.Use(Preference);
     }
 }

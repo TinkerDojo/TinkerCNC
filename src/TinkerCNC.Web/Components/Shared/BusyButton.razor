@@ -1,0 +1,26 @@
+@* A button whose action takes a moment: while it runs, a turning ring stands where its icon was and it cannot be
+   pressed again. Everything else is a MudButton's. *@
+<MudButton Variant="@Variant" Color="@Color" Size="@Size" Disabled="@(Disabled || Busy)" FullWidth="@FullWidth" Class="@Class"
+           StartIcon="@(Busy ? null : Icon)" OnClick="OnClick" @attributes="Attributes">
+    @if (Busy)
+    {
+        <MudProgressCircular Indeterminate="true" Class="busy-ring in-button" aria-hidden="true" />
+    }
+    @ChildContent
+</MudButton>
+
+@code {
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public Variant Variant { get; set; } = Variant.Outlined;
+    [Parameter] public Color Color { get; set; } = Color.Default;
+    [Parameter] public Size Size { get; set; } = Size.Medium;
+    [Parameter] public bool FullWidth { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>A title, data-default, an aria attribute: handed on to the button.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+}

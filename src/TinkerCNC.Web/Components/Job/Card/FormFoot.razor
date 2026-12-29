@@ -1,0 +1,15 @@
+@* The end of a form in a dialog: why it was refused, and its buttons, the one that goes on last. *@
+
+<Refusal Error="Error" />
+<div class="form-foot">
+    <MudButton Variant="Variant.Text" OnClick="OnCancel">@T["Common.Cancel"]</MudButton>
+    <BusyButton Variant="Variant.Filled" Color="Color.Primary" Busy="@Busy" OnClick="OnSave" data-default>@SaveLabel</BusyButton>
+</div>
+
+@code {
+    [Parameter] public Text? Error { get; set; }
+    [Parameter, EditorRequired] public string SaveLabel { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

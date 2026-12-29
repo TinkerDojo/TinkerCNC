@@ -1,0 +1,13 @@
+@* The search for machines does not work: why, and what one does meanwhile. *@
+@if (Status.Error is { } reason)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="search-failure" role="alert">
+        <strong>@T["Pages.Machines.Search.Failed"]</strong>
+        <div>@T[reason]</div>
+        <div>@T["Pages.Machines.Search.FailedHint"]</div>
+    </MudAlert>
+}
+
+@code {
+    [Parameter, EditorRequired] public DiscoveryStatus Status { get; set; } = default!;
+}

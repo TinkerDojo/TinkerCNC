@@ -4,8 +4,21 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { loadMachineModel } from './machine-model.js';
 
-// On the stage colour of app.css: greys of its dark theme, its amber for the clearance plane, sand and beige for the stock.
-const COLORS = { travel: 0x7a7f99, bed: 0x474c6e, clearance: 0xf2c14e, stock: 0xcfbe9e, stockEdge: 0xe6d5b7 };
+// The stock looks like wood in every look of the dashboard; what is drawn around it takes the look's colours.
+const STOCK = { block: 0xcfbe9e, edge: 0xe6d5b7 };
+
+/** The dark stage's colours (.on-dark in app.css) as the look has them now. */
+function stageColors() {
+    const probe = document.createElement('span');
+    probe.className = 'on-dark';
+    probe.hidden = true;
+    document.body.appendChild(probe);
+    const style = getComputedStyle(probe);
+    const color = name => style.getPropertyValue(name).trim();
+    const colors = { travel: color('--muted'), bed: color('--line-2'), clearance: color('--warn') };
+    probe.remove();
+    return colors;
+}
 
 /** The drawn cutter + shank are 7 tool diameters long (see createHead in toolpath-view.js). */
 const STICK_OUT_DIAMETERS = 7;
@@ -13,6 +26,7 @@ const STICK_OUT_DIAMETERS = 7;
 export class MachineScene {
     /** @param onChange called when something was added later (the model arrived): re-fit and render. */
     constructor(scene, onChange) {
+        this.colors = stageColors();
         this.group = new THREE.Group();
         scene.add(this.group);
         this.frame = new THREE.Group();   // travel box, bed, clearance plane: rebuilt when the travel changes
@@ -84,17 +98,17 @@ export class MachineScene {
             child.material?.dispose();
         }
         const min = new THREE.Vector3(...machine.min), max = new THREE.Vector3(...machine.max);
-        this.frame.add(new THREE.Box3Helper(new THREE.Box3(min, max), COLORS.travel));
+        this.frame.add(new THREE.Box3Helper(new THREE.Box3(min, max), this.colors.travel));
 
         const size = max.clone().sub(min);
         const bed = this.bedPlane = new THREE.Mesh(new THREE.PlaneGeometry(size.x, size.y),
-            new THREE.MeshBasicMaterial({ color: COLORS.bed, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+            new THREE.MeshBasicMaterial({ color: this.colors.bed, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
         bed.position.set((min.x + max.x) / 2, (min.y + max.y) / 2, min.z);
         bed.visible = !this.bedModel;
         this.frame.add(bed);
 
         const clearance = new THREE.Mesh(new THREE.PlaneGeometry(size.x, size.y),
-            new THREE.MeshBasicMaterial({ color: COLORS.clearance, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
+            new THREE.MeshBasicMaterial({ color: this.colors.clearance, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
         clearance.position.set(bed.position.x, bed.position.y, machine.clearanceZ);
         this.frame.add(clearance);
         this.travelBox = new THREE.Box3(min, max);
@@ -143,10 +157,10 @@ export class StockBlock {
         const box = new THREE.BoxGeometry(1, 1, 1);
         this.group = new THREE.Group();
         this.group.add(new THREE.Mesh(box, new THREE.MeshStandardMaterial({
-            color: COLORS.stock, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.9,
+            color: STOCK.block, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.9,
         })));
         this.group.add(new THREE.LineSegments(new THREE.EdgesGeometry(box),
-            new THREE.LineBasicMaterial({ color: COLORS.stockEdge, transparent: true, opacity: 0.6 })));
+            new THREE.LineBasicMaterial({ color: STOCK.edge, transparent: true, opacity: 0.6 })));
         this.group.visible = false;
         parent.add(this.group);
     }

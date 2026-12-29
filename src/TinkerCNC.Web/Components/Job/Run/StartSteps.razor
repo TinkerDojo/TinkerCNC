@@ -1,0 +1,46 @@
+@* What happens when the job starts, in order, in plain words. *@
+@inherits JobControlComponent
+
+<div>
+    <h3 class="start-head">@T["Job.Start.Steps"]</h3>
+    <ol class="start-steps">
+        @foreach (var step in Steps(Plan))
+        {
+            <li>@step</li>
+        }
+    </ol>
+</div>
+
+@code {
+    /// <summary>The plan of the start; null while the options don't fit the program or the machine.</summary>
+    [Parameter, EditorRequired] public JobStartPlan? Plan { get; set; }
+
+    /// <summary>What happens when the job starts, in order, in plain words.</summary>
+    private IEnumerable<string> Steps(JobStartPlan? plan)
+    {
+        if (Control.Program is not { } program) yield break; // forgotten meanwhile
+        var source = program.Source;
+        if (source.NeedsUpload) yield return T["Job.Start.Step.Upload", source.FileName, source.MachinePath];
+        if (Control.Modes.Count > 0) yield return ModesText();
+        if (Options.WorkOrigin is WorkOriginChoice.BedCorner or WorkOriginChoice.HeadPosition)
+            yield return T["Job.Start.Step.WorkOrigin", T[WorkOrigins.For(Options.WorkOrigin).Describe(Options)]];
+        foreach (var step in plan?.Preparation?.Steps ?? []) yield return T[step.Label];
+        var tools = program.Analysis.Segments.Select(s => s.ToolNumber).Distinct().Count();
+        yield return T["Job.Start.Step.Run", source.FileName,
+            T.Count("Job.Start.Step.Operations", program.Analysis.Segments.Count), T.Count("Job.Start.Step.Tools", tools)];
+        if (Options.Timelapse)
+            yield return T["Job.Start.Step.Timelapse", JobTimelapse.Interval.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture),
+                JobTimelapse.SpeedUp.ToString("0", CultureInfo.InvariantCulture)];
+    }
+
+    private string ModesText()
+    {
+        var on = Control.Modes.Where(Options.IsOn).ToList();
+        var off = Control.Modes.Where(m => !Options.IsOn(m)).ToList();
+        return on.Count == 0 ? T["Job.Start.Step.ModesAllOff", ModeNames(off)]
+            : off.Count == 0 ? T["Job.Start.Step.ModesOn", ModeNames(on)]
+            : T["Job.Start.Step.ModesOnAndOff", ModeNames(on), ModeNames(off)];
+    }
+
+    private string ModeNames(IEnumerable<JobMode> modes) => string.Join(", ", modes.Select(m => T[m.Name]));
+}

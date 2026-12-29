@@ -1,0 +1,79 @@
+@* A length or a count. What is typed is taken as it is: outside its limits the field says so, and whether anything can
+   be done with it is for the one who uses the number to say. The control would move such a number to the nearest limit
+   by itself, and what was typed must not change unseen; so it is not told the limits. A field left empty, or with
+   something that is no number, goes back to the number it had. *@
+@using System.Numerics
+@typeparam TNumber where TNumber : struct, INumber<TNumber>
+
+<MudNumericField T="TNumber?" @ref="_field" Value="_shown" ValueChanged="TypedAsync" Label="@Label" Step="@Step" Disabled="@Disabled"
+                 Variant="Variant.Outlined" Margin="Margin.Dense" HideSpinButtons="@(!Spin)" Converter="Written"
+                 InputMode="@Keys"
+                 Adornment="@(Before is not null ? Adornment.Start : Unit is not null ? Adornment.End : Adornment.None)" AdornmentText="@(Before ?? Unit)"
+                 Validation="@((Func<TNumber?, string?>)Outside)" Class="@($"number-field {Class}")" aria-label="@AriaLabel" />
+
+@code {
+    [Parameter] public string? Label { get; set; }
+
+    /// <summary>Names the field where it stands without a label.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
+    [Parameter] public TNumber Value { get; set; }
+    [Parameter] public EventCallback<TNumber> ValueChanged { get; set; }
+    [Parameter] public string? Unit { get; set; }
+
+    /// <summary>A sign in front of the number, in place of a unit after it.</summary>
+    [Parameter] public string? Before { get; set; }
+
+    /// <summary>With the two small buttons that count up and down.</summary>
+    [Parameter] public bool Spin { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+    [Parameter, EditorRequired] public TNumber Step { get; set; }
+    [Parameter] public TNumber? Min { get; set; }
+    [Parameter] public TNumber? Max { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    // By itself the control takes the comma for one between thousands: "1,5" would become 15 mm.
+    private static readonly IReversibleConverter<TNumber?, string?> Written = new DecimalConverter<TNumber>();
+
+    private MudNumericField<TNumber?>? _field;
+    private TNumber? _shown;
+    private bool _unchecked = true;
+
+    /// <summary>The keyboard a phone brings up. Those for numbers can lack the minus sign, which an offset needs.</summary>
+    private InputMode Keys => Min is null ? InputMode.text : TNumber.IsInteger(Step) ? InputMode.numeric : InputMode.@decimal;
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _shown) return;
+        _shown = Value;
+        _unchecked = true;
+    }
+
+    // The control checks what is typed, not what comes from elsewhere: the options of a setup, or those of last time.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_unchecked || _field is null) return;
+        _unchecked = false;
+        await _field.ValidateAsync();
+        StateHasChanged();
+    }
+
+    /// <summary>What the field takes, when the number in it lies outside.</summary>
+    private string? Outside(TNumber? number) =>
+        (Min is not { } min || number is null || number >= min) && (Max is not { } max || number is null || number <= max) ? null
+        : Max is null ? T["Shared.Number.AtLeast", Min]
+        : T["Shared.Number.Between", Min, Max];
+
+    private async Task TypedAsync(TNumber? typed)
+    {
+        _shown = typed;
+        if (typed is { } number)
+        {
+            await ValueChanged.InvokeAsync(number);
+            return;
+        }
+        await Task.Yield(); // the empty field is drawn once, so that the number it had is a change to it
+        _shown = Value;
+    }
+}

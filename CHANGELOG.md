@@ -6,6 +6,75 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Five looks instead of two themes.** The dashboard comes in five looks, each in light and dark: **Indigo** (the
+  one it starts with), **Studio**, **Primer**, **Sage** and **Ember**, chosen under **Settings → Appearance**
+  together with light, dark or as the system says. They replace the blue and beige themes of 0.4.0; a browser that
+  had chosen light or dark keeps that. The choice is kept in a cookie, so a page is drawn in its colours from the
+  start. What stands behind pictures and code (camera, 3D views, timeline, console, G-code) is dark in every look.
+- **Real components.** Buttons, fields, menus, dialogs, tabs and switches are MudBlazor components now, shipped
+  with the app; they behave the same everywhere, work from the keyboard and are large enough for a finger.
+- **A frame around every page.** A top bar with the buttons of the machine's panels (Controls, Console, G-code),
+  the bell and the settings; the list of pages at the left, which folds to icons; and the panels at the right,
+  which stand beside the page in a wide window and lie over it in a narrow one. The bell and its notifications
+  are on every page, not only on a machine's.
+- **The settings are a dialog** over whatever page is open (Notifications, Appearance, Language, About); their old
+  addresses still open them. The recordings moved from Settings → Time-lapse to the camera card (see below).
+- **Machines page.** One card a machine with **Connect** and **Camera only**; the network search is a line under
+  the title and says why when it cannot search; a filter appears from four machines on; a machine is added in a
+  dialog, where "Query" is now **Check**; removing a machine added by address is in the card's menu.
+- **A machine's page.** Camera and toolpath stand side by side at the same height. An alarm is a red notice at the
+  top with Unlock and Reset in it, and a failed or lost connection says why in a notice of its own. The camera has
+  its controls in a bar above the picture, and **Recordings** opens a list of what was recorded (recordings,
+  snapshots, time-lapses of jobs) with a player and a download, and the player for a recording on the machine. The
+  toolpath has a legend of the tool colours and its explanations behind a help button.
+- **Controls panel.** Hold, Resume, Home, Unlock and Reset come first and stay in view while the panel scrolls;
+  then Position, Jog, Go to, Machine view and Air. The console follows the newest line only while one is at its
+  end, so that earlier lines can be read while the machine talks. The place a click on the machine view sends the tool
+  to stays marked until the tool is there.
+- **Job card.** Without a program it offers three sources (Setups, On the machine, This computer); the picker is a
+  dialog with the same three as tabs. The setup and the program are one block, with **Save options** filled only
+  while something changed and "Save to another setup…" in the block's menu. The start options are rows with their
+  explanation beside the control; Z probe and leveling are switches whose fields appear when they are on. The
+  start panel reads from top to bottom: whether it can start, the estimated time, what starting does, the
+  commands, where to start from, **Start job**; on a narrow card Start stays in reach in a bar at the bottom.
+- **A running job** shows the time left and when it ends, the progress with the line, then the tool, the next tool
+  change with the tool's name, the feed override and the measured operations. Waiting for a tool change is one
+  alert with **Confirm** in it. After a stop, resuming is one notice with what can be done.
+- **Queue and setups.** The queue's rows show position, file, setup, state and runs, with the rest in a menu;
+  clearing the queue is in the card's menu and asks once more. A setup's file has **Open** and **Queue** on its
+  row and replacing and deleting in its menu.
+- **Keyboard.** A button that gives way to another keeps the keyboard where it was (after **Stop** it is on
+  **Confirm stop**), and Escape closes a panel that lies over the page.
+- **Runs.** A number of runs outside 1 to 999 is refused with a message at its field; before, it was changed to
+  the nearest allowed number without a word.
+- **French.** The spaces before `:`, `;`, `?`, `!` and inside « » are no-break spaces, so a mark never starts a
+  line of its own.
+
+### Fixed
+- With two machines connecting at the same time, the first one's Connect button became usable again while it was
+  still connecting.
+- An error while disconnecting, while starting a recording or while taking a snapshot was not shown.
+- After a failed download of an update, every open window kept showing it as running.
+- The recording clock started again at 00:00 after an hour.
+- The mouse wheel over a camera picture that is not zoomed held the page instead of scrolling it.
+- An operation picked on the timeline was not marked in the program's text and could open out of view.
+- The buttons of the 3D views did nothing where the browser has no WebGL; they are switched off there.
+- The time at the timeline's cursor could cover the labels at its ends.
+- A number outside its limits was not marked at its field.
+- "Listing…" stayed forever when the machine's files could not be listed, and the list showed the error of an
+  earlier failed start.
+- The file switcher showed another file than the loaded one after a file failed to load.
+- An empty setup in the picker said that files could be added there.
+- With deleted setups shown, the file counts and the search included deleted files.
+- The runs field of a queue entry lost the cursor at every arrow key.
+- Trying **New setup** again after one of its files failed found its own name taken.
+- Pressing **Add** again after some files were refused queued the accepted ones twice.
+- Asking one machine by its address took the first answer on the network, so with several machines switched on,
+  adding a machine could show another machine's name.
+- Going from one machine's page straight to another's kept what the first one's cards showed (an error, a
+  confirmation that was open, typed values).
+
 ## [0.4.0] - 2026-12-25
 
 ### Changed

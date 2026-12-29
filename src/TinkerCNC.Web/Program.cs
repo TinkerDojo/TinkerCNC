@@ -1,3 +1,5 @@
+using MudBlazor;
+using MudBlazor.Services;
 using TinkerCNC.Host;
 using TinkerCNC.Web.Components;
 using TinkerCNC.Web.Components.Setups;
@@ -23,7 +25,24 @@ public static class Program
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents();
 
+        // The dashboard's controls. A confirmation ("saved") shows at the bottom for a few seconds (Toasts); the
+        // words the controls bring themselves come from the language files (ControlTexts).
+        builder.Services.AddMudServices(config =>
+        {
+            config.SnackbarConfiguration.PositionClass = Defaults.Classes.Position.BottomCenter;
+            config.SnackbarConfiguration.VisibleStateDuration = (int)Toasts.Lifetime.TotalMilliseconds;
+            config.SnackbarConfiguration.ShowTransitionDuration = 150;
+            config.SnackbarConfiguration.HideTransitionDuration = 300;
+            config.SnackbarConfiguration.MaxDisplayedSnackbars = Toasts.Most;
+            config.SnackbarConfiguration.PreventDuplicates = false;
+            config.SnackbarConfiguration.ShowCloseIcon = false;
+            config.SnackbarConfiguration.SnackbarVariant = Variant.Filled;
+        });
+        builder.Services.AddLocalizationInterceptor<ControlTexts>();
+
         builder.Services.AddTinkerCNCHost();
+        builder.Services.AddScoped<Appearance>();
+        builder.Services.AddScoped<Frame>();
         builder.Services.AddScoped<UiPreferences>();
         builder.Services.AddScoped<Texts>();
         builder.Services.AddScoped<SystemNotifications>();

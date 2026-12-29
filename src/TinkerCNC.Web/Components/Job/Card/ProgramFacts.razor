@@ -1,0 +1,17 @@
+@* What is known about the chosen program, in one quiet line: how large the cut is, where its corner lies, how many
+   operations. How long it takes stands on the timeline below and at the start. *@
+
+<span class="program-facts muted small nums">
+    @if (Program.Bounds is { } b)
+    {
+        <span title="@T["Setups.Program.SizeHint"]">@Mm(b.Width) × @Mm(b.Depth) × @Mm(b.MaxZ - b.MinZ) mm</span>
+        <span title="@T["Setups.Program.CornerHint"]">@T["Setups.Program.Corner", Mm(b.MinX), Mm(b.MinY)]</span>
+    }
+    <span>@T.Count("Setups.Program.Operations", Program.Analysis.Segments.Count)</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public SelectedProgram Program { get; set; } = default!;
+
+    private static string Mm(double value) => StartOptionsText.Mm(value);
+}

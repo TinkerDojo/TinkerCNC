@@ -1,0 +1,71 @@
+@* The version that runs, how it stands with updates, and the step there is: looking for one, or installing the one
+   that was found. A copy that cannot be updated says why, and offers no button. *@
+@inherits LiveComponent
+@inject AppUpdates Updates
+
+<div class="@($"set-status {(UpToDate ? "good" : null)}")">
+    <MudIcon Icon="@(UpToDate ? Icons.Material.Outlined.CheckCircle : Updates.AvailableVersion is null ? Icons.Material.Outlined.Info : Icons.Material.Outlined.NewReleases)" />
+    <div class="set-words">
+        <div class="set-name">@T["Pages.About.Version"] @Updates.CurrentVersion @(Updates.IsInstalled ? null : T["Pages.About.DevelopmentBuild"])</div>
+        <div class="set-help" role="status">@Standing</div>
+    </div>
+    @if (Updates.CanUpdate)
+    {
+        <div class="set-actions">
+            <BusyButton Icon="@Icons.Material.Outlined.Refresh" Busy="@_runner.IsBusy(Check)" Disabled="@(_runner.Busy || Downloading)" OnClick="CheckAsync">@T["Pages.About.Check"]</BusyButton>
+            @if (Updates.AvailableVersion is { } available)
+            {
+                <BusyButton Variant="Variant.Filled" Color="Color.Primary" Icon="@Icons.Material.Outlined.Download" Busy="@Downloading" Disabled="@_runner.Busy" OnClick="InstallAsync">
+                    @T["Pages.About.Install", available]
+                </BusyButton>
+            }
+        </div>
+    }
+</div>
+@if (Downloading)
+{
+    <MudProgressLinear Value="@(Updates.DownloadPercent ?? 0)" Color="Color.Primary" Rounded="true" Class="set-below" aria-hidden="true" />
+}
+@if (_runner.Error is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="set-below" role="alert">@T[_runner.Error]</MudAlert>
+}
+
+@code {
+    private const string Check = "check";
+
+    private readonly ActionRunner _runner = new();
+
+    // The progress of a download that broke off stays where it was: with its error shown it is over.
+    private bool Downloading => Updates.DownloadPercent is not null && _runner.Error is null;
+
+    private bool UpToDate => Updates.CheckedUtc is not null && Updates.AvailableVersion is null;
+
+    private sealed record Case(Func<UpdateStatus, bool> Applies, Func<UpdateStatus, Text?> Words);
+
+    // First matching case wins.
+    private static readonly Case[] Cases =
+    [
+        new(s => !s.Updates.IsInstalled, _ => Texts.Of("Pages.About.BuildOnly")),
+        new(s => !s.Updates.CanUpdate, _ => Texts.Of("Pages.About.SetFeed")),
+        new(s => s.Downloading, s => Texts.Of("Pages.About.Downloading", s.Updates.DownloadPercent)),
+        new(s => s.Updates.AvailableVersion is not null, s => Texts.Of("Pages.About.Available", s.Updates.AvailableVersion)),
+        new(s => s.UpToDate, s => Texts.Of("Pages.About.UpToDate", TimeFormat.Clock(s.Updates.CheckedUtc!.Value, s.T.Culture))),
+        new(_ => true, _ => null),
+    ];
+
+    private string? Standing => Cases.First(c => c.Applies(this)).Words(this) is { } words ? T[words] : null;
+
+    protected override void OnInitialized() => Updates.Changed += RequestRender;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Updates.CanUpdate && Updates.CheckedUtc is null) await CheckAsync();
+    }
+
+    private Task CheckAsync() => _runner.RunAsync(Updates.CheckAsync, Check);
+
+    private Task InstallAsync() => _runner.RunAsync(Updates.InstallAndRestartAsync);
+
+    protected override void OnDispose() => Updates.Changed -= RequestRender;
+}

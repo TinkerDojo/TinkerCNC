@@ -1,40 +1,45 @@
-@* Pause, resume and stop the running program. Stopping takes a second click to confirm. *@
+@* Pause, resume and stop the running program. Stopping takes a second click to confirm: the button that asks is
+   another one than the first, so that a click that was already on its way does not answer it. *@
 @inherits JobControlComponent
 
-@if (Control.CanResume)
-{
-    <button class="btn btn-primary" disabled="@(!Connected)" title="@T["Job.Run.Resume.Title"]"
-            @onclick="() => _runner.RunAsync(Control.ResumeAsync)">
-        <Icon Name="play" /> @T["Common.Resume"]
-    </button>
-}
-else
-{
-    <button class="btn" disabled="@(!Connected || !Control.CanPause)" title="@T["Job.Run.Pause.Title"]"
-            @onclick="() => _runner.RunAsync(Control.PauseAsync)">
-        <Icon Name="pause" /> @T["Common.Pause"]
-    </button>
-}
-@if (_confirm.IsAsking(this))
-{
-    <button class="btn btn-danger btn-danger-solid" disabled="@(!Connected || !Control.CanStop)" title="@T["Job.Run.ConfirmStop.Title"]"
-            @onclick="StopAsync">
-        <Icon Name="stop" /> @T["Job.ConfirmStop"]
-    </button>
-}
-else
-{
-    <button class="btn btn-danger" disabled="@(!Connected || !Control.CanStop)" title="@T["Job.Run.Stop.Title"]"
-            @onclick="() => _confirm.AskAsync(this)">
-        <Icon Name="stop" /> @T["Common.Stop"]
-    </button>
-}
+<span class="run-keys">
+    @if (Control.CanResume)
+    {
+        <MudTooltip Text="@T["Job.Run.Resume.Title"]" @key="@("resume")">
+            <BusyButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Icon="@Icons.Material.Filled.PlayArrow" Disabled="@(!Connected)"
+                        Busy="@_runner.IsBusy(ResumeKey)" OnClick="() => _runner.RunAsync(Control.ResumeAsync, ResumeKey)">@T["Common.Resume"]</BusyButton>
+        </MudTooltip>
+    }
+    else
+    {
+        <MudTooltip Text="@T["Job.Run.Pause.Title"]" @key="@("pause")">
+            <BusyButton Size="Size.Small" Icon="@Icons.Material.Filled.Pause" Disabled="@(!Connected || !Control.CanPause)"
+                        Busy="@_runner.IsBusy(PauseKey)" OnClick="() => _runner.RunAsync(Control.PauseAsync, PauseKey)">@T["Common.Pause"]</BusyButton>
+        </MudTooltip>
+    }
+    @if (_confirm.IsAsking(this))
+    {
+        <MudTooltip Text="@T["Job.Run.ConfirmStop.Title"]" @key="@("confirm")">
+            <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Stop" Disabled="@(!Connected || !Control.CanStop)"
+                       OnClick="StopAsync">@T["Job.ConfirmStop"]</MudButton>
+        </MudTooltip>
+    }
+    else
+    {
+        <MudTooltip Text="@T["Job.Run.Stop.Title"]" @key="@("stop")">
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@Icons.Material.Filled.Stop" Disabled="@(!Connected || !Control.CanStop)"
+                       OnClick="() => _confirm.AskAsync(this)">@T["Common.Stop"]</MudButton>
+        </MudTooltip>
+    }
+</span>
 @if (_runner.Error is { } error)
 {
-    <span class="chip chip-err" title="@T[error]">@T[error]</span>
+    <span class="run-error" role="alert"><MudIcon Icon="@AppIcons.Alarm" Size="Size.Small" aria-hidden="true" /> @T[error]</span>
 }
 
 @code {
+    private const string PauseKey = "pause", ResumeKey = "resume";
+
     private readonly ActionRunner _runner = new();
     private readonly ConfirmClick _confirm = new();
 

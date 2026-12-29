@@ -3,58 +3,60 @@
 @inject SetupLibrary Library
 @inject Toasts Toasts
 
-<div class="setup-actions">
-    <button class="btn btn-sm btn-ghost" title="@T["Setups.Item.RestoreHint"]" @onclick="() => Restore(null)">@T["Common.Restore"]</button>
+<div class="setup-restore">
+    <MudTooltip Text="@T["Setups.Item.RestoreHint"]">
+        <MudButton Variant="Variant.Outlined" Size="@Size" StartIcon="@Icons.Material.Outlined.RestoreFromTrash" OnClick="Restore">@T["Common.Restore"]</MudButton>
+    </MudTooltip>
     @if (_confirm.IsAsking(Setup.Id))
     {
-        <button class="btn btn-sm btn-danger btn-danger-solid" @onclick="DeleteForeverAsync">@T["Common.Confirm"]</button>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="@Size" OnClick="DeleteForeverAsync">@T["Common.Confirm"]</MudButton>
     }
     else
     {
-        <button class="btn btn-sm btn-ghost btn-danger" title="@T["Setups.Item.DeleteForeverHint"]" @onclick="() => _confirm.AskAsync(Setup.Id)"><Icon Name="trash" /> @T["Setups.DeleteForever"]</button>
+        <MudTooltip Text="@T["Setups.Item.DeleteForeverHint"]">
+            <MudButton Variant="Variant.Text" Color="Color.Error" Size="@Size" OnClick="@(() => _confirm.AskAsync(Setup.Id))">@T["Setups.DeleteForever"]</MudButton>
+        </MudTooltip>
+    }
+    @if (_runner.Error is { } error)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" ShowCloseIcon="true" CloseIconClicked="@(_ => _runner.Clear())">@T[error]</MudAlert>
     }
 </div>
 @if (_restoreAs)
 {
-    <div class="restore-as">
-        <p class="hint err">@T["Setups.Item.NameTaken", Setup.Name]</p>
-        <label class="field">@T["Setups.Form.Name"]<input class="input" maxlength="@SetupLibrary.MaxNameLength" @bind="_name" /></label>
-        <div class="form-actions">
-            <button class="btn btn-sm btn-primary" @onclick="() => Restore(_name)">@T["Common.Restore"]</button>
-            <button class="btn btn-sm btn-ghost" @onclick="() => _restoreAs = false">@T["Common.Cancel"]</button>
-        </div>
-    </div>
-}
-@if (_runner.Error is { } error)
-{
-    <p class="hint err">@T[error]</p>
+    <SetupNameDialog Title="@T["Setups.RestoreAs.Title"]" Icon="library" About="@T["Setups.Item.NameTaken", Setup.Name]" Name="@Setup.Name" WithNotes="false"
+                     SaveLabel="@(Texts.Of("Common.Restore"))" Save="(name, _) => Library.Restore(Setup.Id, name)" OnSaved="Restored" OnClose="() => _restoreAs = false" />
 }
 
 @code {
     private readonly ActionRunner _runner = new();
     private readonly ConfirmClick _confirm = new();
     private bool _restoreAs;
-    private string _name = "";
 
     [Parameter, EditorRequired] public Setup Setup { get; set; } = default!;
+    [Parameter] public Size Size { get; set; } = Size.Small;
 
     /// <summary>It is gone for good.</summary>
     [Parameter] public EventCallback OnDeletedForever { get; set; }
 
     /// <summary>Restores it; when its name was taken meanwhile, asks for another one.</summary>
-    private void Restore(string? newName) => _runner.Run(() =>
+    private void Restore() => _runner.Run(() =>
     {
         try
         {
-            var restored = Library.Restore(Setup.Id, newName);
-            _restoreAs = false;
-            Toasts.Done(Texts.Of("Setups.Toast.Restored", restored.Name));
+            Restored(Library.Restore(Setup.Id).Name);
         }
-        catch (SetupNameTakenException) when (newName is null)
+        catch (SetupNameTakenException)
         {
-            (_restoreAs, _name) = (true, Setup.Name);
+            _restoreAs = true;
         }
     });
+
+    private void Restored(string name)
+    {
+        _restoreAs = false;
+        Toasts.Done(Texts.Of("Setups.Toast.Restored", name));
+    }
 
     private async Task DeleteForeverAsync()
     {

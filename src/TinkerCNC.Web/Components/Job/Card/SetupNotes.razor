@@ -1,0 +1,22 @@
+@* A setup's notes as they were written, line by line. Long ones show their beginning, the rest behind a button. *@
+
+<div class="setup-notes-text">
+    <p class="@(Long && !_all ? "cut" : null)">@Text</p>
+    @if (Long)
+    {
+        <MudButton Class="link-button" Size="Size.Small" aria-expanded="@(_all ? "true" : "false")" OnClick="() => _all = !_all">@(_all ? T["Setups.Bar.NotesLess"] : T["Setups.Bar.NotesMore"])</MudButton>
+    }
+</div>
+
+@code {
+    // As many characters as a line holds where the notes are widest (.setup-notes-text): what counts as long there is
+    // cut on every narrower card too, so the button never stands under notes that are all there already.
+    private const int LineLength = 90;
+    private const int ShownLines = 3;
+
+    private bool _all;
+
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    private bool Long => Text.Split('\n').Sum(line => 1 + line.Length / LineLength) > ShownLines;
+}

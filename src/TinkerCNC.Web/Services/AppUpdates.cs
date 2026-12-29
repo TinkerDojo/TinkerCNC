@@ -53,11 +53,21 @@ public sealed class AppUpdates
         if (_manager is null || _available is not { } update) return;
         DownloadPercent = 0;
         Changed?.Invoke();
-        await _manager.DownloadUpdatesAsync(update, percent =>
+        try
         {
-            DownloadPercent = percent;
+            await _manager.DownloadUpdatesAsync(update, percent =>
+            {
+                DownloadPercent = percent;
+                Changed?.Invoke();
+            });
+        }
+        catch
+        {
+            // A download that failed is over: every open window stops showing it as running.
+            DownloadPercent = null;
             Changed?.Invoke();
-        });
+            throw;
+        }
         _manager.ApplyUpdatesAndRestart(update);
     }
 

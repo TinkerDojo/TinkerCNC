@@ -1,25 +1,22 @@
-@* One setting of the job setup: its name and a short hint on the left, its controls on the right. With On set, the
-   name is a checkbox that switches the setting; the controls fade while it is off. *@
+@* One setting of the job setup: its name and what it means in a line at the left, its controls in a column beside
+   it (below it where the card is narrow). With On set, a switch turns the setting on and the controls are only there
+   while it is; the whole line of the switch can be pressed. *@
 
-<div class="option-row @(On == false ? "off" : "")">
-    <div class="option-label">
-        @if (On is { } on)
-        {
-            <label class="check option-toggle">
-                <input type="checkbox" checked="@on" @onchange="e => OnChanged.InvokeAsync(e.Value is true)" />
-                <b>@Title</b>
-            </label>
-        }
-        else
-        {
-            <b>@Title</b>
-        }
-        @if (Hint is not null)
-        {
-            <span class="muted small">@Hint</span>
-        }
-    </div>
-    <div class="option-body">@ChildContent</div>
+<div class="option">
+    @if (On is { } on)
+    {
+        <MudSwitch T="bool" Value="on" ValueChanged="OnChanged" Disabled="@Disabled" Color="Color.Primary" Class="option-switch" LabelPlacement="Placement.Start" AriaLabel="@Title">
+            @Words
+        </MudSwitch>
+    }
+    else
+    {
+        <div class="option-words">@Words</div>
+    }
+    @if (On != false)
+    {
+        <div class="option-body" role="group" aria-label="@Title">@ChildContent</div>
+    }
 </div>
 
 @code {
@@ -30,5 +27,16 @@
     [Parameter] public bool? On { get; set; }
     [Parameter] public EventCallback<bool> OnChanged { get; set; }
 
+    /// <summary>The switch cannot be turned now; the controls beside it are told by who writes them.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private RenderFragment Words => @<text>
+        <span class="option-name">@Title</span>
+        @if (Hint is not null)
+        {
+            <span class="option-hint">@Hint</span>
+        }
+    </text>;
 }

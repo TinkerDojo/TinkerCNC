@@ -1,0 +1,9 @@
+@* Why an action of a panel's part did not go through, where the action was. *@
+@if (Error is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense="true" Class="part-error" role="alert">@T[Error]</MudAlert>
+}
+
+@code {
+    [Parameter, EditorRequired] public Text? Error { get; set; }
+}

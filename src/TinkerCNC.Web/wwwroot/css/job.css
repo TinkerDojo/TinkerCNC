@@ -1,0 +1,144 @@
+/* The job of a machine, the card (Components/Job/JobCard.razor and what it shows before a job runs): where a program
+   comes from, choosing one, the chosen program with its setup, saving to a setup. The start options, the start and
+   the running job are in run.css. The card measures itself (@container job), not the window: an open side panel
+   takes room from it. */
+.job-card { position: relative; container: job / inline-size; }
+.job-parts { display: flex; flex-direction: column; gap: 20px; }
+.job-parts > * { min-width: 0; }
+
+/* ---------- the card's head: the state, and while a job runs its file and the buttons that hold and stop it ---------- */
+.job-card .section-actions { gap: 8px; }
+.job-file { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; font-weight: 400; color: var(--mud-palette-text-secondary); }
+.run-buttons { display: flex; align-items: center; gap: 8px; }
+@container job (max-width: 700px) {
+    /* A line of their own under the state, as wide as the card: always there, always side by side. */
+    .job-card.running .section-actions { flex: 1 1 100%; }
+    .job-card.running .run-buttons { flex: 1; flex-wrap: wrap; }
+    .job-card.running .run-keys { flex: 1; }
+    .job-card.running .run-keys > .mud-tooltip-root { flex: 1 1 0; }
+    .job-card.running .run-keys .mud-button-root { width: 100%; }
+}
+
+/* ---------- a notice that asks for a decision: the words, and the choices beside or below them ---------- */
+.ask-notice .mud-alert-message { flex: 1; min-width: 0; }
+.ask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.ask-words { flex: 1 1 20em; min-width: 0; overflow-wrap: anywhere; }
+.ask-words p { max-width: 78ch; }
+.ask-title { font-weight: 600; }
+.ask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ask-actions .mud-button-filled { box-shadow: none; }
+
+/* ---------- a program is being read ----------
+   Over the card or at the foot of the dialog, and only once the wait is long enough to be noticed. */
+.job-loading { position: absolute; inset: 0; z-index: 5; display: flex; justify-content: center; padding: 72px 24px 24px; border-radius: var(--card-radius);
+    background: color-mix(in srgb, var(--mud-palette-surface) 94%, transparent); animation: job-loading-in .2s .25s both; }
+.picker-loading { position: sticky; bottom: 0; z-index: 3; height: 76px; margin-top: -76px; padding: 12px 16px; border-radius: 12px; background: var(--mud-palette-background-gray); animation: job-loading-in .2s .25s both; }
+.loading-note { display: flex; align-items: flex-start; gap: 14px; width: 100%; max-width: 460px; }
+.loading-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.loading-name { font-weight: 600; overflow-wrap: anywhere; }
+@keyframes job-loading-in { from { opacity: 0; } }
+
+/* ---------- no program yet: where one can come from ---------- */
+.source-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@container job (max-width: 640px) { .source-tiles { grid-template-columns: minmax(0, 1fr); } }
+.source-tile { display: flex; align-items: center; gap: 14px; padding: 18px 16px; border: 1px solid transparent; border-radius: 12px; background: var(--well); color: inherit; text-align: left; cursor: pointer; transition: background .12s, border-color .12s; }
+.source-tile > .mud-button-label { display: flex; align-items: center; justify-content: flex-start; gap: 14px; }
+.source-tile .section-icon { width: 40px; height: 40px; }
+.source-tile:is(:disabled, .off) .section-icon { color: var(--mud-palette-text-secondary); background: color-mix(in srgb, var(--mud-palette-text-secondary) 10%, transparent); }
+.source-tile:hover { background: color-mix(in srgb, var(--mud-palette-secondary) 9%, var(--mud-palette-surface)); }
+/* The one that also takes a file that is dropped on it. */
+.source-tile.file-over { border: 1px dashed var(--mud-palette-lines-inputs); }
+.source-words { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 400; line-height: 1.4; }
+.source-name { font-size: .95rem; font-weight: 600; }
+.last-job { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.last-job-text { flex: 1 1 15em; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- a file of this computer ----------
+   The browser's own field lies unseen over the whole tile, button or zone: it takes the click, the keyboard and a
+   file that is dropped, and shows its focus on what lies under it. */
+.file-over { position: relative; }
+.file-over input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.file-over:has(input:focus-visible) { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.file-over:is(.off, .reading) { pointer-events: none; }
+.file-over.off { opacity: .55; }
+.file-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 260px; padding: 24px; border: 2px dashed var(--mud-palette-lines-inputs); border-radius: 12px;
+    background: var(--well); text-align: center; cursor: pointer; transition: border-color .12s; }
+.file-drop:hover { border-color: var(--mud-palette-secondary); }
+.file-drop-name { margin-top: 6px; font-weight: 600; }
+.picked-files { list-style: none; margin: 0 0 10px; padding: 0; max-height: 240px; overflow-y: auto; }
+.picked-files li { display: flex; align-items: center; gap: 10px; padding: 2px 0; }
+.picked-files li + li { border-top: 1px solid var(--mud-palette-divider-light); }
+.picked-files .mono { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- choosing a program ---------- */
+.program-picker .mud-tabs-panels { min-height: min(400px, 55vh); } /* the dialog keeps its height from tab to tab */
+.pick-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.pick-filter { flex: 0 1 320px; }
+.pick-setup { margin-bottom: 8px; }
+.pick-line { padding: 12px 10px; border-radius: 0; color: inherit; text-align: left; font-weight: 400; }
+.pick-line > .mud-button-label { justify-content: flex-start; gap: 16px; }
+.pick-line + .pick-line { border-top: 1px solid var(--mud-palette-divider-light); }
+.pick-line.active { background: color-mix(in srgb, var(--mud-palette-secondary) 7%, transparent); }
+.pick-line:disabled:not(.working) { opacity: .5; }
+.pick-line.working { color: inherit !important; }
+.pick-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pick-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 500; overflow-wrap: anywhere; }
+.pick-about { font-size: .8rem; color: var(--mud-palette-text-secondary); }
+.pick-end { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: .825rem; font-weight: 600; color: var(--mud-palette-secondary); }
+.program-picker .unsaved-prompt { position: sticky; top: 0; z-index: 2; margin-bottom: 12px; border-radius: var(--inner-radius); background: var(--mud-palette-surface); }
+
+/* ---------- the chosen program, under the setup it runs with ---------- */
+.program { display: flex; flex-direction: column; gap: 14px; }
+/* The name with the notes under it at the left, saving at the right with what it touches under it: the card does not
+   grow when an option is changed. */
+.setup-bar { display: grid; grid-template: "name save" auto "notes applies" auto / minmax(0, 1fr) auto; align-items: center; gap: 4px 20px; padding-bottom: 14px; border-bottom: 1px solid var(--mud-palette-divider-light); }
+.setup-bar-head { grid-area: name; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.setup-bar-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+.setup-bar-name > .mud-icon-root { flex: none; }
+.setup-bar-name > a { min-width: 0; margin: -8px 0; padding: 8px 0; color: inherit; }
+.setup-bar-save { grid-area: save; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.setup-bar-applies { grid-area: applies; align-self: start; max-width: 40ch; margin-top: 2px; text-align: right; }
+.setup-notes-text { grid-area: notes; align-self: start; font-size: .85rem; color: var(--mud-palette-text-secondary); }
+.setup-notes-text > p { max-width: 78ch; white-space: pre-line; overflow-wrap: anywhere; }
+.setup-notes-text > .cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* A quiet chip has the tint this part stands on: a step darker here, so that it is still one. */
+.program .pill.mud-chip-color-default { background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, transparent); }
+.program-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 18px; }
+.program-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; min-width: 0; }
+.program-id { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.program-name { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.program-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+.program-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.program-from { flex-basis: 100%; overflow-wrap: anywhere; } /* it carries the path on the machine */
+.file-switch { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; }
+.file-switch-field { flex: 0 1 320px; width: 320px; min-width: 0; }
+.file-switch .file-switch-field :is(.mud-input-slot, .mud-select-input) { font-family: var(--mono); font-size: .85rem; }
+.file-switch-at { margin-left: 6px; white-space: nowrap; }
+
+/* The options at the left, the start at the right; below each other where the card is narrow. */
+.job-setup { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+@container job (max-width: 900px) { .job-setup { grid-template-columns: minmax(0, 1fr); } }
+@container job (max-width: 560px) {
+    .setup-bar { grid-template: "name" auto "notes" auto "save" auto "applies" auto / minmax(0, 1fr); row-gap: 8px; }
+    .setup-bar-save { justify-content: flex-start; }
+    .setup-bar-applies { margin-top: 0; text-align: left; }
+    .program-id, .file-switch { flex: 1 1 100%; }
+    .file-switch-at { margin-left: 0; }
+    .program-strip:has(.program-save > .mud-button) { grid-template-columns: minmax(0, 1fr); }
+    .program-strip:has(.program-save > .mud-button) .program-save { justify-content: flex-start; }
+    /* Only the menu stands there: the name takes the whole width, and the menu the end of the facts below it. */
+    .program-strip:not(:has(.program-save > .mud-button)) > .program-words { display: contents; }
+    .program-strip:not(:has(.program-save > .mud-button)) :is(.program-id, .program-from) { grid-column: 1 / -1; }
+    .program-strip:not(:has(.program-save > .mud-button)) > .program-save { grid-column: 2; grid-row: 2; }
+    .file-switch { flex-wrap: wrap; }
+    .file-switch-field { flex: 1 1 calc(100% - 92px); } /* the count goes under it: the name needs the room */
+    .file-switch .file-switch-field :is(.mud-input-slot, .mud-select-input) { font-size: .78rem; }
+}
+
+/* ---------- a form in a dialog: a setup's name and notes, saving a program to a setup ---------- */
+.setup-form { display: flex; flex-direction: column; gap: 16px; }
+.form-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.save-options-head { flex: 1 0 100%; margin-bottom: 6px; font-weight: 600; }
+.save-options .mud-radio { align-items: flex-start; margin: 0; }
+.save-options .mud-radio + .mud-radio { margin-top: 10px; }
+.save-option { display: flex; flex-direction: column; padding-top: 5px; }

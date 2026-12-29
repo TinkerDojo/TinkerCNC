@@ -1,0 +1,29 @@
+@* The field above a list that narrows it down while one types. *@
+
+<MudTextField @ref="_field" T="string" Value="@Value" ValueChanged="ValueChanged" Immediate="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+              Placeholder="@Label" aria-label="@Label" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Search" IconSize="Size.Small"
+              Class="pick-filter" />
+
+@code {
+    private MudTextField<string> _field = default!;
+
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>What it looks for: shown while it is empty, and its name.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The cursor stands in it when it appears.</summary>
+    [Parameter] public bool AutoFocus { get; set; }
+
+    public ValueTask FocusAsync() => _field.FocusAsync();
+
+    // A dialog that opens puts the focus on the first thing in it that takes one, after what it holds was drawn: asked
+    // for once, the cursor would be taken away again. The second time comes after that.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !AutoFocus) return;
+        await FocusAsync();
+        await FocusAsync();
+    }
+}

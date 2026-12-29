@@ -1,13 +1,68 @@
+@* The frame around every page: the bar at the top (the app, the side panels of the page, the notifications of the
+   machines, the settings), the list of pages at the left and the place of the open side panel at the right. What a
+   page and the frame tell each other goes through Frame; what the browser keeps for the frame, and what only the
+   page knows (dark or light, how wide), through wwwroot/js/frame.js. *@
 @inherits LayoutComponentBase
+@implements IAsyncDisposable
+@inject Appearance Appearance
+@inject Frame Frame
+@inject IDialogService Dialogs
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
 
-<div class="shell">
-    <NavSidebar />
-    <SystemNotifier />
-    <ToastHost />
-    <main class="content">
+<MudThemeProvider Theme="@Look.ThemeOf(Appearance.Choice.Look)" IsDarkMode="@Appearance.Dark" ObserveSystemDarkModeChange="false" />
+<LookStyle Of="Appearance.Choice.Look" Dark="@(Lit ? Appearance.Dark : null)" />
+<MudPopoverProvider />
+<MudDialogProvider CloseOnEscapeKey="true" BackdropClick="true" />
+<MudSnackbarProvider />
+<ToastHost />
+<SystemNotifier />
+
+<MudLayout Class="@($"frame {(Lit ? null : "unlit")} {(_ready ? null : "settling")} at-{_width.ToString().ToLowerInvariant()}")">
+    <MudAppBar Elevation="0" Class="top-bar">
+        <MudTooltip Text="@NavWords">
+            <MudIconButton Icon="@Icons.Material.Outlined.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@(() => ShowNames(!_names, chosen: true))"
+                           aria-label="@NavWords" aria-expanded="@(_names ? "true" : "false")" />
+        </MudTooltip>
+        <a class="brand" href="" aria-label="@T["Layout.Brand.Home"]">
+            <BrandMark />
+            <span class="brand-text">Tinker<b>CNC</b></span>
+        </a>
+        <MudSpacer />
+        <SectionOutlet SectionName="@SidePanels.BarTools" />
+        <div class="bar-group">
+            <NotificationBell />
+            <MudTooltip Text="@T["Layout.Nav.Settings"]">
+                <MudIconButton Icon="@Icons.Material.Outlined.Settings" Color="Color.Inherit" Edge="Edge.End" OnClick="@(() => OpenSettings(null))" aria-label="@T["Layout.Nav.Settings"]" />
+            </MudTooltip>
+        </div>
+    </MudAppBar>
+
+    @* In a window that is too narrow for both, a side panel lies over the page, with this between them. In a wide one
+       it stands beside the page and this is not shown (frame.css says from which width on). *@
+    <MudOverlay Visible="@(Frame.Panel is not null)" DarkBackground="true" LockScroll="false" Class="panel-scrim" OnClick="@(() => Frame.Show(null))" />
+    <MudOverlay Visible="@(_width != FrameWidth.Wide && _names)" DarkBackground="true" LockScroll="false" Class="nav-scrim" OnClick="@(() => ShowNames(false, chosen: false))" />
+
+    <MudDrawer Open="@NamesForDrawer()" OpenChanged="DrawerSays" Variant="@(_width == FrameWidth.Phone ? DrawerVariant.Temporary : DrawerVariant.Mini)"
+               Breakpoint="Breakpoint.None" ClipMode="DrawerClipMode.Always" Elevation="0" Overlay="false" Class="nav-drawer">
+        <NavList Names="@_names" />
+    </MudDrawer>
+
+    <MudDrawer Open="@(Frame.Panel is not null)" Anchor="Anchor.End" Variant="DrawerVariant.Persistent" ClipMode="DrawerClipMode.Always" Elevation="0" Class="side-panel">
+        @if (Frame.Panel == Frame.Notifications)
+        {
+            <NotificationsPanel />
+        }
+        else
+        {
+            <SectionOutlet SectionName="@SidePanels.Place" />
+        }
+    </MudDrawer>
+
+    <MudMainContent Class="main">
         @Body
-    </main>
-</div>
+    </MudMainContent>
+</MudLayout>
 
 @* Words the scripts show (wwwroot/js/ui-texts.js), in the dashboard's language. *@
 <div id="ui-texts" hidden data-view-unavailable="@T["Layout.View3d.Unavailable"]"></div>
@@ -17,3 +72,226 @@
     <a href="." class="reload">@T["Layout.Error.Reload"]</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    /// <summary>How much room the window gives the frame (the widths are in js/frame.js and css/frame.css).</summary>
+    private enum FrameWidth
+    {
+        /// <summary>The list of pages stands beside the page, with names or as a strip of icons.</summary>
+        Wide,
+
+        /// <summary>The strip of icons keeps its place; the names lie over the page while they are asked for.</summary>
+        Narrow,
+
+        /// <summary>No strip: the list of pages opens over the page from the button in the bar.</summary>
+        Phone,
+    }
+
+    /// <summary>What the page answers when the frame starts (js/frame.js).</summary>
+    private sealed record Start(string? Look, bool Dark, string Width, bool Touch, bool Names, string? Panel, string? Settings);
+
+    private FrameWidth _width;
+
+    /// <summary>The names of the pages are shown beside their icons.</summary>
+    private bool _names;
+
+    /// <summary>What the user chose for a wide window, kept in the browser.</summary>
+    private bool _namesWide = true;
+
+    /// <summary>The page has said what it knows. Until then the frame is not shown, so nothing jumps or flashes.</summary>
+    private bool _seen;
+
+    /// <summary>From here on, what moves is shown moving.</summary>
+    private bool _ready;
+
+    /// <summary>Waited for by <see cref="DrawerSays"/>: a render that hands the drawer the names as hidden.</summary>
+    private TaskCompletionSource? _namesHidden;
+
+    private IDialogReference? _settings;
+    private bool _openingSettings;
+    private DotNetObjectReference<MainLayout>? _me;
+
+    /// <summary>Light or dark is known: chosen, or the system was asked.</summary>
+    private bool Lit => _seen || Appearance.Choice.Mode != LookMode.System;
+
+    private string NavWords => _names ? T["Layout.Nav.Hide"] : T["Layout.Nav.Show"];
+
+    protected override void OnInitialized()
+    {
+        Appearance.Changed += LookChanged;
+        Frame.Changed += FrameChanged;
+        Frame.SettingsWanted += SettingsWanted;
+        Navigation.LocationChanged += Moved;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _me = DotNetObjectReference.Create(this);
+            var start = await JS.InvokeAsync<Start>("tinkercnc.frame.start", _me);
+            // A browser that chose light or dark before this version brings its choice along now (App.razor).
+            if (start.Look is { } kept && LookChoice.Parse(kept) is var choice && choice != Appearance.Choice) Appearance.Use(choice);
+            Appearance.SeeSystem(start.Dark);
+            Frame.Touch = start.Touch;
+            _width = Parse(start.Width);
+            _namesWide = start.Names;
+            _names = _width == FrameWidth.Wide && _namesWide;
+            Frame.Recall(start.Panel);
+            _seen = true;
+            StateHasChanged();
+            if (start.Settings is { } part) await OpenSettings(part);
+            // One frame later, so that the first placement itself is not animated.
+            await Task.Delay(120);
+            _ready = true;
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException)
+        {
+            // the tab is gone already
+        }
+    }
+
+    private static FrameWidth Parse(string width) => Enum.TryParse<FrameWidth>(width, ignoreCase: true, out var named) ? named : FrameWidth.Wide;
+
+    // ---------- the look ----------
+
+    private void LookChanged() => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("tinkercnc.frame.look", Appearance.Choice.Kept); }
+        catch (JSDisconnectedException) { }
+    });
+
+    /// <summary>The system turned dark or light.</summary>
+    [JSInvokable]
+    public Task SystemDark(bool dark) => InvokeAsync(() => Appearance.SeeSystem(dark));
+
+    // ---------- the list of pages ----------
+
+    /// <summary>The window became narrower or wider.</summary>
+    [JSInvokable]
+    public Task Width(string width) => InvokeAsync(() =>
+    {
+        _width = Parse(width);
+        _names = _width == FrameWidth.Wide && _namesWide;
+        StateHasChanged();
+    });
+
+    // What the user chose in a wide window is remembered. In a narrow one the names are only looked at for a moment.
+    private async Task ShowNames(bool names, bool chosen)
+    {
+        _names = names;
+        if (!chosen || _width != FrameWidth.Wide) return;
+        _namesWide = names;
+        try { await JS.InvokeVoidAsync("tinkercnc.frame.names", names); }
+        catch (JSDisconnectedException) { }
+    }
+
+    // Called by the render that hands the drawer the value, so what waits for it knows that the drawer has heard it.
+    private bool NamesForDrawer()
+    {
+        if (!_names)
+        {
+            _namesHidden?.TrySetResult(); // goes on after this render, not within it
+            _namesHidden = null;
+        }
+        return _names;
+    }
+
+    // What the drawer itself says. On a phone it closes when a page is chosen, which is wanted. Beside the page it
+    // closes itself once, when it first measures the window: nothing asked for that, and a drawer does not listen to
+    // being told the same again, so the frame agrees for a moment and then says what holds, without showing it move.
+    private async Task DrawerSays(bool names)
+    {
+        if (names == _names) return;
+        if (names || _width == FrameWidth.Phone)
+        {
+            await ShowNames(names, chosen: false);
+            return;
+        }
+        var ready = _ready;
+        _ready = false;
+        _names = false;
+        // Until the drawer has heard that: while the browser is slow to answer, renders wait and are made as one, and
+        // the state in between would never reach it.
+        var drawn = _namesHidden ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        StateHasChanged();
+        await drawn.Task;
+        _names = _width == FrameWidth.Wide && _namesWide;
+        StateHasChanged();
+        if (!ready) return;
+        await Task.Delay(120);
+        _ready = true;
+        StateHasChanged();
+    }
+
+    // In a narrow window the names of the pages were only wanted to choose one.
+    private void Moved(object? sender, LocationChangedEventArgs where) => _ = InvokeAsync(async () =>
+    {
+        if (_width != FrameWidth.Wide && _names)
+        {
+            _names = false;
+            StateHasChanged();
+        }
+        if (!Frame.SettingsOnArrival(out var part)) return;
+        // Once the move has closed the dialogs of the page that was left: the settings are not one of them.
+        await Task.Yield();
+        await OpenSettings(part);
+    });
+
+    // ---------- the side panels ----------
+
+    private void FrameChanged() => _ = InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        try { await JS.InvokeVoidAsync("tinkercnc.frame.panel", Frame.Panel ?? Frame.Wanted); }
+        catch (JSDisconnectedException) { }
+    });
+
+    /// <summary>Escape was pressed while the panel lay over the page.</summary>
+    [JSInvokable]
+    public Task PanelLeft() => InvokeAsync(() => Frame.Show(null));
+
+    // ---------- the settings ----------
+
+    private void SettingsWanted(string? part) => _ = InvokeAsync(() => OpenSettings(part));
+
+    /// <summary>A link asked for the settings ("#settings-language" at the end of an address).</summary>
+    [JSInvokable]
+    public Task Settings(string part) => InvokeAsync(() => OpenSettings(part));
+
+    // One at a time: asked for again, the open one shows the part that is wanted.
+    private async Task OpenSettings(string? part)
+    {
+        if (_settings is { } open)
+        {
+            if (!string.IsNullOrEmpty(part) && open.Dialog is SettingsDialog shown) shown.Show(part);
+            return;
+        }
+        if (_openingSettings) return; // pressed twice, quickly
+        _openingSettings = true;
+        var parameters = new DialogParameters<SettingsDialog> { { box => box.Part, string.IsNullOrEmpty(part) ? null : part } };
+        var mine = _settings = await Dialogs.ShowAsync<SettingsDialog>(T["Layout.Nav.Settings"], parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true });
+        _openingSettings = false;
+        await mine.Result;
+        if (_settings == mine) _settings = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Appearance.Changed -= LookChanged;
+        Frame.Changed -= FrameChanged;
+        Frame.SettingsWanted -= SettingsWanted;
+        Navigation.LocationChanged -= Moved;
+        try
+        {
+            if (_me is not null) await JS.InvokeVoidAsync("tinkercnc.frame.stop");
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        _me?.Dispose();
+    }
+}

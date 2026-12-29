@@ -1,0 +1,147 @@
+/* The side panels to move and talk to a machine (Components/Machine): the machine's commands, position, jog, go to,
+   the view of the machine, air, and the console. They are used standing at the machine, often with a finger. */
+
+/* ---------- what the parts share ---------- */
+.part-line { display: flow-root; margin-top: 10px; }
+.part-error.mud-alert { margin-top: 10px; }
+.part-toggle .mud-toggle-item.mud-toggle-item { min-width: 40px; padding: 3px 10px; }
+/* The hint and the reason lie in one cell, which is as high as the longer one: the part keeps its height. */
+.steady-note { display: grid; margin-top: 12px; font-size: .8rem; line-height: 1.45; color: var(--mud-palette-text-secondary); }
+.steady-note > p { grid-area: 1 / 1; }
+.steady-note > .away { visibility: hidden; }
+.disclosure { margin-top: 6px; }
+.disclosure-button.mud-button-root { min-width: 0; margin-left: -5px; color: var(--mud-palette-text-secondary); }
+.disclosure-body { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; font-size: .8rem; line-height: 1.45; color: var(--mud-palette-text-secondary); }
+/* A sign above a word, as large as a finger. */
+.tile.mud-button-root { width: 100%; min-width: 0; padding: 0 2px; border-radius: var(--inner-radius); touch-action: manipulation; }
+.tile .mud-button-label { flex-direction: column; gap: 2px; font-size: .74rem; line-height: 1.2; }
+.tile .mud-icon-root { font-size: 1.35rem; }
+/* The commands a tooltip lists stand below each other. */
+.mud-tooltip.lines { white-space: pre-line; text-align: left; }
+/* A box to tick, with its words, as high under a finger as a button; the choices of a step a little wider. */
+@media (pointer: coarse), (max-width: 599.98px) {
+    .side-panel .mud-checkbox { min-height: 40px; }
+    .part-toggle .mud-toggle-item.mud-toggle-item { min-width: 44px; }
+}
+
+/* ---------- the machine's commands ----------
+   What stops the machine is in reach wherever one has scrolled to: the heading leaves, the buttons stay under the
+   panel's head. */
+.panel-section:has(> .machine-actions) { position: sticky; top: -45px; z-index: 2; margin: 0 -20px; padding: 0 20px 14px; background: var(--mud-palette-surface); border-bottom: 1px solid var(--mud-palette-divider-light); }
+.panel-section:has(> .machine-actions) + .panel-section { margin-top: 0; border-top: 0; }
+/* What the keyboard goes to must not end up under them. */
+.side-panel-body:has(.machine-actions) { scroll-padding-top: 90px; }
+.machine-actions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.machine-action > .tile { height: 60px; }
+.machine-actions .tile { padding: 0 3px; } /* the longest words (Zurücksetzen, Réinitialiser) keep off the edge */
+.machine-actions .tile span { max-width: 100%; hyphens: auto; overflow-wrap: anywhere; } /* the longest words of a language take two lines */
+@media (max-width: 420px) {
+    .machine-actions { gap: 4px; }
+    .machine-actions .tile .mud-button-label { font-size: .7rem; }
+}
+/* The state and the reason of an alarm, where the panel covers the page that shows them (css/frame.css: 1536px). */
+.over-page.mud-alert { margin-top: 10px; }
+@media (min-width: 1536px) { .panel-state, .over-page.mud-alert { display: none; } }
+
+/* ---------- position: read from a step away ---------- */
+.readout { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; padding: 14px 16px; border-radius: 12px; background: var(--well); }
+.readout.past { opacity: .55; } /* where the tool was when the connection ended */
+.readout-axis { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 8px; }
+.readout-letter { font-weight: 650; color: var(--mud-palette-secondary); }
+.readout-value { font: 600 clamp(1.2rem, 7.4cqi, 1.75rem)/1.15 var(--mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.readout-other { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); white-space: nowrap; }
+.status-fields { gap: 6px 12px; font-size: .8rem; }
+.status-fields dt { color: var(--mud-palette-text-primary); }
+.status-fields dt .mono { color: var(--mud-palette-text-secondary); }
+.status-fields dd { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--mud-palette-text-primary); }
+.status-value { white-space: nowrap; }
+.status-value .muted { margin-right: 4px; }
+.status-raw { padding: 8px 10px; white-space: pre-wrap; word-break: break-all; }
+
+/* ---------- jog: the buttons are placed by their slot (see JogMove.All) ---------- */
+.jog {
+    display: grid; justify-content: center; gap: 8px;
+    grid-template-columns: repeat(3, minmax(44px, 60px)) minmax(4px, 20px) repeat(2, minmax(44px, 60px));
+    grid-auto-rows: 54px;
+    grid-template-areas:
+        ".       y-plus  .      gap z-plus  a-plus"
+        "x-minus center  x-plus gap .       ."
+        ".       y-minus .      gap z-minus a-minus";
+}
+.jog-y-plus { grid-area: y-plus; }
+.jog-y-minus { grid-area: y-minus; }
+.jog-x-plus { grid-area: x-plus; }
+.jog-x-minus { grid-area: x-minus; }
+.jog-z-plus { grid-area: z-plus; }
+.jog-z-minus { grid-area: z-minus; }
+.jog-a-plus { grid-area: a-plus; }
+.jog-a-minus { grid-area: a-minus; }
+.jog-button.tile { height: 100%; }
+.jog-center { grid-area: center; display: grid; place-content: center; text-align: center; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.jog-center small { font-size: .75rem; font-weight: 400; color: var(--mud-palette-text-secondary); }
+
+/* ---------- go to ---------- */
+.goto-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.axis-field .mud-input-control { margin: 0; }
+.axis-field .mud-input-control-helper-container { display: none; } /* the range below says it */
+.axis-range { display: block; margin-top: 5px; text-align: center; font-size: .75rem; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mud-palette-text-secondary); }
+.axis-range.err { color: var(--mud-palette-error); font-weight: 600; }
+.goto-actions { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.goto-actions .mud-checkbox { margin-left: -6px; }
+.goto-actions .mud-checkbox .mud-typography { font-size: .8125rem; line-height: 1.3; }
+
+/* ---------- the view of the machine: a map with the height beside it, or a 3D view ---------- */
+.mview { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px 10px; padding: 10px; border-radius: 12px; background: var(--bg); }
+.mview svg { display: block; width: 100%; }
+.mview svg * { vector-effect: non-scaling-stroke; }
+.mview-top { max-height: 340px; border-radius: 4px; }
+.mview-side { height: 0; min-height: 100%; }
+.mv-travel { fill: var(--bg-2); stroke: var(--line-2); stroke-width: 1; }
+.mv-grid { stroke: color-mix(in srgb, var(--text) 9%, transparent); stroke-width: 1; }
+.mv-topimage { opacity: .9; pointer-events: none; }
+.mv-job { fill: color-mix(in srgb, var(--info) 8%, transparent); stroke: var(--info); stroke-width: 1; stroke-dasharray: 4 3; }
+.mv-bed { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.mv-origin line, .mv-origin-z { stroke: var(--ok); stroke-width: 2; }
+/* On the picture of a bed as on the plain ground: a dark rim sets the green apart from the wood. */
+.mview-top :is(.mv-origin, .mv-target, .mv-bed) { filter: drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg)); }
+.mv-clearance { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 3 2; }
+.mv-target { fill: color-mix(in srgb, var(--ok) 15%, transparent); stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.mv-tool { fill: var(--accent); stroke: var(--text); stroke-width: 1; }
+.mview.clickable .mview-top { cursor: crosshair; }
+.mview-hover { position: absolute; top: 14px; left: 14px; padding: 1px 6px; border-radius: 5px; background: var(--panel); font: .72rem/1.5 var(--mono); white-space: pre; pointer-events: none; }
+.mview-hover:empty { display: none; }
+.mview-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .75rem; color: var(--muted); }
+.mview-legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; }
+.lg-tool { background: var(--accent); outline: 1px solid var(--text); }
+.mview-legend .lg-origin { height: 2px; border-radius: 0; background: var(--ok); vertical-align: 3px; }
+.mview-legend .lg-job { border: 1px dashed var(--info); border-radius: 2px; }
+.lg-target { border: 1px dashed var(--ok); }
+.mview-3d { position: relative; height: 320px; border-radius: 12px; overflow: hidden; background: var(--bg); }
+.mview-3d canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.mview-3d[hidden] { display: none; }
+
+/* ---------- air ---------- */
+.air-switch { margin: -6px -10px -6px -6px; }
+.air-clean { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.air-clean .mud-button-root { min-height: 40px; line-height: 1.25; }
+.air-clean .air-passes { min-width: 52px; padding-inline: 8px; }
+
+/* ---------- console: as high as the panel leaves it, the line to type in at the end ---------- */
+.side-panel-body > .console { flex: 1 0 240px; height: 0; }
+.console { overflow: auto; padding: 10px 12px; border-radius: 12px; background: var(--bg); font: .78rem/1.55 var(--mono); }
+.console:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.console-empty { color: var(--muted); font-family: var(--font); font-size: .85rem; }
+.ln { display: grid; grid-template-columns: 62px 12px minmax(0, 1fr); gap: 6px; }
+.ln .ts { color: var(--muted); }
+.ln .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ln-sent :is(.dir, .tx) { color: var(--accent-2); font-weight: 700; } /* what was sent stands out by its weight */
+.ln-received .dir { color: var(--ok); }
+.ln-alarm :is(.dir, .tx) { color: var(--err); font-weight: 600; }
+.ln-error :is(.dir, .tx) { color: var(--err); }
+.ln-system :is(.dir, .tx) { color: var(--muted); font-style: italic; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.quick-command.mud-button-root { min-width: 0; padding-inline: 10px; font-family: var(--mono); font-size: .75rem; }
+.console-input { display: flex; align-items: stretch; gap: 8px; }
+.console-input > .mud-input-control { flex: 1; margin: 0; }
+.console-input .mud-input input.mud-input-slot { font-family: var(--mono); font-size: .85rem; }
+.console-send.mud-button-root { min-width: 48px; height: 100%; padding: 0; }

@@ -15,17 +15,23 @@ const HEADER_BYTES = 12;
 const DEFAULT_TOOL_DIAMETER = 3.175;
 const MAX_TWEEN_MS = 1000;
 
-// The stage is the blue of app.css (--stage) in both themes, and on blue only beige and sand stand, never the
-// orange: lines are that file's dark-theme greys, the cutter is beige and its shank sand.
-const COLORS = {
-    background: 0x171a30,
-    grid: 0x2f3454,
-    gridCentre: 0x474c6e,
-    rapid: 0xa89c8a,
-    noTool: 0x7a7f99,
-    shank: 0xcfbe9e,
-    flute: 0xe6d5b7,
+// The view stands on the look's dark stage (Components/Shared/LookStyle.razor), in light as well, and takes its colours
+// from there when it starts: the ground, its lines, and the tones of its words for what is no tool's own.
+const STAGE_VARIABLES = {
+    background: '--stage-ground',
+    grid: '--stage-line',
+    gridCentre: '--stage-line-2',
+    rapid: '--stage-muted',
+    noTool: '--stage-muted',
+    shank: '--stage-muted',
+    flute: '--stage-text',
 };
+
+function stageColors(element = document.documentElement) {
+    const style = getComputedStyle(element);
+    return Object.fromEntries(Object.entries(STAGE_VARIABLES)
+        .map(([name, variable]) => [name, new THREE.Color(style.getPropertyValue(variable).trim())]));
+}
 
 // Directions the camera looks from; Z is up like on the machine.
 const VIEWS = {
@@ -48,9 +54,10 @@ export function createToolpathView(container) {
 class ToolpathView {
     constructor(container) {
         this.container = container;
+        this.colors = stageColors(container);
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.setPixelRatio(window.devicePixelRatio);
-        this.renderer.setClearColor(COLORS.background);
+        this.renderer.setClearColor(this.colors.background);
         container.appendChild(this.renderer.domElement);
 
         this.scene = new THREE.Scene();
@@ -80,7 +87,7 @@ class ToolpathView {
         this.framing = 'iso';
         this.placed = false; // framed since the work origin became known
 
-        this.head = createHead();
+        this.head = createHead(this.colors);
         this.head.visible = false;
         this.work.add(this.head);
         this.headTarget = null;
@@ -240,13 +247,13 @@ class ToolpathView {
     build(path, segments) {
         this.removePasses();
         const position = new THREE.BufferAttribute(path.positions, 3);
-        const color = new THREE.BufferAttribute(toolColors(path, segments), 3);
+        const color = new THREE.BufferAttribute(toolColors(path, segments, this.colors.noTool), 3);
 
         const feeds = pairsOf(path, MOVE_FEED);
         const rapids = pairsOf(path, MOVE_RAPID);
         this.addPass(feeds, position, color, false, new THREE.LineBasicMaterial({ vertexColors: true }));
         this.addPass(rapids, position, null, true,
-            new THREE.LineBasicMaterial({ color: COLORS.rapid, transparent: true, opacity: 0.45, depthWrite: false }));
+            new THREE.LineBasicMaterial({ color: this.colors.rapid, transparent: true, opacity: 0.45, depthWrite: false }));
 
         this.cutLine = this.state.doneLine ?? 0;
         this.bounds = boundsOf(path);
@@ -298,7 +305,7 @@ class ToolpathView {
         const centre = this.bounds.getCenter(new THREE.Vector3());
         const step = niceStep(Math.max(size.x, size.y) / 12);
         const extent = Math.ceil(Math.max(size.x, size.y) * 1.3 / step / 2) * step * 2;
-        const grid = new THREE.GridHelper(extent, Math.round(extent / step), COLORS.gridCentre, COLORS.grid);
+        const grid = new THREE.GridHelper(extent, Math.round(extent / step), this.colors.gridCentre, this.colors.grid);
         grid.rotation.x = Math.PI / 2;
         grid.position.set(Math.round(centre.x / step) * step, Math.round(centre.y / step) * step, this.bounds.min.z);
         grid.visible = !this.inMachine;
@@ -416,10 +423,9 @@ function pairsOf(path, move) {
 }
 
 /** Colour of every point: the tool of the operation its line belongs to. */
-function toolColors(path, segments) {
+function toolColors(path, segments, noTool) {
     const colors = new Float32Array(path.count * 3);
     const palette = segments.map(s => new THREE.Color(s.color));
-    const noTool = new THREE.Color(COLORS.noTool);
     for (let k = 0, s = 0; k < path.count; k++) {
         const line = path.lines[k];
         while (s < segments.length - 1 && line > segments[s].lastLine) s++;
@@ -464,7 +470,7 @@ function niceStep(raw) {
  * Cutter and shank of a 1 mm tool, tip at the origin, pointing down -Z; scaled to the tool. Translucent and without
  * depth writes, so the toolpath under and behind it stays visible.
  */
-export function createHead() {
+export function createHead(colors = stageColors()) {
     const head = new THREE.Group();
     const material = color => new THREE.MeshStandardMaterial({
         color, metalness: 0.35, roughness: 0.45, transparent: true, opacity: 0.55, depthWrite: false,
@@ -476,7 +482,7 @@ export function createHead() {
         mesh.position.z = z + height / 2;
         head.add(mesh);
     };
-    part(0.5, 0.5, 3, 0, COLORS.flute);
-    part(0.5, 0.5, 4, 3, COLORS.shank);
+    part(0.5, 0.5, 3, 0, colors.flute);
+    part(0.5, 0.5, 4, 3, colors.shank);
     return head;
 }

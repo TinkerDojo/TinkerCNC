@@ -1,5 +1,12 @@
-﻿@page "/not-found"
+@page "/not-found"
 @layout MainLayout
 
-<h3>@T["Pages.NotFound.Title"]</h3>
-<p>@T["Pages.NotFound.Message"]</p>
+<PageTitle>@T["Pages.NotFound.Title"] · TinkerCNC</PageTitle>
+
+<div class="page lost-page">
+    <h1 class="sr-only" tabindex="-1">@T["Pages.NotFound.Title"]</h1>
+    <Empty Icon="@Icons.Material.Outlined.ExploreOff" Title="@T["Pages.NotFound.Heading"]" Text="@T["Pages.NotFound.Message"]">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="">@T["Pages.Lost.Home"]</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="setups">@T["Layout.Nav.Setups"]</MudButton>
+    </Empty>
+</div>

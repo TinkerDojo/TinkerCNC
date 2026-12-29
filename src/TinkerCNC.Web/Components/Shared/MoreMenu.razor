@@ -1,0 +1,18 @@
+@* The menu at the end of a line or a heading, for what is done rarely or takes something away. The tooltip stands
+   above the button: below it, it would cover the menu that opens there. *@
+<MudTooltip Text="@T["Common.More"]" Placement="Placement.Top">
+    <MudMenu Icon="@Icons.Material.Filled.MoreHoriz" Size="@Size" Class="@Class" Dense="true" Disabled="@Disabled" AriaLabel="@T["Common.MoreFor", What]"
+             AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+        @ChildContent
+    </MudMenu>
+</MudTooltip>
+
+@code {
+    /// <summary>What the menu is about, for screen readers: a page can hold many of these buttons.</summary>
+    [Parameter, EditorRequired] public string What { get; set; } = "";
+
+    [Parameter] public Size Size { get; set; } = Size.Small;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}
