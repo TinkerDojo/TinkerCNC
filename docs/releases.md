@@ -78,5 +78,6 @@ attached to the workflow run. Pack locally with `dotnet pack src/TinkerCNC.Core 
 
 ## Icon
 
-`build/make-icons.py` draws the icon (`.ico`, `.icns`, favicon) without any image library. Run it again after
-changing the colours or the shape.
+`build/make-icons.py` draws the icon (`.ico`, `.icns`, `.png`, favicon) without any image library. Run it again after
+changing the colours or the shape. The same drawing is in `build/icons/TinkerCNC.svg` (the logo as a vector) and in
+the sidebar's mark (`BrandMark.razor`); change all three together.

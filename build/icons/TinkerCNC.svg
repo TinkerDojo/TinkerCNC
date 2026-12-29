@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" role="img" aria-labelledby="title">
+  <title id="title">TinkerCNC</title>
+  <!-- The brand mark: an end mill plunged into a pocket, Tatami Beige on a Winter Orange rounded square. -->
+  <rect width="34" height="34" rx="10" fill="#F5501B"/>
+  <g transform="translate(5 5)" fill="#E6D5B7" stroke="#E6D5B7" stroke-linejoin="round">
+    <!-- shank -->
+    <rect x="8.5" y="1.8" width="7" height="5.2" rx="1.2" stroke="none"/>
+    <!-- flutes, the last one cut flat: the end of the tool -->
+    <g stroke-width="0.8">
+      <path d="M8.9 10.78 15.1 8.48V9.92L8.9 12.22Z"/>
+      <path d="M8.9 14.68 15.1 12.38V13.82L8.9 16.12Z"/>
+      <path d="M8.9 18.58 15.1 16.28V19.2H8.9Z"/>
+    </g>
+    <!-- stock with the pocket -->
+    <path d="M3 16H5.8V22H18.2V16H21" fill="none" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+</svg>

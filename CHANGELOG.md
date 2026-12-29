@@ -6,6 +6,11 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **A new logo.** The app's mark is an end mill plunged into a pocket, beige on the brand's orange, in place of the
+  "T": in the window and its icon, the browser tab, the installers and the packages. It is also there as a vector,
+  `build/icons/TinkerCNC.svg`.
+
 ## [0.4.1] - 2026-12-29
 
 ### Changed

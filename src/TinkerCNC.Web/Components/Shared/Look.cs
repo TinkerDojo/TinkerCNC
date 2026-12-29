@@ -56,6 +56,9 @@ public static class Look
     /// <summary>The brand's orange, as the mark shows it.</summary>
     public const string Orange = "#F5501B";
 
+    /// <summary>The brand's beige: what the mark draws on the orange.</summary>
+    public const string Beige = "#E6D5B7";
+
     /// <summary>Near-black and near-white, for words on a colour of any kind.</summary>
     public const string Ink = "#18181B", Paper = "#FAFAFA";
 
