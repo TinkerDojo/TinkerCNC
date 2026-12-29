@@ -7,6 +7,15 @@ updates:
     groups:
       dotnet:
         patterns: ["Microsoft.*", "System.*"]
+    # The app is built for .NET 10, so the packages that belong to .NET stay on its 10.0 line: a newer major would put
+    # .NET 11 builds of base libraries into the .NET 10 runtime. Remove this when the app moves to .NET 11.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Data.Sqlite*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
