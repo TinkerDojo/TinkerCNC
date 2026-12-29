@@ -53,7 +53,7 @@ instead of freezing, and every save, load and queue is confirmed on screen.
 
 ### Work with an AI beside you
 
-![An AI named Claude asks to start a job: the dialog names the machine and the program and lists what the start will do, with the buttons Don't allow and Allow](docs/images/ai-asks.png)
+![An AI named Claude at work, against the simulated machine: it arrives and stands in the top bar, loads a setup's file into the Job card, changes the work origin and asks to start the job; the user allows it, the job runs, and the AI's mark offers to send it away](docs/images/ai-demo.gif)
 
 TinkerCNC has an [MCP](https://modelcontextprotocol.io) server built in, so an AI such as Claude can work in the
 app while you watch. Every button of the dashboard is one of its 100 tools, and the dashboard itself works through
@@ -66,6 +66,8 @@ them: an AI can do what you can do by hand, nothing more and nothing hidden.
   no dashboard open, such a step is refused.
 - **You see it work.** The AI stands in the top bar with what it is doing, what it does at a machine is written
   into that machine's console with its name, and **Send away** ends its work.
+
+![An AI named Claude asks to start a job: the dialog names the machine and the program and lists what the start will do, with the buttons Don't allow and Allow](docs/images/ai-asks.png)
 
 Only programs on the computer TinkerCNC runs on reach the server. Connecting Claude Code is one line, which
 **Settings → AI** shows too; [`docs/mcp.md`](docs/mcp.md) has the rest.

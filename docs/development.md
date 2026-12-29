@@ -203,5 +203,6 @@ is), and `McpDocsTests` fails when `docs/mcp.md` does not list a tool, and says 
 
 The dashboard can be driven with Playwright (Chromium) against the simulator for screenshots and smoke tests: start
 the simulator with `--job`, start the dashboard, open `/`, click **Connect** on the simulated machine, and wait for
-the state badge to show `Run`. The screenshots and the demo GIF in `docs/images` were made in a headless browser
-against the simulator at `--speed 2` (the GIF from single pictures, with a drawn pointer, put together with ffmpeg).
+the state badge to show `Run`. The screenshots and the demo GIFs in `docs/images` were made in a headless browser
+against the simulator at `--speed 2` (a GIF from single pictures, with a drawn pointer, put together with ffmpeg;
+in the one of an AI at work, a small MCP client calls the tools between the pictures).
