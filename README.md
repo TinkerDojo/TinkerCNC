@@ -166,6 +166,10 @@ From the use on the Z1, with the Windows app:
 - **New in 0.4.1:** the dashboard in five looks, each light and dark, built from ready-made components, with a
   top bar for a machine's panels and the settings as a dialog, and a round of fixes. The
   [changelog](CHANGELOG.md) has the details.
+- **New in 0.5.0:** an MCP server, so an AI such as Claude can work in the app beside you: it reads, prepares and
+  stops on its own, and every step that moves the machine waits for your click. Every button of the dashboard is
+  one of its tools. And a new logo. The [changelog](CHANGELOG.md) and [`docs/mcp.md`](docs/mcp.md) have the
+  details.
 
 It controls a machine tool, so read [Safety and liability](#safety-and-liability) before the first job.
 
@@ -192,7 +196,7 @@ It controls a machine tool, so read [Safety and liability](#safety-and-liability
 | Languages | English, German, French and Italian, from the browser's or system's language or chosen under Settings |
 | Camera | Live MJPEG from the machine's camera, snapshots, MP4 recordings (H.264 encoded in-process, no ffmpeg), one-frame-a-second time-lapses of jobs that play 30× faster, time-lapse playback with seek |
 | Desktop app | Own window (WebView2 on Windows; WebKit on macOS, untested), per-user install without admin rights, in-app updates via Velopack |
-| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 367 tests |
+| Developer tools | `TinkerCNC.Core` library, `tinkercnc-cli`, machine simulator with camera and time-lapse, 539 tests |
 
 The complete feature reference is in [`docs/features.md`](docs/features.md).
 

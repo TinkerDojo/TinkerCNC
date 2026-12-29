@@ -6,6 +6,8 @@ All notable changes to TinkerCNC are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 ### Added
 - **An AI can work in TinkerCNC, and you watch it.** The app has an MCP server at `/mcp` of the dashboard's address
   (`http://localhost:5185/mcp`): a program that speaks MCP, an AI such as Claude, reads what the machines are
